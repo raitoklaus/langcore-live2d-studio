@@ -1,0 +1,979 @@
+{
+  "schema": 2,
+  "modelName": "Axia Aoi · Commercial NB3 Live2D v1",
+  "version": "1.0.0-nb3-native-rgba",
+  "headPivot": [
+    432,
+    336
+  ],
+  "neckPivot": [
+    432,
+    376
+  ],
+  "eyeLCenter": [
+    475.6,
+    251
+  ],
+  "eyeRCenter": [
+    386.1,
+    250.4
+  ],
+  "mouthCenter": [
+    432,
+    304
+  ],
+  "bust": {
+    "left": [
+      480,
+      520
+    ],
+    "right": [
+      384,
+      520
+    ],
+    "radius": [
+      48,
+      52
+    ],
+    "amount": 0.65
+  },
+  "canvasWidth": 864,
+  "canvasHeight": 1152,
+  "parts": [
+    {
+      "id": "back_hair",
+      "name": "Back Hair (Bob S-Wave)",
+      "nameZh": "后发（栗色短发摆锤）",
+      "group": "hair",
+      "zIndex": 0,
+      "pivot": [
+        432,
+        180
+      ],
+      "meshCols": 16,
+      "meshRows": 14,
+      "src": "./characters/axia-aoi/parts/back_hair.png",
+      "bounds": {
+        "x": 305,
+        "y": 70,
+        "w": 257,
+        "h": 311
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "arm_R",
+      "name": "Right Arm & Cold-Shoulder Sleeve",
+      "nameZh": "右臂与露肩泡泡袖",
+      "group": "body",
+      "zIndex": 1,
+      "pivot": [
+        316,
+        444
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./characters/axia-aoi/parts/arm_R.png",
+      "bounds": {
+        "x": 82,
+        "y": 374,
+        "w": 279,
+        "h": 568
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "arm_L",
+      "name": "Left Arm & Cold-Shoulder Sleeve",
+      "nameZh": "左臂与露肩泡泡袖",
+      "group": "body",
+      "zIndex": 2,
+      "pivot": [
+        548,
+        444
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./characters/axia-aoi/parts/arm_L.png",
+      "bounds": {
+        "x": 504,
+        "y": 374,
+        "w": 278,
+        "h": 568
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "body_inner",
+      "name": "Body, Extended Neck & Stockings",
+      "nameZh": "内搭躯干、延伸颈与过膝袜",
+      "group": "body",
+      "zIndex": 3,
+      "pivot": [
+        432,
+        560
+      ],
+      "meshCols": 16,
+      "meshRows": 36,
+      "src": "./characters/axia-aoi/parts/body_inner.png",
+      "bounds": {
+        "x": 283,
+        "y": 315,
+        "w": 298,
+        "h": 837
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "neck_shadow",
+      "name": "Dynamic Chin Shadow",
+      "nameZh": "动态下颌颈影",
+      "group": "body",
+      "zIndex": 4,
+      "pivot": [
+        432,
+        354
+      ],
+      "meshCols": 6,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/neck_shadow.png",
+      "bounds": {
+        "x": 405,
+        "y": 338,
+        "w": 54,
+        "h": 37
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "body_inner"
+    },
+    {
+      "id": "skirt_pleated",
+      "name": "Pleated Skirt (Cloth Physics)",
+      "nameZh": "深蓝条纹百褶裙（布料物理）",
+      "group": "body",
+      "zIndex": 5,
+      "pivot": [
+        432,
+        682
+      ],
+      "meshCols": 16,
+      "meshRows": 14,
+      "src": "./characters/axia-aoi/parts/skirt_pleated.png",
+      "bounds": {
+        "x": 203,
+        "y": 666,
+        "w": 459,
+        "h": 348
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "jacket_torso",
+      "name": "Sailor Cold-Shoulder Blouse",
+      "nameZh": "白色水手领露肩上衣",
+      "group": "body",
+      "zIndex": 6,
+      "pivot": [
+        432,
+        416
+      ],
+      "meshCols": 14,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/jacket_torso.png",
+      "bounds": {
+        "x": 307,
+        "y": 366,
+        "w": 251,
+        "h": 335
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "ear_R",
+      "name": "Right Ear (Rear Parallax)",
+      "nameZh": "右耳（反视差景深）",
+      "group": "head",
+      "zIndex": 7,
+      "pivot": [
+        344,
+        266
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/ear_R.png",
+      "bounds": {
+        "x": 328,
+        "y": 241,
+        "w": 33,
+        "h": 51
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "ear_L",
+      "name": "Left Ear (Rear Parallax)",
+      "nameZh": "左耳（反视差景深）",
+      "group": "head",
+      "zIndex": 8,
+      "pivot": [
+        520,
+        266
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/ear_L.png",
+      "bounds": {
+        "x": 504,
+        "y": 241,
+        "w": 33,
+        "h": 51
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "face_base",
+      "name": "Earless Face (4x4 Bezier)",
+      "nameZh": "无耳脸部底模（四阶贝塞尔）",
+      "group": "head",
+      "zIndex": 9,
+      "pivot": [
+        432,
+        336
+      ],
+      "meshCols": 14,
+      "meshRows": 14,
+      "src": "./characters/axia-aoi/parts/face_base.png",
+      "bounds": {
+        "x": 330,
+        "y": 91,
+        "w": 204,
+        "h": 260
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "nose",
+      "name": "Nose (+2.5D Parallax)",
+      "nameZh": "鼻尖（高景深视差）",
+      "group": "face",
+      "zIndex": 10,
+      "pivot": [
+        431,
+        266
+      ],
+      "meshCols": 2,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/nose.png",
+      "bounds": {
+        "x": 427,
+        "y": 261,
+        "w": 8,
+        "h": 10
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_sclera",
+      "name": "Right Sclera (Mask)",
+      "nameZh": "右眼眼白（蒙版）",
+      "group": "face",
+      "zIndex": 11,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_R_sclera.png",
+      "bounds": {
+        "x": 356,
+        "y": 236,
+        "w": 61,
+        "h": 32
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_sclera",
+      "name": "Left Sclera (Mask)",
+      "nameZh": "左眼眼白（蒙版）",
+      "group": "face",
+      "zIndex": 12,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_L_sclera.png",
+      "bounds": {
+        "x": 444,
+        "y": 237,
+        "w": 64,
+        "h": 31
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_iris",
+      "name": "Right Cyan Iris (Jelly)",
+      "nameZh": "右眼蔚蓝虹膜（果冻物理）",
+      "group": "face",
+      "zIndex": 13,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 6,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/eye_R_iris.png",
+      "bounds": {
+        "x": 368,
+        "y": 234,
+        "w": 37,
+        "h": 34
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_iris",
+      "name": "Left Cyan Iris (Jelly)",
+      "nameZh": "左眼蔚蓝虹膜（果冻物理）",
+      "group": "face",
+      "zIndex": 14,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 6,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/eye_L_iris.png",
+      "bounds": {
+        "x": 458,
+        "y": 233,
+        "w": 37,
+        "h": 35
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_highlight_sub",
+      "name": "Right Cyan Sub-Glow",
+      "nameZh": "右眼青光次高光",
+      "group": "face",
+      "zIndex": 15,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_R_highlight_sub.png",
+      "bounds": {
+        "x": 374,
+        "y": 251,
+        "w": 26,
+        "h": 14
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_highlight_sub",
+      "name": "Left Cyan Sub-Glow",
+      "nameZh": "左眼青光次高光",
+      "group": "face",
+      "zIndex": 16,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_L_highlight_sub.png",
+      "bounds": {
+        "x": 463,
+        "y": 251,
+        "w": 27,
+        "h": 15
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_highlight_main",
+      "name": "Right V-Sparkle Highlight",
+      "nameZh": "右眼果冻主高光",
+      "group": "face",
+      "zIndex": 17,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_R_highlight_main.png",
+      "bounds": {
+        "x": 373,
+        "y": 239,
+        "w": 24,
+        "h": 25
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_highlight_main",
+      "name": "Left V-Sparkle Highlight",
+      "nameZh": "左眼果冻主高光",
+      "group": "face",
+      "zIndex": 18,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_L_highlight_main.png",
+      "bounds": {
+        "x": 463,
+        "y": 239,
+        "w": 21,
+        "h": 23
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_starry",
+      "name": "Right Azure Starry Overlay",
+      "nameZh": "右眼星芒（星星眼）",
+      "group": "face",
+      "zIndex": 19,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_R_starry.png",
+      "bounds": {
+        "x": 372,
+        "y": 238,
+        "w": 29,
+        "h": 27
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
+    },
+    {
+      "id": "eye_L_starry",
+      "name": "Left Azure Starry Overlay",
+      "nameZh": "左眼星芒（星星眼）",
+      "group": "face",
+      "zIndex": 20,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_L_starry.png",
+      "bounds": {
+        "x": 461,
+        "y": 239,
+        "w": 30,
+        "h": 27
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
+    },
+    {
+      "id": "eye_R_lashes_lower",
+      "name": "Right Lower Lash",
+      "nameZh": "右眼下睫毛",
+      "group": "face",
+      "zIndex": 21,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/eye_R_lashes_lower.png",
+      "bounds": {
+        "x": 363,
+        "y": 258,
+        "w": 38,
+        "h": 10
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_lashes_lower",
+      "name": "Left Lower Lash",
+      "nameZh": "左眼下睫毛",
+      "group": "face",
+      "zIndex": 22,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/eye_L_lashes_lower.png",
+      "bounds": {
+        "x": 463,
+        "y": 261,
+        "w": 29,
+        "h": 7
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_lashes_upper",
+      "name": "Right Upper Lash",
+      "nameZh": "右眼上睫毛（路径变形）",
+      "group": "face",
+      "zIndex": 23,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_R_lashes_upper.png",
+      "bounds": {
+        "x": 357,
+        "y": 222,
+        "w": 64,
+        "h": 38
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_lashes_upper",
+      "name": "Left Upper Lash",
+      "nameZh": "左眼上睫毛（路径变形）",
+      "group": "face",
+      "zIndex": 24,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_L_lashes_upper.png",
+      "bounds": {
+        "x": 442,
+        "y": 223,
+        "w": 65,
+        "h": 40
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_crease",
+      "name": "Right Double Eyelid",
+      "nameZh": "右眼双眼皮褶皱",
+      "group": "face",
+      "zIndex": 25,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/eye_R_crease.png",
+      "bounds": {
+        "x": 367,
+        "y": 231,
+        "w": 40,
+        "h": 9
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_crease",
+      "name": "Left Double Eyelid",
+      "nameZh": "左眼双眼皮褶皱",
+      "group": "face",
+      "zIndex": 26,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/eye_L_crease.png",
+      "bounds": {
+        "x": 456,
+        "y": 231,
+        "w": 41,
+        "h": 9
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_R_closed",
+      "name": "Right Closed Smile",
+      "nameZh": "右眼微笑闭眼",
+      "group": "face",
+      "zIndex": 27,
+      "pivot": [
+        386.1,
+        250.4
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_R_closed.png",
+      "bounds": {
+        "x": 357,
+        "y": 229,
+        "w": 63,
+        "h": 42
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "eye_L_closed",
+      "name": "Left Closed Smile",
+      "nameZh": "左眼微笑闭眼",
+      "group": "face",
+      "zIndex": 28,
+      "pivot": [
+        475.6,
+        251
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/eye_L_closed.png",
+      "bounds": {
+        "x": 442,
+        "y": 228,
+        "w": 65,
+        "h": 43
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_cavity",
+      "name": "Mouth Cavity (Mask)",
+      "nameZh": "口腔内腔（蒙版）",
+      "group": "face",
+      "zIndex": 29,
+      "pivot": [
+        432,
+        304
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/mouth_cavity.png",
+      "bounds": {
+        "x": 398,
+        "y": 284,
+        "w": 69,
+        "h": 55
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_tongue",
+      "name": "Mouth Tongue",
+      "nameZh": "口腔舌头",
+      "group": "face",
+      "zIndex": 30,
+      "pivot": [
+        432,
+        304
+      ],
+      "meshCols": 6,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/mouth_tongue.png",
+      "bounds": {
+        "x": 398,
+        "y": 301,
+        "w": 58,
+        "h": 37
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "mouth_cavity"
+    },
+    {
+      "id": "mouth_teeth",
+      "name": "Upper Teeth",
+      "nameZh": "上排牙齿",
+      "group": "face",
+      "zIndex": 31,
+      "pivot": [
+        432,
+        304
+      ],
+      "meshCols": 6,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/mouth_teeth.png",
+      "bounds": {
+        "x": 406,
+        "y": 284,
+        "w": 52,
+        "h": 21
+      },
+      "visible": true,
+      "opacity": 1,
+      "clipBy": "mouth_cavity"
+    },
+    {
+      "id": "mouth_lip_open",
+      "name": "Open Mouth Lips",
+      "nameZh": "张嘴唇线（AIUEO）",
+      "group": "face",
+      "zIndex": 32,
+      "pivot": [
+        432,
+        304
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/mouth_lip_open.png",
+      "bounds": {
+        "x": 407,
+        "y": 284,
+        "w": 60,
+        "h": 55
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_pout",
+      "name": "O/U Pout Mouth",
+      "nameZh": "嘟嘴口型（O/U）",
+      "group": "face",
+      "zIndex": 33,
+      "pivot": [
+        432,
+        304
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/mouth_pout.png",
+      "bounds": {
+        "x": 419,
+        "y": 293,
+        "w": 27,
+        "h": 23
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "mouth_closed",
+      "name": "Closed Smile Mouth",
+      "nameZh": "闭口微笑唇线",
+      "group": "face",
+      "zIndex": 34,
+      "pivot": [
+        432,
+        304
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/mouth_closed.png",
+      "bounds": {
+        "x": 408,
+        "y": 293,
+        "w": 48,
+        "h": 13
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "brow_R",
+      "name": "Right Eyebrow",
+      "nameZh": "右眉（三段贝塞尔）",
+      "group": "face",
+      "zIndex": 35,
+      "pivot": [
+        387,
+        216
+      ],
+      "meshCols": 8,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/brow_R.png",
+      "bounds": {
+        "x": 363,
+        "y": 209,
+        "w": 49,
+        "h": 12
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "brow_L",
+      "name": "Left Eyebrow",
+      "nameZh": "左眉（三段贝塞尔）",
+      "group": "face",
+      "zIndex": 36,
+      "pivot": [
+        475,
+        216
+      ],
+      "meshCols": 8,
+      "meshRows": 2,
+      "src": "./characters/axia-aoi/parts/brow_L.png",
+      "bounds": {
+        "x": 451,
+        "y": 209,
+        "w": 49,
+        "h": 12
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "hair_side_R",
+      "name": "Right Side Bob Hair",
+      "nameZh": "右侧内扣鬓发",
+      "group": "hair",
+      "zIndex": 37,
+      "pivot": [
+        340,
+        172
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./characters/axia-aoi/parts/hair_side_R.png",
+      "bounds": {
+        "x": 286,
+        "y": 133,
+        "w": 121,
+        "h": 255
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "hair_side_L",
+      "name": "Left Side Bob Hair",
+      "nameZh": "左侧内扣鬓发",
+      "group": "hair",
+      "zIndex": 38,
+      "pivot": [
+        524,
+        172
+      ],
+      "meshCols": 10,
+      "meshRows": 14,
+      "src": "./characters/axia-aoi/parts/hair_side_L.png",
+      "bounds": {
+        "x": 457,
+        "y": 133,
+        "w": 128,
+        "h": 270
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "hair_bangs",
+      "name": "Front Bangs & Crown",
+      "nameZh": "前刘海与顶发",
+      "group": "hair",
+      "zIndex": 39,
+      "pivot": [
+        432,
+        128
+      ],
+      "meshCols": 14,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/hair_bangs.png",
+      "bounds": {
+        "x": 308,
+        "y": 59,
+        "w": 252,
+        "h": 181
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "hair_bangs_clips",
+      "name": "Twin Blue Hair Clips",
+      "nameZh": "双枚蔚蓝发卡",
+      "group": "accessory",
+      "zIndex": 40,
+      "pivot": [
+        361,
+        178
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/hair_bangs_clips.png",
+      "bounds": {
+        "x": 340,
+        "y": 157,
+        "w": 43,
+        "h": 43
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "ahoge",
+      "name": "Top-Left Stray Ahoge",
+      "nameZh": "呆毛（高弹物理）",
+      "group": "hair",
+      "zIndex": 41,
+      "pivot": [
+        360,
+        88
+      ],
+      "meshCols": 6,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/ahoge.png",
+      "bounds": {
+        "x": 309,
+        "y": 77,
+        "w": 61,
+        "h": 21
+      },
+      "visible": true,
+      "opacity": 1
+    }
+  ]
+}

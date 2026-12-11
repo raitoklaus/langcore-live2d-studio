@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "id": "axia-aoi",
+  "order": 2,
+  "accent": "#2894F4",
+  "assetBase": "./characters/axia-aoi",
+  "rig": "rig.json",
+  "avatar": {
+    "candidates": ["avatar.png", "parts/face_base.png"],
+    "badgeStyle": "portrait"
+  },
+  "render": {
+    "bangsShadow": {
+      "alpha": 0.14,
+      "offsetY": 8
+    },
+    "eyeGaze": {
+      "irisX": 6.2,
+      "irisUpY": 3.6,
+      "irisDownY": 3.8,
+      "pupilX": 6.2,
+      "pupilUpY": 3.6,
+      "pupilDownY": 3.8,
+      "highlightMainX": 6.8,
+      "highlightMainY": 4.0,
+      "highlightSubX": 5.8,
+      "highlightSubY": 3.4
+    }
+  },
+  "license": "CC-BY-NC-ND-4.0",
+  "i18n": {
+    "zh-CN": {
+      "name": "阿克西亚·葵",
+      "studioTitle": "Axia Aoi Studio",
+      "tagline": "蔚蓝水手露肩 · 42 件原生 RGBA 精模",
+      "featureHint": "双蓝发卡、星芒蔚蓝果冻眼与百褶裙物理摆动",
+      "keywords": "阿克西亚 葵 axia aoi 水手服 露肩 发卡 短发 蓝眼 换角色 switch character"
+    },
+    "zh-TW": {
+      "name": "阿克西亞·葵",
+      "studioTitle": "Axia Aoi Studio",
+      "tagline": "蔚藍水手露肩 · 42 件原生 RGBA 精模",
+      "featureHint": "雙藍髮夾、星芒蔚藍果凍眼與百褶裙物理擺動",
+      "keywords": "阿克西亞 葵 axia aoi 水手服 露肩 髮夾 短髮 藍眼 換角色 switch character"
+    },
+    "en": {
+      "name": "Axia Aoi",
+      "studioTitle": "Axia Aoi Studio",
+      "tagline": "Azure Sailor Cold-Shoulder · 42 Parts",
+      "featureHint": "Twin blue hair clips, glowing cyan jelly eyes & pleated skirt physics",
+      "keywords": "axia aoi sailor cold-shoulder bob hair clips cyan eyes pleated skirt switch character"
+    },
+    "ja": {
+      "name": "アクシア・アオイ",
+      "studioTitle": "Axia Aoi Studio",
+      "tagline": "蒼色セーラー肩出し · 42パーツ",
+      "featureHint": "青いヘアピン・蒼いゼリー瞳・プリーツスカート物理連動",
+      "keywords": "アクシア アオイ axia aoi セーラー服 肩出し ヘアピン ボブ キャラ切替"
+    },
+    "ko": {
+      "name": "악시아 아오이",
+      "studioTitle": "Axia Aoi Studio",
+      "tagline": "아쿠아 세일러 오프숄더 · 42파츠",
+      "featureHint": "파란 헤어핀·아쿠아 젤리 눈동자·플리츠 스커트 물리 연동",
+      "keywords": "악시아 아오이 axia aoi 세일러 오프숄더 헤어핀 단발 캐릭터 전환"
+    }
+  }
+}

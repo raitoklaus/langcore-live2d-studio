@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "modelName": "Axia Aoi · Commercial NB3 Live2D v1",
-  "version": "1.0.0-nb3-native-rgba",
+  "modelName": "Axia Aoi · Commercial NB3 Live2D v2 (2x Retina)",
+  "version": "2.0.0-nb3-native-rgba-2x",
   "headPivot": [
     432,
     336
@@ -54,10 +54,10 @@
       "meshRows": 14,
       "src": "./characters/axia-aoi/parts/back_hair.png",
       "bounds": {
-        "x": 305,
-        "y": 70,
-        "w": 257,
-        "h": 311
+        "x": 292,
+        "y": 60,
+        "w": 283,
+        "h": 343
       },
       "visible": true,
       "opacity": 1
@@ -77,9 +77,9 @@
       "src": "./characters/axia-aoi/parts/arm_R.png",
       "bounds": {
         "x": 82,
-        "y": 374,
+        "y": 383,
         "w": 279,
-        "h": 568
+        "h": 559
       },
       "visible": true,
       "opacity": 1
@@ -99,9 +99,9 @@
       "src": "./characters/axia-aoi/parts/arm_L.png",
       "bounds": {
         "x": 504,
-        "y": 374,
-        "w": 278,
-        "h": 568
+        "y": 383,
+        "w": 279,
+        "h": 559
       },
       "visible": true,
       "opacity": 1
@@ -120,10 +120,10 @@
       "meshRows": 36,
       "src": "./characters/axia-aoi/parts/body_inner.png",
       "bounds": {
-        "x": 283,
-        "y": 315,
-        "w": 298,
-        "h": 837
+        "x": 284,
+        "y": 316,
+        "w": 297,
+        "h": 836
       },
       "visible": true,
       "opacity": 1
@@ -142,10 +142,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/neck_shadow.png",
       "bounds": {
-        "x": 405,
-        "y": 338,
-        "w": 54,
-        "h": 37
+        "x": 401,
+        "y": 337,
+        "w": 63,
+        "h": 38
       },
       "visible": true,
       "opacity": 1,
@@ -187,10 +187,10 @@
       "meshRows": 12,
       "src": "./characters/axia-aoi/parts/jacket_torso.png",
       "bounds": {
-        "x": 307,
-        "y": 366,
-        "w": 251,
-        "h": 335
+        "x": 306,
+        "y": 359,
+        "w": 252,
+        "h": 342
       },
       "visible": true,
       "opacity": 1
@@ -253,10 +253,10 @@
       "meshRows": 14,
       "src": "./characters/axia-aoi/parts/face_base.png",
       "bounds": {
-        "x": 330,
-        "y": 91,
-        "w": 204,
-        "h": 260
+        "x": 328,
+        "y": 81,
+        "w": 208,
+        "h": 271
       },
       "visible": true,
       "opacity": 1
@@ -275,8 +275,8 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/nose.png",
       "bounds": {
-        "x": 427,
-        "y": 261,
+        "x": 428,
+        "y": 262,
         "w": 8,
         "h": 10
       },
@@ -297,10 +297,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_sclera.png",
       "bounds": {
-        "x": 356,
-        "y": 236,
-        "w": 61,
-        "h": 32
+        "x": 355,
+        "y": 235,
+        "w": 63,
+        "h": 33
       },
       "visible": true,
       "opacity": 1
@@ -320,9 +320,9 @@
       "src": "./characters/axia-aoi/parts/eye_L_sclera.png",
       "bounds": {
         "x": 444,
-        "y": 237,
+        "y": 236,
         "w": 64,
-        "h": 31
+        "h": 33
       },
       "visible": true,
       "opacity": 1
@@ -342,9 +342,9 @@
       "src": "./characters/axia-aoi/parts/eye_R_iris.png",
       "bounds": {
         "x": 368,
-        "y": 234,
-        "w": 37,
-        "h": 34
+        "y": 233,
+        "w": 38,
+        "h": 36
       },
       "visible": true,
       "opacity": 1,
@@ -365,8 +365,8 @@
       "src": "./characters/axia-aoi/parts/eye_L_iris.png",
       "bounds": {
         "x": 458,
-        "y": 233,
-        "w": 37,
+        "y": 234,
+        "w": 38,
         "h": 35
       },
       "visible": true,
@@ -388,9 +388,9 @@
       "src": "./characters/axia-aoi/parts/eye_R_highlight_sub.png",
       "bounds": {
         "x": 374,
-        "y": 251,
-        "w": 26,
-        "h": 14
+        "y": 250,
+        "w": 27,
+        "h": 16
       },
       "visible": true,
       "opacity": 1,
@@ -412,7 +412,7 @@
       "bounds": {
         "x": 463,
         "y": 251,
-        "w": 27,
+        "w": 28,
         "h": 15
       },
       "visible": true,
@@ -433,10 +433,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_highlight_main.png",
       "bounds": {
-        "x": 373,
+        "x": 371,
         "y": 239,
-        "w": 24,
-        "h": 25
+        "w": 27,
+        "h": 26
       },
       "visible": true,
       "opacity": 1,
@@ -456,10 +456,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_highlight_main.png",
       "bounds": {
-        "x": 463,
+        "x": 462,
         "y": 239,
-        "w": 21,
-        "h": 23
+        "w": 23,
+        "h": 27
       },
       "visible": true,
       "opacity": 1,
@@ -479,10 +479,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_starry.png",
       "bounds": {
-        "x": 372,
-        "y": 238,
-        "w": 29,
-        "h": 27
+        "x": 367,
+        "y": 233,
+        "w": 39,
+        "h": 35
       },
       "visible": true,
       "opacity": 1,
@@ -502,10 +502,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_starry.png",
       "bounds": {
-        "x": 461,
-        "y": 239,
-        "w": 30,
-        "h": 27
+        "x": 456,
+        "y": 235,
+        "w": 40,
+        "h": 33
       },
       "visible": true,
       "opacity": 1,
@@ -527,8 +527,8 @@
       "bounds": {
         "x": 363,
         "y": 258,
-        "w": 38,
-        "h": 10
+        "w": 41,
+        "h": 11
       },
       "visible": true,
       "opacity": 1
@@ -547,10 +547,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_L_lashes_lower.png",
       "bounds": {
-        "x": 463,
-        "y": 261,
-        "w": 29,
-        "h": 7
+        "x": 460,
+        "y": 258,
+        "w": 42,
+        "h": 11
       },
       "visible": true,
       "opacity": 1
@@ -571,8 +571,8 @@
       "bounds": {
         "x": 357,
         "y": 222,
-        "w": 64,
-        "h": 38
+        "w": 62,
+        "h": 39
       },
       "visible": true,
       "opacity": 1
@@ -591,9 +591,9 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_lashes_upper.png",
       "bounds": {
-        "x": 442,
+        "x": 441,
         "y": 223,
-        "w": 65,
+        "w": 67,
         "h": 40
       },
       "visible": true,
@@ -613,9 +613,9 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_R_crease.png",
       "bounds": {
-        "x": 367,
-        "y": 231,
-        "w": 40,
+        "x": 366,
+        "y": 230,
+        "w": 41,
         "h": 9
       },
       "visible": true,
@@ -635,9 +635,9 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_L_crease.png",
       "bounds": {
-        "x": 456,
+        "x": 455,
         "y": 231,
-        "w": 41,
+        "w": 42,
         "h": 9
       },
       "visible": true,
@@ -658,9 +658,9 @@
       "src": "./characters/axia-aoi/parts/eye_R_closed.png",
       "bounds": {
         "x": 357,
-        "y": 229,
-        "w": 63,
-        "h": 42
+        "y": 228,
+        "w": 66,
+        "h": 41
       },
       "visible": true,
       "opacity": 1
@@ -681,8 +681,8 @@
       "bounds": {
         "x": 442,
         "y": 228,
-        "w": 65,
-        "h": 43
+        "w": 66,
+        "h": 42
       },
       "visible": true,
       "opacity": 1
@@ -702,9 +702,9 @@
       "src": "./characters/axia-aoi/parts/mouth_cavity.png",
       "bounds": {
         "x": 398,
-        "y": 284,
+        "y": 285,
         "w": 69,
-        "h": 55
+        "h": 54
       },
       "visible": true,
       "opacity": 1
@@ -725,8 +725,8 @@
       "bounds": {
         "x": 398,
         "y": 301,
-        "w": 58,
-        "h": 37
+        "w": 69,
+        "h": 38
       },
       "visible": true,
       "opacity": 1,
@@ -746,10 +746,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/mouth_teeth.png",
       "bounds": {
-        "x": 406,
-        "y": 284,
-        "w": 52,
-        "h": 21
+        "x": 405,
+        "y": 285,
+        "w": 54,
+        "h": 20
       },
       "visible": true,
       "opacity": 1,
@@ -769,10 +769,10 @@
       "meshRows": 6,
       "src": "./characters/axia-aoi/parts/mouth_lip_open.png",
       "bounds": {
-        "x": 407,
-        "y": 284,
-        "w": 60,
-        "h": 55
+        "x": 398,
+        "y": 285,
+        "w": 69,
+        "h": 54
       },
       "visible": true,
       "opacity": 1
@@ -791,10 +791,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/mouth_pout.png",
       "bounds": {
-        "x": 419,
-        "y": 293,
-        "w": 27,
-        "h": 23
+        "x": 416,
+        "y": 288,
+        "w": 33,
+        "h": 34
       },
       "visible": true,
       "opacity": 1
@@ -815,7 +815,7 @@
       "bounds": {
         "x": 408,
         "y": 293,
-        "w": 48,
+        "w": 49,
         "h": 13
       },
       "visible": true,
@@ -836,9 +836,9 @@
       "src": "./characters/axia-aoi/parts/brow_R.png",
       "bounds": {
         "x": 363,
-        "y": 209,
+        "y": 208,
         "w": 49,
-        "h": 12
+        "h": 13
       },
       "visible": true,
       "opacity": 1
@@ -858,9 +858,9 @@
       "src": "./characters/axia-aoi/parts/brow_L.png",
       "bounds": {
         "x": 451,
-        "y": 209,
+        "y": 208,
         "w": 49,
-        "h": 12
+        "h": 13
       },
       "visible": true,
       "opacity": 1
@@ -879,9 +879,9 @@
       "meshRows": 14,
       "src": "./characters/axia-aoi/parts/hair_side_R.png",
       "bounds": {
-        "x": 286,
+        "x": 287,
         "y": 133,
-        "w": 121,
+        "w": 90,
         "h": 255
       },
       "visible": true,
@@ -923,9 +923,9 @@
       "meshRows": 12,
       "src": "./characters/axia-aoi/parts/hair_bangs.png",
       "bounds": {
-        "x": 308,
-        "y": 59,
-        "w": 252,
+        "x": 309,
+        "y": 60,
+        "w": 251,
         "h": 181
       },
       "visible": true,
@@ -945,9 +945,9 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/hair_bangs_clips.png",
       "bounds": {
-        "x": 340,
+        "x": 341,
         "y": 157,
-        "w": 43,
+        "w": 42,
         "h": 43
       },
       "visible": true,

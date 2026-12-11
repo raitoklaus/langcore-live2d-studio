@@ -223,9 +223,58 @@ function waistYLogical(lx) {
   return 685 - dx * dx * 13;
 }
 
-function skirtBottomMaxYLogical(lx) {
-  const dx = Math.abs(lx - 432) / 225;
-  return 1011 - dx * dx * 32;
+/** Keep only connected components touching or near (seedX, seedY), or the largest component in bbox */
+function keepLargestComponent(png, x0, y0, x1, y1, minAlpha = 20) {
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  const visited = new Uint8Array(bw * bh);
+  const queue = new Int32Array(bw * bh);
+  let bestPixels = null;
+  let bestCount = 0;
+
+  for (let ly = 0; ly < bh; ly++) {
+    for (let lx = 0; lx < bw; lx++) {
+      const idx = ly * bw + lx;
+      if (visited[idx]) continue;
+      if (png.data[((y0 + ly) * W + (x0 + lx)) * 4 + 3] < minAlpha) continue;
+      let qh = 0, qt = 0;
+      visited[idx] = 1;
+      queue[qt++] = idx;
+      while (qh < qt) {
+        const cur = queue[qh++];
+        const cx = cur % bw, cy = (cur - cx) / bw;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = cy + dy;
+          if (ny < 0 || ny >= bh) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = cx + dx;
+            if (nx < 0 || nx >= bw) continue;
+            const nidx = ny * bw + nx;
+            if (visited[nidx]) continue;
+            if (png.data[((y0 + ny) * W + (x0 + nx)) * 4 + 3] < minAlpha) continue;
+            visited[nidx] = 1;
+            queue[qt++] = nidx;
+          }
+        }
+      }
+      if (qt > bestCount) {
+        bestCount = qt;
+        bestPixels = queue.slice(0, qt);
+      }
+    }
+  }
+
+  const keep = new Uint8Array(bw * bh);
+  if (bestPixels) {
+    for (let i = 0; i < bestPixels.length; i++) keep[bestPixels[i]] = 1;
+  }
+  for (let ly = 0; ly < bh; ly++) {
+    for (let lx = 0; lx < bw; lx++) {
+      if (!keep[ly * bw + lx]) {
+        setPx(png, x0 + lx, y0 + ly, 0, 0, 0, 0);
+      }
+    }
+  }
 }
 
 // ============================================================
@@ -424,35 +473,111 @@ function extractBodyLayers() {
       if (a > 10) blendOver(bodyInner, x, y, r, g, b, a);
     }
   }
-  // 3) Real thighs & over-the-knee socks below skirtBottomMaxY
-  for (let y = 980 * SCALE; y < H; y++) {
-    const ly = y / SCALE;
-    for (let x = 280 * SCALE; x <= 584 * SCALE; x++) {
+  // 3) Measure EXACT per-column pleated skirt bottom hem directly from cleanBody!
+  // At each column x, scan down through the skirt (y=900..1024 logical) and find the lowest y
+  // where a horizontal band [x-10..x+10] is predominantly dark skirt / blue stripe (ignores narrow 4px thigh outlines!).
+  const skirtHemY = new Int32Array(W).fill(0);
+  const bandHalf = 9 * SCALE;
+  for (let x = 195 * SCALE; x <= 669 * SCALE; x++) {
+    let lastSkirtY = 0;
+    for (let y = 890 * SCALE; y <= 1022 * SCALE; y++) {
+      const [r, g, b, a] = getPx(cleanBody, x, y);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isDarkOrBlue = a > 90 && (lum < 120 || (b - r > 35 && b > 120));
+      if (!isDarkOrBlue) continue;
+      // Check horizontal support in [x-bandHalf..x+bandHalf] so narrow vertical thigh outlines never count as skirt!
+      let darkCount = 0, total = 0;
+      for (let dx = -bandHalf; dx <= bandHalf; dx += 2) {
+        const [nr, ng, nb, na] = getPx(cleanBody, x + dx, y);
+        const nlum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+        total++;
+        if (na > 90 && (nlum < 125 || (nb - nr > 35 && nb > 120))) darkCount++;
+      }
+      if (darkCount / total >= 0.42) {
+        lastSkirtY = y;
+      }
+    }
+    skirtHemY[x] = lastSkirtY;
+  }
+  // Fill any 1-3px corner gaps in skirtHemY by tiny 3px dilation so every pleat tip corner is 100% included
+  const skirtHemClean = new Int32Array(skirtHemY);
+  for (let x = 200 * SCALE; x <= 664 * SCALE; x++) {
+    let best = skirtHemY[x];
+    if (best === 0) continue;
+    for (let dx = -3; dx <= 3; dx++) {
+      if (skirtHemY[x + dx] > best && skirtHemY[x + dx] - best <= 6) best = skirtHemY[x + dx];
+    }
+    skirtHemClean[x] = best;
+  }
+
+  // 4) Real thighs & over-the-knee socks strictly below skirtHemClean[x] (ZERO skirt hem dashes on thighs!)
+  for (let x = 275 * SCALE; x <= 589 * SCALE; x++) {
+    const hemY = skirtHemClean[x];
+    const startY = hemY > 0 ? hemY + 2 : 980 * SCALE;
+    for (let y = startY; y < H; y++) {
+      // Skip tiny center gap between thighs right below the skirt hem
       const lx = x / SCALE;
-      if (ly <= skirtBottomMaxYLogical(lx)) continue;
-      if (ly < 1018 && lx >= 418 && lx <= 446) continue;
+      if (y < 1020 * SCALE && lx >= 418 && lx <= 446) continue;
       const [r, g, b, a] = getPx(cleanBody, x, y);
       if (a > 10) setPx(bodyInner, x, y, r, g, b, a);
     }
   }
-  // 4) Smooth thigh underlap behind skirt (y=900..1012 logical) so heavy skirt sway never reveals empty gaps!
-  for (let y = 900 * SCALE; y <= 1012 * SCALE; y++) {
-    const ly = y / SCALE;
-    const taper = (1012 - ly) / 112;
-    const l0 = Math.round((291 + taper * 10) * SCALE);
-    const l1 = Math.round((416 + taper * 10) * SCALE);
-    const r0 = Math.round((448 - taper * 10) * SCALE);
-    const r1 = Math.round((573 - taper * 10) * SCALE);
+
+  // 5) Seamlessly extrude real thighs UPWARD behind the skirt (y = hemY - 120 .. hemY + 4)
+  // Measure actual outer/inner edges of each thigh at two clean rows (y1=1016, y2=1036 logical)
+  // so the upward extrapolation matches the EXACT thigh silhouette & real pixel colors with 0.00px step!
+  function measureThighEdges(yLog) {
+    const y = Math.round(yLog * SCALE);
+    let l0 = W, l1 = 0, r0 = W, r1 = 0;
+    for (let x = 275 * SCALE; x <= 430 * SCALE; x++) {
+      if (bodyInner.data[(y * W + x) * 4 + 3] > 180) { if (x < l0) l0 = x; if (x > l1) l1 = x; }
+    }
+    for (let x = 434 * SCALE; x <= 589 * SCALE; x++) {
+      if (bodyInner.data[(y * W + x) * 4 + 3] > 180) { if (x < r0) r0 = x; if (x > r1) r1 = x; }
+    }
+    return { l0, l1, r0, r1 };
+  }
+  const eTop = measureThighEdges(1018);
+  const eBot = measureThighEdges(1038);
+  const dySpan = (1038 - 1018) * SCALE;
+  const slopeL0 = clamp((eTop.l0 - eBot.l0) / dySpan, -0.22, 0.05); // widens gently going up
+  const slopeL1 = clamp((eTop.l1 - eBot.l1) / dySpan, -0.05, 0.12);
+  const slopeR0 = clamp((eTop.r0 - eBot.r0) / dySpan, -0.12, 0.05);
+  const slopeR1 = clamp((eTop.r1 - eBot.r1) / dySpan, -0.05, 0.22);
+
+  // Sample clean skin shadow color right below skirt hem for each thigh
+  const shR = 247, shG = 200, shB = 209;
+  const lineR = 52, lineG = 36, lineB = 44;
+
+  // Extrude from y=910*SCALE down to each column's exact real thigh top (hemY + 4)
+  for (let y = 910 * SCALE; y <= 1018 * SCALE; y++) {
+    const upDist = 1018 * SCALE - y;
+    const l0 = Math.round(eTop.l0 + slopeL0 * upDist);
+    const l1 = Math.round(eTop.l1 + slopeL1 * upDist);
+    const r0 = Math.round(eTop.r0 + slopeR0 * upDist);
+    const r1 = Math.round(eTop.r1 + slopeR1 * upDist);
+
     for (const [xa, xb] of [[l0, l1], [r0, r1]]) {
       for (let x = xa; x <= xb; x++) {
-        if (bodyInner.data[(y * W + x) * 4 + 3] > 200) continue;
-        if (ly > skirtBottomMaxYLogical(x / SCALE) + 1) continue;
+        const hemY = skirtHemClean[x];
+        // Only fill pixels that are missing above the real thigh pixels (tucked under skirt + 4px overlap)
+        if (bodyInner.data[(y * W + x) * 4 + 3] > 210) continue;
+        if (hemY > 0 && y > hemY + 6) continue;
         const edge = Math.min(x - xa, xb - x) / SCALE;
-        if (edge < 3) {
-          setPx(bodyInner, x, y, 52, 36, 44, 255);
+        if (edge < 3.2) {
+          setPx(bodyInner, x, y, lineR, lineG, lineB, 255);
         } else {
-          const sh = smoothstep(1012, 955, ly);
-          setPx(bodyInner, x, y, 253 - sh * 10, 224 - sh * 18, 228 - sh * 14, 255);
+          // Sample actual thigh color just below skirtHemClean[x] if skin-toned, else soft skirt-shadow pink
+          let sr = shR, sg = shG, sb = shB;
+          const refY = clamp((hemY > 0 ? hemY + 6 : 1014 * SCALE), 0, H - 1);
+          const [rr, rg, rb, ra] = getPx(bodyInner, x, refY);
+          if (ra > 200 && rr > 180 && rg > 150) {
+            const blend = smoothstep(hemY + 4, hemY - 24, y);
+            sr = rr * (1 - blend) + shR * blend;
+            sg = rg * (1 - blend) + shG * blend;
+            sb = rb * (1 - blend) + shB * blend;
+          }
+          setPx(bodyInner, x, y, sr, sg, sb, 255);
         }
       }
     }
@@ -502,18 +627,19 @@ function extractBodyLayers() {
     }
   }
 
-  // C. Independent pleated skirt (skirt_pleated) with +12px logical waistband underlap behind blouse!
-  for (let y = 668 * SCALE; y <= 1013 * SCALE; y++) {
+  // C. Independent pleated skirt (skirt_pleated) clipped EXACTLY to skirtHemClean[x] — ZERO thigh ticks!
+  for (let y = 668 * SCALE; y <= 1020 * SCALE; y++) {
     const ly = y / SCALE;
     const limL = (ly <= 684 ? interpPiecewise(ly, BODICE_LEFT_PTS) - 2 : interpPiecewise(ly, SKIRT_LEFT_GAP_PTS)) * SCALE;
     const limR = (ly <= 684 ? interpPiecewise(ly, BODICE_RIGHT_PTS) + 2 : interpPiecewise(ly, SKIRT_RIGHT_GAP_PTS)) * SCALE;
     for (let x = Math.floor(limL); x <= Math.ceil(limR); x++) {
       const lx = x / SCALE;
       const wy = waistYLogical(lx);
-      if (ly < wy - 12 || ly > skirtBottomMaxYLogical(lx)) continue;
+      if (ly < wy - 12) continue;
+      if (y > 900 * SCALE && (skirtHemClean[x] === 0 || y > skirtHemClean[x] + 1)) continue;
       const [r, g, b, a] = getPx(cleanBody, x, y);
       if (a < 8) continue;
-      if (ly > 986) {
+      if (ly > 960) {
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         if (lum > 140 && r > 165) continue;
       }
@@ -638,11 +764,12 @@ function extractCommercialEye(cxL, cyL, isLeft) {
   const crease = createEmpty(W, H);
   const closed = createEmpty(W, H);
 
+  // Measure iris bounds from master cyan/navy iris pixels
   let iMinX = W, iMaxX = 0, iMinY = H, iMaxY = 0;
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
       const [r, , b, a] = getPx(master, x, y);
-      if (a > 120 && b - r > 40 && b > 130) {
+      if (a > 120 && b - r > 35 && b > 125) {
         if (x < iMinX) iMinX = x;
         if (x > iMaxX) iMaxX = x;
         if (y < iMinY) iMinY = y;
@@ -650,69 +777,118 @@ function extractCommercialEye(cxL, cyL, isLeft) {
       }
     }
   }
-  const rx = Math.max(11 * SCALE, (iMaxX - iMinX) * 0.52);
-  const ry = Math.max(13 * SCALE, (iMaxY - iMinY) * 0.52);
+  const rx = Math.max(11.5 * SCALE, (iMaxX - iMinX) * 0.54);
+  const ry = Math.max(13.5 * SCALE, (iMaxY - iMinY) * 0.54);
 
-  const isLash = new Uint8Array(W * H);
-  for (let y = yMin; y <= yMax; y++) {
+  // Build dilated hair-exclusion mask around bangs/side-hair so ZERO bangs edge pixels leak into lashes!
+  function nearFrontHair(x, y, rad = 3) {
+    for (let dy = -rad; dy <= rad; dy += 1) {
+      for (let dx = -rad; dx <= rad; dx += 1) {
+        if (frontHairAll.data[((y + dy) * W + (x + dx)) * 4 + 3] > 28) return true;
+      }
+    }
+    return false;
+  }
+
+  // 1) Extract ONLY the real upper lash arch + full curved outer wing!
+  // Only dilate hair-exclusion above the upper arch (y < cy - ry * 0.88) so the outer lash wing near the side hair stays 100% intact!
+  for (let y = Math.round(cy - ry * 1.16); y <= Math.round(cy + ry * 0.48); y++) {
     for (let x = xMin; x <= xMax; x++) {
-      if (frontHairAll.data[(y * W + x) * 4 + 3] > 170) continue;
+      if (y < cy - ry * 0.88) {
+        if (nearFrontHair(x, y, 3)) continue;
+      } else {
+        if (frontHairAll.data[(y * W + x) * 4 + 3] > 165) continue;
+      }
       const [r, g, b, a] = getPx(master, x, y);
       const [fr, fg, fb] = getPx(faceClean, x, y);
-      if (a < 20) continue;
+      if (a < 25) continue;
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const blueChroma = b - r;
       const diffSkin = Math.abs(r - fr) + Math.abs(g - fg) + Math.abs(b - fb);
-      const darkLash =
-        (lum < 92 && blueChroma < 42 && y <= cy + ry * 0.85) ||
-        (y < cy - ry * 0.78 && lum < 155 && blueChroma < 28 && diffSkin > 55) ||
-        (y >= cy + ry * 0.82 && y <= cy + ry * 1.15 && Math.abs(x - cx) <= rx * 1.55 && lum < 155 && diffSkin > 45);
-      if (darkLash) isLash[y * W + x] = 1;
+      const dIris = Math.hypot((x - cx) / (rx * 1.02), (y - cy) / (ry * 1.02));
+      const isUpperArch =
+        blueChroma < 14 &&
+        lum < 120 &&
+        diffSkin > 60 &&
+        (y <= cy - ry * 0.56 || dIris > 1.08);
+      if (isUpperArch) {
+        setPx(lashesUpper, x, y, r, g, b, a);
+      }
     }
   }
+  keepLargestComponent(lashesUpper, xMin, yMin, xMax, yMax, 25);
 
-  // Smooth 2x sclera mask
-  const scRx = rx * 1.72;
-  const scRy = ry * 1.04;
-  for (let y = yMin; y <= yMax; y++) {
-    for (let x = xMin; x <= xMax; x++) {
-      const nx = (x - cx) / scRx;
-      const ny = (y - (cy + SCALE)) / scRy;
-      const topLim = -0.92 + nx * nx * 0.42;
-      const botLim = 0.92 - nx * nx * 0.36;
-      if (Math.abs(nx) <= 1.04 && ny >= topLim && ny <= botLim) {
-        const edgeX = clamp((1.04 - Math.abs(nx)) * 12, 0, 1);
-        const edgeY = clamp(Math.min(ny - topLim, botLim - ny) * 12, 0, 1);
-        const a = Math.min(edgeX, edgeY);
-        const tY = clamp((ny - topLim) / Math.max(0.1, botLim - topLim), 0, 1);
-        const topShadow = Math.max(0, 1 - tY / 0.38);
-        setPx(sclera, x, y, 252 - topShadow * 26, 253 - topShadow * 20, 255 - topShadow * 8, a * 255);
+  // 2) Extract ONLY the cute tiny outer-corner beauty accent dot for lashesLower (y >= cy + ry * 0.45)
+  const dotX0 = isLeft ? Math.round(cx + rx * 1.15) : Math.round(cx - rx * 1.60);
+  const dotX1 = isLeft ? Math.round(cx + rx * 1.60) : Math.round(cx - rx * 1.15);
+  for (let y = Math.round(cy + ry * 0.45); y <= Math.round(cy + ry * 0.92); y++) {
+    for (let x = dotX0; x <= dotX1; x++) {
+      if (lashesUpper.data[(y * W + x) * 4 + 3] > 20) continue;
+      if (nearFrontHair(x, y, 2)) continue;
+      const [r, g, b, a] = getPx(master, x, y);
+      const [fr, fg, fb] = getPx(faceClean, x, y);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const diffSkin = Math.abs(r - fr) + Math.abs(g - fg) + Math.abs(b - fb);
+      if (a > 40 && lum < 140 && b - r < 16 && diffSkin > 55) {
+        setPx(lashesLower, x, y, r, g, b, a);
       }
     }
   }
 
-  // Split lashesUpper, lashesLower, iris, hlMain, hlSub from 2x master
+  // 3) Tight, naturally curved sclera mask matching Axia Aoi's REAL eye opening (no oversized white box!)
+  // Slightly wider toward outer corner, gently rounded corners tucked under upper lash arch
+  const scRx = rx * 1.44;
+  const scRy = ry * 0.96;
+  const sideDir = isLeft ? 1 : -1;
+  const scCx = cx + sideDir * rx * 0.08;
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
+      const nx = (x - scCx) / scRx;
+      const ny = (y - (cy + 0.8 * SCALE)) / scRy;
+      // Smooth almond/oval anime eye opening (curved ends, never boxy flat vertical sides!)
+      const rEll = Math.hypot(nx, ny * 1.02);
+      if (rEll <= 1.04) {
+        const edgeA = clamp((1.04 - rEll) * 9.5, 0, 1);
+        // Subtle soft fade at extreme inner/outer sclera corners so it blends effortlessly into porcelain skin
+        const cornerFade = 1 - smoothstep(0.76, 1.04, Math.abs(nx)) * 0.45;
+        const tY = clamp((ny + 1) * 0.5, 0, 1);
+        const topShadow = Math.max(0, 1 - tY / 0.36);
+        setPx(
+          sclera,
+          x,
+          y,
+          252 - topShadow * 24,
+          253 - topShadow * 18,
+          255 - topShadow * 7,
+          edgeA * cornerFade * 255
+        );
+      }
+    }
+  }
+
+  // 4) Clean pure iris (keeping 100% of Axia Aoi's dark-navy iris rim intact!) + glossy V-highlights
+  for (let y = yMin; y <= yMax; y++) {
+    for (let x = xMin; x <= xMax; x++) {
+      // Do not copy upper lash arch into iris
+      if (lashesUpper.data[(y * W + x) * 4 + 3] > 180) continue;
+      if (frontHairAll.data[(y * W + x) * 4 + 3] > 170) continue;
+
+      const d = Math.hypot((x - cx) / (rx * 1.07), (y - cy) / (ry * 1.07));
+      if (d > 1.03) continue;
+
       const [r, g, b, a] = getPx(master, x, y);
       if (a < 15) continue;
-      if (isLash[y * W + x]) {
-        if (y >= cy + ry * 0.62) setPx(lashesLower, x, y, r, g, b, a);
-        else setPx(lashesUpper, x, y, r, g, b, a);
-        continue;
-      }
-      if (frontHairAll.data[(y * W + x) * 4 + 3] > 180) continue;
-
-      const d = Math.hypot((x - cx) / (rx * 1.08), (y - cy) / (ry * 1.08));
-      if (d > 1.04) continue;
-      const edgeFade = d < 0.90 ? 1 : clamp((1.04 - d) / 0.14, 0, 1);
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      // Exclude pure outer sclera white outside the iris rim (d > 0.86 & bright neutral white)
+      if (d > 0.86 && lum > 228 && sat < 24) continue;
 
-      const isMainVSparkle = d < 0.85 && lum > 205 && r > 155 && g > 215 && b > 235;
-      const isSubCyanGlow = !isMainVSparkle && d < 0.88 && y >= cy + ry * 0.12 && g > 190 && b > 235 && r < 165;
+      const edgeFade = d < 0.92 ? 1 : clamp((1.03 - d) / 0.11, 0, 1);
+
+      const isMainVSparkle = d < 0.82 && lum > 205 && r > 155 && g > 215 && b > 235;
+      const isSubCyanGlow = !isMainVSparkle && d < 0.85 && y >= cy + ry * 0.12 && g > 190 && b > 235 && r < 165;
       const tY = clamp((y - (cy - ry)) / (2 * ry), 0, 1);
-      const baseIrisR = 16 + tY * 26, baseIrisG = 96 + tY * 116, baseIrisB = 196 + tY * 56;
+      const baseIrisR = 18 + tY * 24, baseIrisG = 98 + tY * 114, baseIrisB = 198 + tY * 54;
 
       if (isMainVSparkle) {
         setPx(hlMain, x, y, r, g, b, a * edgeFade);
@@ -720,71 +896,75 @@ function extractCommercialEye(cxL, cyL, isLeft) {
       } else if (isSubCyanGlow) {
         setPx(hlSub, x, y, r, g, b, a * 0.88 * edgeFade);
         setPx(iris, x, y, r * 0.55 + baseIrisR * 0.45, g * 0.65 + baseIrisG * 0.35, b * 0.85 + baseIrisB * 0.15, a * edgeFade);
-      } else if (b - r > 18 || lum < 165 || (d < 0.82 && sat > 18)) {
+      } else if (b - r > 14 || lum < 175 || (d < 0.84 && sat > 14)) {
         setPx(iris, x, y, r, g, b, a * edgeFade);
       }
     }
   }
 
-  // Smooth upper iris fill under bangs overhang so downward gaze never shows a flat top cut
-  for (let y = Math.round(cy - ry * 1.02); y <= Math.round(cy - ry * 0.62); y++) {
-    for (let x = Math.round(cx - rx * 0.95); x <= Math.round(cx + rx * 0.95); x++) {
+  // Smooth upper iris fill under upper lash overhang so downward gaze never shows a flat top cut
+  for (let y = Math.round(cy - ry * 1.04); y <= Math.round(cy - ry * 0.52); y++) {
+    for (let x = Math.round(cx - rx * 1.02); x <= Math.round(cx + rx * 1.02); x++) {
       if (iris.data[(y * W + x) * 4 + 3] > 160) continue;
-      const d = Math.hypot((x - cx) / (rx * 1.02), (y - cy) / (ry * 1.02));
-      if (d <= 0.98) {
-        const edgeFade = d < 0.86 ? 1 : clamp((0.98 - d) / 0.12, 0, 1);
-        setPx(iris, x, y, 24, 68, 152, 255 * edgeFade);
+      const d = Math.hypot((x - cx) / (rx * 1.03), (y - cy) / (ry * 1.03));
+      if (d <= 0.99) {
+        const edgeFade = d < 0.88 ? 1 : clamp((0.99 - d) / 0.11, 0, 1);
+        // Dark navy rim on outer ring, deep azure inside
+        const isRim = d > 0.84;
+        setPx(iris, x, y, isRim ? 26 : 32, isRim ? 38 : 82, isRim ? 82 : 168, 255 * edgeFade);
       }
     }
   }
 
-  // Subtle 2x double-eyelid crease arc
-  for (let x = Math.round(cx - rx * 1.15); x <= Math.round(cx + rx * 1.15); x++) {
-    const t = (x - cx) / (rx * 1.15);
-    const arcY = cy - ry * 1.18 + t * t * 3.8 * SCALE;
+  // 5) Soft, delicate double-eyelid crease (subtle low-contrast arc, never a harsh floating bar)
+  for (let x = Math.round(cx - rx * 0.95); x <= Math.round(cx + rx * 0.95); x++) {
+    const t = (x - cx) / (rx * 0.95);
+    const arcY = cy - ry * 1.12 + t * t * 3.0 * SCALE;
     const taper = Math.cos(t * Math.PI * 0.5);
-    for (let dy = -3; dy <= 3; dy++) {
+    for (let dy = -2; dy <= 2; dy++) {
       const py = Math.round(arcY) + dy;
       const dist = Math.abs(py - arcY) / SCALE;
-      const a = clamp((1.05 - dist) * taper * 145, 0, 145);
-      if (a > 4) setPx(crease, x, py, 140, 102, 108, a);
+      const a = clamp((0.95 - dist) * taper * 78, 0, 78);
+      if (a > 4) setPx(crease, x, py, 148, 112, 118, a);
     }
   }
 
-  // Native NB3 starry-eye overlay extracted directly from 2x sheet_expr_pout_starry.png!
+  // 6) Native NB3 starry-eye overlay extracted cleanly from 2x sheet_expr_pout_starry.png
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
-      if (frontHairAll.data[(y * W + x) * 4 + 3] > 160) continue;
-      const d = Math.hypot((x - cx) / (rx * 1.04), (y - cy) / (ry * 1.04));
-      if (d > 1.02) continue;
+      if (frontHairAll.data[(y * W + x) * 4 + 3] > 140) continue;
+      const d = Math.hypot((x - cx) / (rx * 0.96), (y - cy) / (ry * 0.96));
+      if (d > 0.96) continue;
       const [pr, pg, pb, pa] = getPx(poutSheet, x, y);
       if (pa < 30) continue;
       const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
-      // Extract the luminous white-cyan 4-point star & mini sparkles inside the iris
-      if (lum > 185 && pb > 185 && pg > 170) {
-        const strength = smoothstep(182, 232, lum);
-        const edgeFade = d < 0.88 ? 1 : clamp((1.02 - d) / 0.14, 0, 1);
+      if (lum > 188 && pb > 188 && pg > 175) {
+        const strength = smoothstep(185, 232, lum);
+        const edgeFade = d < 0.84 ? 1 : clamp((0.96 - d) / 0.12, 0, 1);
         setPx(starry, x, y, pr, pg, pb, strength * edgeFade * 255);
       }
     }
   }
 
-  // Native NB3 joyful closed smile eyes directly from 2x sheet_expr_happy_open.png!
+  // 7) Native NB3 joyful closed smile eyes from 2x sheet_expr_happy_open.png (connected-component cleaned!)
   const cX0 = (isLeft ? 444 : 356) * SCALE;
   const cX1 = (isLeft ? 506 : 420) * SCALE;
-  for (let y = 230 * SCALE; y <= 268 * SCALE; y++) {
+  const cY0 = 232 * SCALE;
+  const cY1 = 266 * SCALE;
+  for (let y = cY0; y <= cY1; y++) {
     for (let x = cX0; x <= cX1; x++) {
-      if (frontHairAll.data[(y * W + x) * 4 + 3] > 160) continue;
+      if (nearFrontHair(x, y, 2)) continue;
       const [r, g, b, a] = getPx(happySheet, x, y);
       const [fr, fg, fb] = getPx(faceClean, x, y);
       if (a < 20) continue;
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const diff = Math.abs(r - fr) + Math.abs(g - fg) + Math.abs(b - fb);
-      if (diff > 42 && lum < 175) {
-        setPx(closed, x, y, r, g, b, clamp((diff - 35) * 4.5, 0, 255));
+      if (diff > 48 && lum < 165) {
+        setPx(closed, x, y, r, g, b, clamp((diff - 40) * 4.8, 0, 255));
       }
     }
   }
+  keepLargestComponent(closed, cX0, cY0, cX1, cY1, 25);
 
   return { sclera, iris, hlMain, hlSub, starry, lashesUpper, lashesLower, crease, closed };
 }
@@ -815,9 +995,10 @@ function extractMouthLayers() {
   const lipOpen = createEmpty(W, H);
   const pout = createEmpty(W, H);
 
-  // A. Closed cute smile directly from 2x master_front.png
-  for (let y = 290 * SCALE; y <= 312 * SCALE; y++) {
-    for (let x = 404 * SCALE; x <= 460 * SCALE; x++) {
+  // A. Closed cute smile directly from 2x master_front.png (connected-component cleaned)
+  const clX0 = 406 * SCALE, clX1 = 458 * SCALE, clY0 = 290 * SCALE, clY1 = 312 * SCALE;
+  for (let y = clY0; y <= clY1; y++) {
+    for (let x = clX0; x <= clX1; x++) {
       const [r, g, b, a] = getPx(master, x, y);
       const [fr, fg, fb] = getPx(faceClean, x, y);
       if (a < 20) continue;
@@ -826,46 +1007,93 @@ function extractMouthLayers() {
     }
   }
 
-  // B. 4-layer open "Ah" mouth directly from 2x NB3 sheet_expr_happy_open.png
-  for (let y = 284 * SCALE; y <= 336 * SCALE; y++) {
-    const ly = y / SCALE;
-    for (let x = 400 * SCALE; x <= 464 * SCALE; x++) {
+  // B. 100% CLEAN 4-layer open "Ah" mouth from 2x NB3 sheet_expr_happy_open.png!
+  // Strictly bounded above the chin (y=286..324, x=404..460) so ZERO jawline chin dots can ever enter!
+  const mX0 = 404 * SCALE, mX1 = 460 * SCALE, mY0 = 286 * SCALE, mY1 = 324 * SCALE;
+  const mouthRaw = createEmpty(W, H);
+  for (let y = mY0; y <= mY1; y++) {
+    for (let x = mX0; x <= mX1; x++) {
       const [r, g, b, a] = getPx(happySheet, x, y);
       const [fr, fg, fb] = getPx(faceClean, x, y);
       if (a < 20) continue;
       const diff = Math.abs(r - fr) + Math.abs(g - fg) + Math.abs(b - fb);
-      if (diff < 36) continue;
-
-      const alpha = clamp((diff - 30) * 5.0, 0, 255);
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const isOutline = lum < 122 || (ly <= 295 && lum < 148 && r - b < 32);
-      const isTeeth = !isOutline && lum > 218 && r - b < 24 && ly <= 303;
-      const isTongue = !isOutline && !isTeeth && r > 195 && g > 102 && ly >= 303;
-
-      if (isOutline) {
-        setPx(lipOpen, x, y, r, g, b, alpha);
-        setPx(cavity, x, y, 160, 74, 86, alpha * 0.88);
-      } else {
-        setPx(cavity, x, y, 168, 78, 90, alpha);
-        if (isTeeth) setPx(teeth, x, y, Math.min(255, r + 4), Math.min(255, g + 4), Math.min(255, b + 6), alpha);
-        else if (isTongue) setPx(tongue, x, y, r, g, b, alpha);
-        else setPx(cavity, x, y, r, g, b, alpha);
+      if (diff > 34) {
+        setPx(mouthRaw, x, y, r, g, b, clamp((diff - 28) * 5.0, 0, 255));
       }
     }
   }
+  // Keep ONLY the single connected central open mouth (0 stray specks!)
+  keepLargestComponent(mouthRaw, mX0, mY0, mX1, mY1, 25);
 
-  // C. Cute round "O/U" pout mouth directly from 2x NB3 sheet_expr_pout_starry.png!
-  for (let y = 288 * SCALE; y <= 332 * SCALE; y++) {
-    for (let x = 408 * SCALE; x <= 456 * SCALE; x++) {
+  // Build solid filled interior mask row-by-row between leftmost and rightmost mouthRaw pixels
+  // (This cleanly fills the pure-white upper teeth strip that had small RGB diff against porcelain skin!)
+  const mouthSolid = new Uint8Array(W * H);
+  for (let y = mY0; y <= mY1; y++) {
+    let lx = W, rx = -1;
+    for (let x = mX0; x <= mX1; x++) {
+      if (mouthRaw.data[(y * W + x) * 4 + 3] > 60) {
+        if (x < lx) lx = x;
+        if (x > rx) rx = x;
+      }
+    }
+    if (rx > lx) {
+      for (let x = lx; x <= rx; x++) mouthSolid[y * W + x] = 1;
+    }
+  }
+
+  // Compute distance to exterior of mouthSolid (so lip_open captures ONLY the true OUTER lip perimeter!)
+  function isOuterPerimeter(x, y, thick = 5) {
+    for (let dy = -thick; dy <= thick; dy++) {
+      for (let dx = -thick; dx <= thick; dx++) {
+        if (dx * dx + dy * dy <= thick * thick && !mouthSolid[(y + dy) * W + (x + dx)]) return true;
+      }
+    }
+    return false;
+  }
+
+  for (let y = mY0; y <= mY1; y++) {
+    const ly = y / SCALE;
+    for (let x = mX0; x <= mX1; x++) {
+      if (!mouthSolid[y * W + x]) continue;
+      const [r, g, b, a] = getPx(happySheet, x, y);
+      const rawA = mouthRaw.data[(y * W + x) * 4 + 3];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const nearOuter = isOuterPerimeter(x, y, 5);
+      // Outer lip rim: ONLY dark charcoal outline pixels on the outer perimeter (NEVER red back-of-throat!)
+      const isOuterLip = nearOuter && lum < 118 && r - b < 56;
+      const isTeeth = !isOuterLip && lum > 210 && r - b < 28 && ly <= 303;
+      const isTongue = !isOuterLip && !isTeeth && r > 192 && g > 106 && ly >= 301;
+
+      // Solid cavity fill everywhere inside mouthSolid (zero hole at teeth!)
+      const cavAlpha = nearOuter ? Math.max(rawA, 220) : 255;
+      setPx(cavity, x, y, 162, 74, 86, cavAlpha);
+
+      if (isOuterLip) {
+        setPx(lipOpen, x, y, r, g, b, Math.max(rawA, 225));
+      } else if (isTeeth) {
+        setPx(teeth, x, y, Math.min(255, r + 4), Math.min(255, g + 4), Math.min(255, b + 6), 255);
+      } else if (isTongue) {
+        setPx(tongue, x, y, r, g, b, 255);
+      } else if (lum < 175) {
+        setPx(cavity, x, y, r, g, b, cavAlpha);
+      }
+    }
+  }
+  keepLargestComponent(teeth, mX0, mY0, mX1, mY1, 40);
+  keepLargestComponent(tongue, mX0, mY0, mX1, mY1, 40);
+
+  // C. Cute round "O/U" pout mouth from 2x NB3 sheet_expr_pout_starry.png (connected-component cleaned!)
+  const pX0 = 410 * SCALE, pX1 = 454 * SCALE, pY0 = 288 * SCALE, pY1 = 324 * SCALE;
+  for (let y = pY0; y <= pY1; y++) {
+    for (let x = pX0; x <= pX1; x++) {
       const [r, g, b, a] = getPx(poutSheet, x, y);
       const [fr, fg, fb] = getPx(faceClean, x, y);
       if (a < 20) continue;
       const diff = Math.abs(r - fr) + Math.abs(g - fg) + Math.abs(b - fb);
-      if (diff > 36) {
-        setPx(pout, x, y, r, g, b, clamp((diff - 30) * 5.2, 0, 255));
-      }
+      if (diff > 36) setPx(pout, x, y, r, g, b, clamp((diff - 30) * 5.2, 0, 255));
     }
   }
+  keepLargestComponent(pout, pX0, pY0, pX1, pY1, 25);
 
   return { closed, cavity, teeth, tongue, lipOpen, pout };
 }

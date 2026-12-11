@@ -120,9 +120,9 @@
       "meshRows": 36,
       "src": "./characters/axia-aoi/parts/body_inner.png",
       "bounds": {
-        "x": 284,
+        "x": 263,
         "y": 316,
-        "w": 297,
+        "w": 338,
         "h": 836
       },
       "visible": true,
@@ -168,7 +168,7 @@
         "x": 203,
         "y": 666,
         "w": 459,
-        "h": 348
+        "h": 351
       },
       "visible": true,
       "opacity": 1
@@ -297,10 +297,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_sclera.png",
       "bounds": {
-        "x": 355,
-        "y": 235,
-        "w": 63,
-        "h": 33
+        "x": 357,
+        "y": 234,
+        "w": 56,
+        "h": 35
       },
       "visible": true,
       "opacity": 1
@@ -319,10 +319,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_sclera.png",
       "bounds": {
-        "x": 444,
-        "y": 236,
-        "w": 64,
-        "h": 33
+        "x": 449,
+        "y": 235,
+        "w": 56,
+        "h": 34
       },
       "visible": true,
       "opacity": 1
@@ -342,9 +342,9 @@
       "src": "./characters/axia-aoi/parts/eye_R_iris.png",
       "bounds": {
         "x": 368,
-        "y": 233,
+        "y": 232,
         "w": 38,
-        "h": 36
+        "h": 37
       },
       "visible": true,
       "opacity": 1,
@@ -365,9 +365,9 @@
       "src": "./characters/axia-aoi/parts/eye_L_iris.png",
       "bounds": {
         "x": 458,
-        "y": 234,
+        "y": 233,
         "w": 38,
-        "h": 35
+        "h": 36
       },
       "visible": true,
       "opacity": 1,
@@ -433,9 +433,9 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_highlight_main.png",
       "bounds": {
-        "x": 371,
+        "x": 372,
         "y": 239,
-        "w": 27,
+        "w": 26,
         "h": 26
       },
       "visible": true,
@@ -479,10 +479,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_starry.png",
       "bounds": {
-        "x": 367,
-        "y": 233,
-        "w": 39,
-        "h": 35
+        "x": 368,
+        "y": 234,
+        "w": 36,
+        "h": 33
       },
       "visible": true,
       "opacity": 1,
@@ -502,9 +502,9 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_starry.png",
       "bounds": {
-        "x": 456,
+        "x": 458,
         "y": 235,
-        "w": 40,
+        "w": 35,
         "h": 33
       },
       "visible": true,
@@ -525,10 +525,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_R_lashes_lower.png",
       "bounds": {
-        "x": 363,
-        "y": 258,
-        "w": 41,
-        "h": 11
+        "x": 360,
+        "y": 256,
+        "w": 9,
+        "h": 9
       },
       "visible": true,
       "opacity": 1
@@ -547,10 +547,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_L_lashes_lower.png",
       "bounds": {
-        "x": 460,
-        "y": 258,
-        "w": 42,
-        "h": 11
+        "x": 496,
+        "y": 256,
+        "w": 9,
+        "h": 9
       },
       "visible": true,
       "opacity": 1
@@ -570,9 +570,9 @@
       "src": "./characters/axia-aoi/parts/eye_R_lashes_upper.png",
       "bounds": {
         "x": 357,
-        "y": 222,
-        "w": 62,
-        "h": 39
+        "y": 230,
+        "w": 51,
+        "h": 31
       },
       "visible": true,
       "opacity": 1
@@ -591,10 +591,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_lashes_upper.png",
       "bounds": {
-        "x": 441,
-        "y": 223,
-        "w": 67,
-        "h": 40
+        "x": 485,
+        "y": 231,
+        "w": 19,
+        "h": 14
       },
       "visible": true,
       "opacity": 1
@@ -613,10 +613,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_R_crease.png",
       "bounds": {
-        "x": 366,
+        "x": 369,
         "y": 230,
-        "w": 41,
-        "h": 9
+        "w": 35,
+        "h": 8
       },
       "visible": true,
       "opacity": 1
@@ -635,10 +635,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_L_crease.png",
       "bounds": {
-        "x": 455,
+        "x": 458,
         "y": 231,
-        "w": 42,
-        "h": 9
+        "w": 35,
+        "h": 8
       },
       "visible": true,
       "opacity": 1
@@ -657,10 +657,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_closed.png",
       "bounds": {
-        "x": 357,
-        "y": 228,
-        "w": 66,
-        "h": 41
+        "x": 359,
+        "y": 241,
+        "w": 50,
+        "h": 20
       },
       "visible": true,
       "opacity": 1
@@ -679,10 +679,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_closed.png",
       "bounds": {
-        "x": 442,
-        "y": 228,
-        "w": 66,
-        "h": 42
+        "x": 455,
+        "y": 241,
+        "w": 51,
+        "h": 21
       },
       "visible": true,
       "opacity": 1
@@ -701,10 +701,10 @@
       "meshRows": 6,
       "src": "./characters/axia-aoi/parts/mouth_cavity.png",
       "bounds": {
-        "x": 398,
+        "x": 405,
         "y": 285,
-        "w": 69,
-        "h": 54
+        "w": 54,
+        "h": 37
       },
       "visible": true,
       "opacity": 1
@@ -723,10 +723,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/mouth_tongue.png",
       "bounds": {
-        "x": 398,
-        "y": 301,
-        "w": 69,
-        "h": 38
+        "x": 411,
+        "y": 299,
+        "w": 42,
+        "h": 23
       },
       "visible": true,
       "opacity": 1,
@@ -746,10 +746,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/mouth_teeth.png",
       "bounds": {
-        "x": 405,
-        "y": 285,
-        "w": 54,
-        "h": 20
+        "x": 415,
+        "y": 287,
+        "w": 35,
+        "h": 9
       },
       "visible": true,
       "opacity": 1,
@@ -769,10 +769,10 @@
       "meshRows": 6,
       "src": "./characters/axia-aoi/parts/mouth_lip_open.png",
       "bounds": {
-        "x": 398,
+        "x": 405,
         "y": 285,
-        "w": 69,
-        "h": 54
+        "w": 54,
+        "h": 36
       },
       "visible": true,
       "opacity": 1

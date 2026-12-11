@@ -8,7 +8,6 @@ import {
   Grid3X3,
   Link2,
   Layers,
-  Music2,
   MousePointer2,
   Moon,
   PictureInPicture2,
@@ -39,6 +38,8 @@ import { CharacterSwitcher } from './CharacterSwitcher';
 import { STAGE_COPY } from '../stage/stageI18n';
 import { ACCESSORY_COPY } from '../accessories/accessoryI18n';
 import { OptionMenu, type MusicChoice } from './OptionMenu';
+import { MusicMenu } from './MusicMenu';
+import type { BeatSyncConfig, BeatSyncSource, BeatSyncStatusSnapshot } from '../engine/beatSync';
 
 interface TopToolbarProps {
   activeCharacterId: CharacterId;
@@ -59,6 +60,11 @@ interface TopToolbarProps {
   hasCustomMusic?: boolean;
   onChangeMusic: (choice: MusicChoice) => void;
   onUploadMusic: () => void;
+  beatSyncStatus: BeatSyncStatusSnapshot;
+  beatSyncConfig: BeatSyncConfig;
+  onStartBeatSync: (source: BeatSyncSource) => void;
+  onStopBeatSync: () => void;
+  onChangeBeatSyncConfig: (patch: Partial<BeatSyncConfig>) => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onSnapshot: () => void;
@@ -158,6 +164,11 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
     hasCustomMusic = false,
     onChangeMusic,
     onUploadMusic,
+    beatSyncStatus,
+    beatSyncConfig,
+    onStartBeatSync,
+    onStopBeatSync,
+    onChangeBeatSyncConfig,
     theme,
     onToggleTheme,
     onSnapshot,
@@ -196,33 +207,6 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
         id: 'upload',
         label: t.uploadBg,
         onSelect: onUploadBackground,
-      },
-    ];
-    const musicItems = [
-      {
-        id: 'default',
-        label: t.musicDefault,
-        active: musicChoice === 'default',
-        onSelect: () => onChangeMusic('default'),
-      },
-      ...(hasCustomMusic
-        ? [{
-            id: 'custom',
-            label: t.musicCustom,
-            active: musicChoice === 'custom',
-            onSelect: () => onChangeMusic('custom'),
-          }]
-        : []),
-      {
-        id: 'upload',
-        label: t.musicUpload,
-        onSelect: onUploadMusic,
-      },
-      {
-        id: 'off',
-        label: t.musicOff,
-        active: musicChoice === 'off',
-        onSelect: () => onChangeMusic('off'),
       },
     ];
     return (
@@ -317,12 +301,16 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
             </button>
           )}
 
-          <OptionMenu
-            ariaLabel={t.music}
-            icon={<Music2 className="w-3.5 h-3.5" />}
-            label={t.music}
-            highlighted={musicChoice !== 'off'}
-            items={musicItems}
+          <MusicMenu
+            musicChoice={musicChoice}
+            hasCustomMusic={hasCustomMusic}
+            onChangeMusic={onChangeMusic}
+            onUploadMusic={onUploadMusic}
+            beatSyncStatus={beatSyncStatus}
+            beatSyncConfig={beatSyncConfig}
+            onStartBeatSync={onStartBeatSync}
+            onStopBeatSync={onStopBeatSync}
+            onChangeBeatSyncConfig={onChangeBeatSyncConfig}
           />
 
           <button

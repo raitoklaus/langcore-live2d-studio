@@ -60,6 +60,12 @@ import {
   syncMiniStageTheme,
 } from './bridge/miniStagePip';
 import { Live2DPhysicsEngine } from './engine/physics';
+import {
+  BeatSyncEngine,
+  type BeatSyncConfig,
+  type BeatSyncSource,
+  type BeatSyncStatusSnapshot,
+} from './engine/beatSync';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { DeviceGyroTracker } from './engine/gyroTracker';
@@ -475,6 +481,22 @@ export function App() {
   const musicObjectUrlRef = useRef<string | null>(null);
   const bgmRef = useRef<HTMLAudioElement | null>(null);
   musicChoiceRef.current = musicChoice;
+
+  // Live Music Beat-Sync (Nod & Sway) — works across all characters
+  const beatSyncRef = useLazyRef(() => new BeatSyncEngine());
+  const pendingFileBeatSyncRef = useRef(false);
+  const [beatSyncConfig, setBeatSyncConfig] = useState<BeatSyncConfig>({
+    sensitivity: 1.0,
+    intensity: 1.0,
+  });
+  const [beatSyncStatus, setBeatSyncStatus] = useState<BeatSyncStatusSnapshot>({
+    active: false,
+    source: null,
+    bpm: 0,
+    pulse: 0,
+    bassLevel: 0,
+    error: null,
+  });
 
   // Session state machine: targetCharacterId is the requested pack; shownCharacterId tracks loaded rig
   const [targetCharacterId, setTargetCharacterId] = useState<CharacterId>(
@@ -1565,6 +1587,7 @@ export function App() {
     let rafId = 0;
     let lastTime = activeWin.performance.now();
     let uiSyncAccum = 0;
+    let beatUiAccum = 0;
     let lastDetectedState = false;
     let hadLiveTelemetry = false;
 
@@ -1738,6 +1761,24 @@ export function App() {
         }
       }
 
+      // Live Music Beat-Sync (Nod & Sway): additive on top of idle / cursor / face-tracking + Physics3 bass impulse
+      const beatFrame = beatSyncRef.current.step(dt);
+      let effectiveExternalForce = externalForce;
+      if (!isPetOpen && beatFrame.hasMotion) {
+        working.ParamAngleY = Math.max(-25, Math.min(25, working.ParamAngleY + beatFrame.angleY));
+        working.ParamAngleZ = Math.max(-24, Math.min(24, working.ParamAngleZ + beatFrame.angleZ));
+        working.ParamBodyAngleZ = Math.max(-14, Math.min(14, working.ParamBodyAngleZ + beatFrame.bodyAngleZ));
+        working.ParamBodyAngleX = Math.max(-12, Math.min(12, working.ParamBodyAngleX + beatFrame.bodyAngleX));
+        if (Math.abs(beatFrame.impulseX) > 0.002 || Math.abs(beatFrame.impulseY) > 0.002) {
+          effectiveExternalForce = {
+            gravityX: externalForce?.gravityX ?? 0,
+            gravityY: externalForce?.gravityY ?? 0,
+            impulseX: (externalForce?.impulseX ?? 0) + beatFrame.impulseX,
+            impulseY: (externalForce?.impulseY ?? 0) + beatFrame.impulseY,
+          };
+        }
+      }
+
       if (isPetOpen) {
         uiSyncAccum += dt;
         if (uiSyncAccum >= 0.08) {
@@ -1776,9 +1817,28 @@ export function App() {
         mainInput,
         physicsConfigRef.current,
         mainAutoBlink,
-        castActive && !cast.main.linked ? undefined : externalForce
+        castActive && !cast.main.linked ? undefined : effectiveExternalForce
       );
       liveParamsRef.current = finalParams;
+
+      if (beatSyncRef.current.isActive()) {
+        beatUiAccum += dt;
+        if (beatUiAccum >= 0.05) {
+          beatUiAccum = 0;
+          setBeatSyncStatus((prev) =>
+            prev.active
+              ? {
+                  ...prev,
+                  bpm: beatFrame.bpm,
+                  pulse: beatFrame.pulse,
+                  bassLevel: beatFrame.bassLevel,
+                }
+              : prev
+          );
+        }
+      } else {
+        beatUiAccum = 0;
+      }
 
       const sheetOpen = isMobileRef.current && mobileSheetRef.current !== null;
       const targetPanYOffset = sheetOpen
@@ -3145,7 +3205,61 @@ export function App() {
     setMusicPromptOpen(false);
     setMusicChoice('custom');
     applyMusic('custom', url);
-  }, [applyMusic]);
+    if (pendingFileBeatSyncRef.current) {
+      pendingFileBeatSyncRef.current = false;
+      const audio = bgmRef.current;
+      if (audio) {
+        void beatSyncRef.current.startAudioElement(audio);
+      }
+    }
+  }, [applyMusic, beatSyncRef]);
+
+  useEffect(() => {
+    const engine = beatSyncRef.current;
+    engine.setOnStatusChange((next) => setBeatSyncStatus(next));
+    return () => {
+      engine.setOnStatusChange(null);
+      engine.dispose();
+    };
+  }, [beatSyncRef]);
+
+  const handleStartBeatSync = useCallback(
+    (source: BeatSyncSource) => {
+      if (source === 'tab') {
+        void beatSyncRef.current.startTabAudio();
+        return;
+      }
+      if (source === 'mic') {
+        void beatSyncRef.current.startMicrophone();
+        return;
+      }
+      // Local audio file fallback: if BGM is off, open file picker and auto-start sync once picked
+      const audio = bgmRef.current;
+      if (musicChoiceRef.current === 'off') {
+        pendingFileBeatSyncRef.current = true;
+        musicFileRef.current?.click();
+        return;
+      }
+      if (audio) {
+        if (audio.paused) applyMusic(musicChoiceRef.current);
+        void beatSyncRef.current.startAudioElement(audio);
+      }
+    },
+    [applyMusic, beatSyncRef]
+  );
+
+  const handleStopBeatSync = useCallback(() => {
+    pendingFileBeatSyncRef.current = false;
+    beatSyncRef.current.stop();
+  }, [beatSyncRef]);
+
+  const handleChangeBeatSyncConfig = useCallback(
+    (patch: Partial<BeatSyncConfig>) => {
+      beatSyncRef.current.setConfig(patch);
+      setBeatSyncConfig(beatSyncRef.current.getConfig());
+    },
+    [beatSyncRef]
+  );
 
   useEffect(() => {
     if (isObsMode) return;
@@ -3572,6 +3686,11 @@ export function App() {
             hasCustomMusic={Boolean(customMusicUrl)}
             onChangeMusic={handleChangeMusic}
             onUploadMusic={handlePickMusic}
+            beatSyncStatus={beatSyncStatus}
+            beatSyncConfig={beatSyncConfig}
+            onStartBeatSync={handleStartBeatSync}
+            onStopBeatSync={handleStopBeatSync}
+            onChangeBeatSyncConfig={handleChangeBeatSyncConfig}
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onSnapshot={handleSnapshot}

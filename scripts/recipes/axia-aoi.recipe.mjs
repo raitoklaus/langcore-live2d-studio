@@ -200,7 +200,8 @@ const HEAD_PIVOT = [432.0, 336.0];
 const NECK_PIVOT = [432.0, 376.0];
 const EYE_R_CENTER = [386.1, 250.4];
 const EYE_L_CENTER = [475.6, 251.0];
-const MOUTH_CENTER = [432.0, 304.0];
+const MOUTH_Y_SHIFT = 8; // Logical px downward offset for balanced nose-to-mouth-to-chin spacing
+const MOUTH_CENTER = [432.0, 304.0 + MOUTH_Y_SHIFT];
 
 // Contours in logical 864x1152 coordinates (multiplied by SCALE when querying in 2x space)
 const BODICE_LEFT_PTS = [
@@ -1095,7 +1096,28 @@ function extractMouthLayers() {
   }
   keepLargestComponent(pout, pX0, pY0, pX1, pY1, 25);
 
-  return { closed, cavity, teeth, tongue, lipOpen, pout };
+  const shiftY = (src) => {
+    const dy = Math.round(MOUTH_Y_SHIFT * SCALE);
+    if (!dy) return src;
+    const dst = createEmpty(W, H);
+    for (let y = 0; y < H; y++) {
+      const ny = y + dy;
+      if (ny < 0 || ny >= H) continue;
+      const srcRow = y * W * 4;
+      const dstRow = ny * W * 4;
+      dst.data.set(src.data.subarray(srcRow, srcRow + W * 4), dstRow);
+    }
+    return dst;
+  };
+
+  return {
+    closed: shiftY(closed),
+    cavity: shiftY(cavity),
+    teeth: shiftY(teeth),
+    tongue: shiftY(tongue),
+    lipOpen: shiftY(lipOpen),
+    pout: shiftY(pout),
+  };
 }
 
 function buildEyebrow(isLeft) {

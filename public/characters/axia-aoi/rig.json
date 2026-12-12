@@ -20,7 +20,7 @@
   ],
   "mouthCenter": [
     432,
-    304
+    312
   ],
   "bust": {
     "left": [
@@ -695,14 +695,14 @@
       "zIndex": 29,
       "pivot": [
         432,
-        304
+        312
       ],
       "meshCols": 8,
       "meshRows": 6,
       "src": "./characters/axia-aoi/parts/mouth_cavity.png",
       "bounds": {
         "x": 405,
-        "y": 285,
+        "y": 293,
         "w": 54,
         "h": 37
       },
@@ -717,14 +717,14 @@
       "zIndex": 30,
       "pivot": [
         432,
-        304
+        312
       ],
       "meshCols": 6,
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/mouth_tongue.png",
       "bounds": {
         "x": 411,
-        "y": 299,
+        "y": 307,
         "w": 42,
         "h": 23
       },
@@ -740,14 +740,14 @@
       "zIndex": 31,
       "pivot": [
         432,
-        304
+        312
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/mouth_teeth.png",
       "bounds": {
         "x": 415,
-        "y": 287,
+        "y": 295,
         "w": 35,
         "h": 9
       },
@@ -763,14 +763,14 @@
       "zIndex": 32,
       "pivot": [
         432,
-        304
+        312
       ],
       "meshCols": 8,
       "meshRows": 6,
       "src": "./characters/axia-aoi/parts/mouth_lip_open.png",
       "bounds": {
         "x": 405,
-        "y": 285,
+        "y": 293,
         "w": 54,
         "h": 36
       },
@@ -785,14 +785,14 @@
       "zIndex": 33,
       "pivot": [
         432,
-        304
+        312
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/mouth_pout.png",
       "bounds": {
         "x": 416,
-        "y": 288,
+        "y": 296,
         "w": 33,
         "h": 34
       },
@@ -807,14 +807,14 @@
       "zIndex": 34,
       "pivot": [
         432,
-        304
+        312
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/mouth_closed.png",
       "bounds": {
         "x": 408,
-        "y": 293,
+        "y": 301,
         "w": 49,
         "h": 13
       },

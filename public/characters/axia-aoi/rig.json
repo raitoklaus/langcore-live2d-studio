@@ -120,9 +120,9 @@
       "meshRows": 36,
       "src": "./characters/axia-aoi/parts/body_inner.png",
       "bounds": {
-        "x": 263,
+        "x": 271,
         "y": 316,
-        "w": 338,
+        "w": 325,
         "h": 836
       },
       "visible": true,
@@ -297,10 +297,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_sclera.png",
       "bounds": {
-        "x": 357,
-        "y": 234,
-        "w": 56,
-        "h": 35
+        "x": 361,
+        "y": 233,
+        "w": 47,
+        "h": 37
       },
       "visible": true,
       "opacity": 1
@@ -319,10 +319,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_sclera.png",
       "bounds": {
-        "x": 449,
-        "y": 235,
-        "w": 56,
-        "h": 34
+        "x": 454,
+        "y": 234,
+        "w": 48,
+        "h": 36
       },
       "visible": true,
       "opacity": 1
@@ -525,10 +525,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_R_lashes_lower.png",
       "bounds": {
-        "x": 360,
-        "y": 256,
-        "w": 9,
-        "h": 9
+        "x": 359,
+        "y": 258,
+        "w": 45,
+        "h": 13
       },
       "visible": true,
       "opacity": 1
@@ -547,10 +547,10 @@
       "meshRows": 2,
       "src": "./characters/axia-aoi/parts/eye_L_lashes_lower.png",
       "bounds": {
-        "x": 496,
-        "y": 256,
-        "w": 9,
-        "h": 9
+        "x": 458,
+        "y": 258,
+        "w": 46,
+        "h": 13
       },
       "visible": true,
       "opacity": 1
@@ -569,10 +569,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_R_lashes_upper.png",
       "bounds": {
-        "x": 357,
+        "x": 359,
         "y": 230,
-        "w": 51,
-        "h": 31
+        "w": 50,
+        "h": 23
       },
       "visible": true,
       "opacity": 1
@@ -591,10 +591,10 @@
       "meshRows": 4,
       "src": "./characters/axia-aoi/parts/eye_L_lashes_upper.png",
       "bounds": {
-        "x": 485,
+        "x": 453,
         "y": 231,
-        "w": 19,
-        "h": 14
+        "w": 50,
+        "h": 23
       },
       "visible": true,
       "opacity": 1

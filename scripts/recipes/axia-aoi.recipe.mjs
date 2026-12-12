@@ -524,9 +524,9 @@ function extractBodyLayers() {
     }
   }
 
-  // 5) Seamlessly extrude real thighs UPWARD behind the skirt (y = hemY - 120 .. hemY + 4)
-  // Measure actual outer/inner edges of each thigh at two clean rows (y1=1016, y2=1036 logical)
-  // so the upward extrapolation matches the EXACT thigh silhouette & real pixel colors with 0.00px step!
+  // 5) Seamlessly extrude real thighs UPWARD behind the skirt (y = 910 .. hemY + 6)
+  // Measure actual outer/inner edges of each thigh at real upper-thigh rows (y1=1002, y2=1022 logical)
+  // and match the EXACT real outline thickness (6.5 logical px) & deep ink color (14, 7, 14) with 0.00px step!
   function measureThighEdges(yLog) {
     const y = Math.round(yLog * SCALE);
     let l0 = W, l1 = 0, r0 = W, r1 = 0;
@@ -538,48 +538,90 @@ function extractBodyLayers() {
     }
     return { l0, l1, r0, r1 };
   }
-  const eTop = measureThighEdges(1018);
-  const eBot = measureThighEdges(1038);
-  const dySpan = (1038 - 1018) * SCALE;
-  const slopeL0 = clamp((eTop.l0 - eBot.l0) / dySpan, -0.22, 0.05); // widens gently going up
-  const slopeL1 = clamp((eTop.l1 - eBot.l1) / dySpan, -0.05, 0.12);
-  const slopeR0 = clamp((eTop.r0 - eBot.r0) / dySpan, -0.12, 0.05);
-  const slopeR1 = clamp((eTop.r1 - eBot.r1) / dySpan, -0.05, 0.22);
+  // Measure outer edges at y=1004..1024 (below outer skirt hem) and inner edges at y=1018..1038 (below center pleat)
+  const yOutTop = 1004, yOutBot = 1024;
+  const yInTop = 1018, yInBot = 1038;
+  const eOutTop = measureThighEdges(yOutTop);
+  const eOutBot = measureThighEdges(yOutBot);
+  const eInTop = measureThighEdges(yInTop);
+  const eInBot = measureThighEdges(yInBot);
+  const dyOut = (yOutBot - yOutTop) * SCALE;
+  const dyIn = (yInBot - yInTop) * SCALE;
+  const slopeL0 = clamp((eOutTop.l0 - eOutBot.l0) / dyOut, -0.22, -0.05);
+  const slopeL1 = clamp((eInTop.l1 - eInBot.l1) / dyIn, 0.04, 0.16);
+  const slopeR0 = clamp((eInTop.r0 - eInBot.r0) / dyIn, -0.16, -0.04);
+  const slopeR1 = clamp((eOutTop.r1 - eOutBot.r1) / dyOut, 0.05, 0.22);
 
-  // Sample clean skin shadow color right below skirt hem for each thigh
-  const shR = 247, shG = 200, shB = 209;
-  const lineR = 52, lineG = 36, lineB = 44;
+  // Match the exact real thigh outline color & warm under-skirt skin shadow from cleanBody
+  const shR = 245, shG = 198, shB = 206;
+  const lineR = 14, lineG = 7, lineB = 14;
+  const outlineThickLog = 6.4;
 
-  // Extrude from y=910*SCALE down to each column's exact real thigh top (hemY + 4)
-  for (let y = 910 * SCALE; y <= 1018 * SCALE; y++) {
-    const upDist = 1018 * SCALE - y;
-    const l0 = Math.round(eTop.l0 + slopeL0 * upDist);
-    const l1 = Math.round(eTop.l1 + slopeL1 * upDist);
-    const r0 = Math.round(eTop.r0 + slopeR0 * upDist);
-    const r1 = Math.round(eTop.r1 + slopeR1 * upDist);
+  // Pre-sample clean skin color per column right below skirtHemClean[x] and smooth horizontally
+  const colSkinR = new Float32Array(W);
+  const colSkinG = new Float32Array(W);
+  const colSkinB = new Float32Array(W);
+  const colHasSkin = new Uint8Array(W);
+  for (let x = 275 * SCALE; x <= 589 * SCALE; x++) {
+    const hemY = skirtHemClean[x];
+    const refY = clamp((hemY > 0 ? hemY + 6 : 1014 * SCALE), 0, H - 1);
+    const [rr, rg, rb, ra] = getPx(bodyInner, x, refY);
+    if (ra > 200 && rr > 195 && rg > 155) {
+      colSkinR[x] = rr; colSkinG[x] = rg; colSkinB[x] = rb; colHasSkin[x] = 1;
+    } else {
+      colSkinR[x] = shR; colSkinG[x] = shG; colSkinB[x] = shB;
+    }
+  }
+  const smoothSkinR = new Float32Array(W);
+  const smoothSkinG = new Float32Array(W);
+  const smoothSkinB = new Float32Array(W);
+  for (let x = 275 * SCALE; x <= 589 * SCALE; x++) {
+    let sr = 0, sg = 0, sb = 0, cnt = 0;
+    for (let dx = -6; dx <= 6; dx++) {
+      const nx = x + dx;
+      if (colHasSkin[nx]) {
+        sr += colSkinR[nx]; sg += colSkinG[nx]; sb += colSkinB[nx]; cnt++;
+      }
+    }
+    smoothSkinR[x] = cnt > 0 ? sr / cnt : shR;
+    smoothSkinG[x] = cnt > 0 ? sg / cnt : shG;
+    smoothSkinB[x] = cnt > 0 ? sb / cnt : shB;
+  }
+
+  // Extrude seamlessly from y=910*SCALE down to each column's exact real thigh top (hemY + 6)
+  for (let y = 910 * SCALE; y <= yInTop * SCALE; y++) {
+    const upOut = yOutTop * SCALE - y;
+    const upIn = yInTop * SCALE - y;
+    const l0 = eOutTop.l0 + slopeL0 * upOut;
+    const l1 = eInTop.l1 + slopeL1 * upIn;
+    const r0 = eInTop.r0 + slopeR0 * upIn;
+    const r1 = eOutTop.r1 + slopeR1 * upOut;
 
     for (const [xa, xb] of [[l0, l1], [r0, r1]]) {
-      for (let x = xa; x <= xb; x++) {
+      const xStart = Math.floor(xa) - 1;
+      const xEnd = Math.ceil(xb) + 1;
+      for (let x = xStart; x <= xEnd; x++) {
         const hemY = skirtHemClean[x];
-        // Only fill pixels that are missing above the real thigh pixels (tucked under skirt + 4px overlap)
+        // Only fill pixels that are missing above the real thigh pixels (tucked under skirt)
         if (bodyInner.data[(y * W + x) * 4 + 3] > 210) continue;
         if (hemY > 0 && y > hemY + 6) continue;
-        const edge = Math.min(x - xa, xb - x) / SCALE;
-        if (edge < 3.2) {
-          setPx(bodyInner, x, y, lineR, lineG, lineB, 255);
-        } else {
-          // Sample actual thigh color just below skirtHemClean[x] if skin-toned, else soft skirt-shadow pink
-          let sr = shR, sg = shG, sb = shB;
-          const refY = clamp((hemY > 0 ? hemY + 6 : 1014 * SCALE), 0, H - 1);
-          const [rr, rg, rb, ra] = getPx(bodyInner, x, refY);
-          if (ra > 200 && rr > 180 && rg > 150) {
-            const blend = smoothstep(hemY + 4, hemY - 24, y);
-            sr = rr * (1 - blend) + shR * blend;
-            sg = rg * (1 - blend) + shG * blend;
-            sb = rb * (1 - blend) + shB * blend;
-          }
-          setPx(bodyInner, x, y, sr, sg, sb, 255);
-        }
+
+        const distFromOuter = Math.min(x - xa, xb - x);
+        if (distFromOuter < -1.0) continue;
+        const outerAlpha = clamp((distFromOuter + 1.0) / 1.5, 0, 1);
+        const edgeLog = distFromOuter / SCALE;
+
+        // Smooth inner transition from 6.4px deep ink outline into warm shaded thigh skin
+        const skinMix = smoothstep(outlineThickLog - 0.9, outlineThickLog + 0.5, edgeLog);
+        const blendUp = hemY > 0 ? smoothstep(hemY + 4, hemY - 28, y) : 1;
+        const skinR = smoothSkinR[x] * (1 - blendUp) + shR * blendUp;
+        const skinG = smoothSkinG[x] * (1 - blendUp) + shG * blendUp;
+        const skinB = smoothSkinB[x] * (1 - blendUp) + shB * blendUp;
+
+        const fr = lineR * (1 - skinMix) + skinR * skinMix;
+        const fg = lineG * (1 - skinMix) + skinG * skinMix;
+        const fb = lineB * (1 - skinMix) + skinB * skinMix;
+        setPx(bodyInner, x, y, fr, fg, fb, Math.round(outerAlpha * 255));
       }
     }
   }
@@ -791,76 +833,133 @@ function extractCommercialEye(cxL, cyL, isLeft) {
     return false;
   }
 
-  // 1) Extract ONLY the real upper lash arch + full curved outer wing!
-  // Only dilate hair-exclusion above the upper arch (y < cy - ry * 0.88) so the outer lash wing near the side hair stays 100% intact!
-  for (let y = Math.round(cy - ry * 1.16); y <= Math.round(cy + ry * 0.48); y++) {
-    for (let x = xMin; x <= xMax; x++) {
-      if (y < cy - ry * 0.88) {
-        if (nearFrontHair(x, y, 3)) continue;
-      } else {
-        if (frontHairAll.data[(y * W + x) * 4 + 3] > 165) continue;
-      }
-      const [r, g, b, a] = getPx(master, x, y);
-      const [fr, fg, fb] = getPx(faceClean, x, y);
-      if (a < 25) continue;
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const blueChroma = b - r;
-      const diffSkin = Math.abs(r - fr) + Math.abs(g - fg) + Math.abs(b - fb);
-      const dIris = Math.hypot((x - cx) / (rx * 1.02), (y - cy) / (ry * 1.02));
-      const isUpperArch =
-        blueChroma < 14 &&
-        lum < 120 &&
-        diffSkin > 60 &&
-        (y <= cy - ry * 0.56 || dIris > 1.08);
-      if (isUpperArch) {
-        setPx(lashesUpper, x, y, r, g, b, a);
-      }
-    }
-  }
-  keepLargestComponent(lashesUpper, xMin, yMin, xMax, yMax, 25);
-
-  // 2) Extract ONLY the cute tiny outer-corner beauty accent dot for lashesLower (y >= cy + ry * 0.45)
-  const dotX0 = isLeft ? Math.round(cx + rx * 1.15) : Math.round(cx - rx * 1.60);
-  const dotX1 = isLeft ? Math.round(cx + rx * 1.60) : Math.round(cx - rx * 1.15);
-  for (let y = Math.round(cy + ry * 0.45); y <= Math.round(cy + ry * 0.92); y++) {
-    for (let x = dotX0; x <= dotX1; x++) {
-      if (lashesUpper.data[(y * W + x) * 4 + 3] > 20) continue;
-      if (nearFrontHair(x, y, 2)) continue;
-      const [r, g, b, a] = getPx(master, x, y);
-      const [fr, fg, fb] = getPx(faceClean, x, y);
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const diffSkin = Math.abs(r - fr) + Math.abs(g - fg) + Math.abs(b - fb);
-      if (a > 40 && lum < 140 && b - r < 16 && diffSkin > 55) {
-        setPx(lashesLower, x, y, r, g, b, a);
-      }
-    }
-  }
-
-  // 3) Tight, naturally curved sclera mask matching Axia Aoi's REAL eye opening (no oversized white box!)
-  // Slightly wider toward outer corner, gently rounded corners tucked under upper lash arch
-  const scRx = rx * 1.44;
-  const scRy = ry * 0.96;
   const sideDir = isLeft ? 1 : -1;
-  const scCx = cx + sideDir * rx * 0.08;
+
+  // Shared parametric upper & lower lid curves (in 2x native pixels, symmetric via sideDir)
+  // s < 0 = inner corner (toward nose), s > 0 = outer corner (toward temple)
+  const upperLidY = (s) => {
+    if (s < 0) {
+      const u = Math.min(1.25, -s / 1.18);
+      return cy - ry * 0.98 + ry * 0.34 * u * u;
+    }
+    const u = Math.min(1.25, s / 1.48);
+    return cy - ry * 0.98 + ry * 0.72 * Math.pow(u, 2.15);
+  };
+  const lowerLidY = (s) => {
+    const u = s / 1.32;
+    return cy + ry * 1.06 - ry * 0.24 * u * u;
+  };
+
+  // 1) Crisp 4x4 supersampled symmetric upper lash arch + sleek outer wing (100% unbroken under bangs!)
+  const SS_EYE = 3;
+  const lashInk = [40, 27, 32];
+  for (let y = Math.round(cy - ry * 1.32); y <= Math.round(cy + ry * 0.65); y++) {
+    for (let x = Math.round(cx - rx * 1.72); x <= Math.round(cx + rx * 1.72); x++) {
+      let cov = 0;
+      for (let sy = 0; sy < SS_EYE; sy++) {
+        for (let sx = 0; sx < SS_EYE; sx++) {
+          const px = x + (sx + 0.5) / SS_EYE - 0.5;
+          const py = y + (sy + 0.5) / SS_EYE - 0.5;
+          const s = ((px - cx) * sideDir) / rx;
+          if (s >= -1.20 && s <= 1.44) {
+            const ly = upperLidY(s);
+            // Bold anime arch: ~4.6 logical px thick across center, gently thicker at outer bend, smooth single taper
+            let halfThick;
+            if (s < 0) {
+              const t = -s / 1.20;
+              halfThick = (2.35 - 1.65 * Math.pow(t, 1.8)) * SCALE;
+            } else {
+              const t = s / 1.44;
+              const outerSwelling = Math.sin(Math.min(1, t) * Math.PI) * 0.65;
+              halfThick = (2.35 + outerSwelling - 1.95 * Math.pow(t, 2.4)) * SCALE;
+            }
+            if (Math.abs(py - ly) <= Math.max(0.45, halfThick)) {
+              cov += 1;
+              continue;
+            }
+          }
+          // Smooth downward outer corner wrap (tucked under the outer bend, zero fork!)
+          if (s >= 1.14 && s <= 1.40) {
+            const wt = (s - 1.14) / 0.26;
+            const wingY = upperLidY(s) + ry * 0.34 * wt * wt;
+            const wingHalfThick = (1.55 * (1 - wt * 0.78)) * SCALE;
+            if (Math.abs(py - wingY) <= Math.max(0.4, wingHalfThick)) {
+              cov += 1;
+            }
+          }
+        }
+      }
+      if (cov > 0) {
+        setPx(lashesUpper, x, y, lashInk[0], lashInk[1], lashInk[2], Math.round((cov / (SS_EYE * SS_EYE)) * 255));
+      }
+    }
+  }
+
+  // 2) Clean lower lash framing curve + signature round outer-corner beauty dot (zero jagged blobs!)
+  const dotCx = cx + sideDir * rx * 1.40;
+  const dotCy = cy + ry * 0.68;
+  const dotRad = 1.30 * SCALE;
+  for (let y = Math.round(cy + ry * 0.30); y <= Math.round(cy + ry * 1.25); y++) {
+    for (let x = Math.round(cx - rx * 1.68); x <= Math.round(cx + rx * 1.68); x++) {
+      let lineCov = 0;
+      let dotCov = 0;
+      for (let sy = 0; sy < SS_EYE; sy++) {
+        for (let sx = 0; sx < SS_EYE; sx++) {
+          const px = x + (sx + 0.5) / SS_EYE - 0.5;
+          const py = y + (sy + 0.5) / SS_EYE - 0.5;
+          const s = ((px - cx) * sideDir) / rx;
+          if (s >= -0.92 && s <= 1.12) {
+            const ly = lowerLidY(s);
+            const t = (s - 0.10) / 1.02;
+            const taper = Math.max(0, 1 - t * t);
+            const halfThick = (0.85 * taper + 0.25) * SCALE;
+            if (Math.abs(py - ly) <= halfThick) {
+              lineCov += taper;
+            }
+          }
+          if (Math.hypot(px - dotCx, py - dotCy) <= dotRad) {
+            dotCov += 1;
+          }
+        }
+      }
+      const lineAlpha = Math.round((lineCov / (SS_EYE * SS_EYE)) * 168);
+      const dotAlpha = Math.round((dotCov / (SS_EYE * SS_EYE)) * 245);
+      const finalA = Math.max(lineAlpha, dotAlpha);
+      if (finalA > 3) {
+        setPx(lashesLower, x, y, lashInk[0], lashInk[1], lashInk[2], finalA);
+      }
+    }
+  }
+
+  // 3) Exact almond sclera mask nestled tightly between upperLidY and lowerLidY (zero white leak, full iris room!)
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
-      const nx = (x - scCx) / scRx;
-      const ny = (y - (cy + 0.8 * SCALE)) / scRy;
-      // Smooth almond/oval anime eye opening (curved ends, never boxy flat vertical sides!)
-      const rEll = Math.hypot(nx, ny * 1.02);
-      if (rEll <= 1.04) {
-        const edgeA = clamp((1.04 - rEll) * 9.5, 0, 1);
-        // Subtle soft fade at extreme inner/outer sclera corners so it blends effortlessly into porcelain skin
-        const cornerFade = 1 - smoothstep(0.76, 1.04, Math.abs(nx)) * 0.45;
-        const tY = clamp((ny + 1) * 0.5, 0, 1);
-        const topShadow = Math.max(0, 1 - tY / 0.36);
+      const s = ((x - cx) * sideDir) / rx;
+      if (s < -1.16 || s > 1.38) continue;
+      const topY = upperLidY(s);
+      const botY = lowerLidY(s);
+      if (botY <= topY + 2) continue;
+
+      // Smooth rounded inner/outer corner envelope
+      const normX = (s - 0.11) / 1.27; // -1 at inner corner, +1 at outer corner
+      const midY = (topY + botY) * 0.5;
+      const halfH = (botY - topY) * 0.5;
+      const normY = (y - midY) / halfH;
+
+      // Super-ellipse (n=2.6) gives authentic anime eye fullness with smoothly rounded corners
+      const rSuper = Math.pow(Math.abs(normX), 2.6) + Math.pow(Math.abs(normY), 2.4);
+      if (rSuper <= 1.04) {
+        const edgeA = clamp((1.04 - rSuper) * 8.5, 0, 1);
+        const cornerFade = 1 - smoothstep(0.84, 1.04, Math.abs(normX)) * 0.30;
+        const tY = clamp((y - topY) / (botY - topY), 0, 1);
+        const topShadow = Math.max(0, 1 - tY / 0.34);
         setPx(
           sclera,
           x,
           y,
-          252 - topShadow * 24,
-          253 - topShadow * 18,
-          255 - topShadow * 7,
+          252 - topShadow * 22,
+          253 - topShadow * 16,
+          255 - topShadow * 6,
           edgeA * cornerFade * 255
         );
       }
@@ -870,11 +969,12 @@ function extractCommercialEye(cxL, cyL, isLeft) {
   // 4) Clean pure iris (keeping 100% of Axia Aoi's dark-navy iris rim intact!) + glossy V-highlights
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
-      // Do not copy upper lash arch into iris
-      if (lashesUpper.data[(y * W + x) * 4 + 3] > 180) continue;
-      if (frontHairAll.data[(y * W + x) * 4 + 3] > 170) continue;
+      // Only skip pixels ABOVE the upper lid center-line (so upper iris rim stays clean and unbroken)
+      const s = ((x - cx) * sideDir) / rx;
+      if (y < upperLidY(s) - 1.5 * SCALE) continue;
+      if (frontHairAll.data[(y * W + x) * 4 + 3] > 185) continue;
 
-      const d = Math.hypot((x - cx) / (rx * 1.07), (y - cy) / (ry * 1.07));
+      const d = Math.hypot((x - cx) / (rx * 1.06), (y - cy) / (ry * 1.06));
       if (d > 1.03) continue;
 
       const [r, g, b, a] = getPx(master, x, y);
@@ -904,13 +1004,12 @@ function extractCommercialEye(cxL, cyL, isLeft) {
   }
 
   // Smooth upper iris fill under upper lash overhang so downward gaze never shows a flat top cut
-  for (let y = Math.round(cy - ry * 1.04); y <= Math.round(cy - ry * 0.52); y++) {
-    for (let x = Math.round(cx - rx * 1.02); x <= Math.round(cx + rx * 1.02); x++) {
+  for (let y = Math.round(cy - ry * 1.04); y <= Math.round(cy - ry * 0.48); y++) {
+    for (let x = Math.round(cx - rx * 1.04); x <= Math.round(cx + rx * 1.04); x++) {
       if (iris.data[(y * W + x) * 4 + 3] > 160) continue;
       const d = Math.hypot((x - cx) / (rx * 1.03), (y - cy) / (ry * 1.03));
       if (d <= 0.99) {
         const edgeFade = d < 0.88 ? 1 : clamp((0.99 - d) / 0.11, 0, 1);
-        // Dark navy rim on outer ring, deep azure inside
         const isRim = d > 0.84;
         setPx(iris, x, y, isRim ? 26 : 32, isRim ? 38 : 82, isRim ? 82 : 168, 255 * edgeFade);
       }

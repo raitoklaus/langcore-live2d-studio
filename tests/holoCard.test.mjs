@@ -298,3 +298,17 @@ test('reusable CLI pipeline builds a standalone offline 2.5D/3D collectible from
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('offline cards inherit the UI language and escape HTML and inline script content', async () => {
+  const { buildStandaloneHoloCardHtml } = await import('../src/engine/holoCardExport.ts');
+  const payload = {
+    locale: 'zh-TW', name: '角色</script><b>標題</b>', aspect: 1.4, depth: 0,
+    contourGlow: 0.4, foilPower: 1, characterDataUrl: 'data:image/png;base64,AAAA',
+  };
+  const html = buildStandaloneHoloCardHtml(payload);
+  assert.match(html, /<html lang="zh-TW">/);
+  assert.match(html, /角色&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /角色<\/script>/);
+  const escaped = buildStandaloneHoloCardHtml({ ...payload, locale: 'ja" data-extra="value' });
+  assert.doesNotMatch(escaped, /lang="ja" data-extra/);
+});

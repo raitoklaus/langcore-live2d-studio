@@ -1,8 +1,36 @@
-import { PARAM_DEFINITIONS, type Live2DPartMeta, type ParamDefinition, type ParamGroupId } from '../types/live2d';
+import { PARAM_DEFINITIONS, type Live2DPartMeta, type ParamDefinition, type ParamGroupId } from '../types/live2d.ts';
 import type { RigCapabilities } from '../characters/types';
 
 export const PARAM_GROUP_ORDER: readonly ParamGroupId[] = ['head', 'eyes', 'mouth', 'brows', 'body'];
-export const PART_GROUP_ORDER: readonly Live2DPartMeta['group'][] = ['hair', 'head', 'face', 'accessory', 'body'];
+type PartGroup = Live2DPartMeta['group'];
+export type PartFilter = 'all' | Exclude<PartGroup, 'head'>;
+export const PART_GROUP_ORDER: readonly PartGroup[] = ['hair', 'head', 'face', 'accessory', 'body'];
+
+interface LayerView {
+  filter: PartFilter;
+  query: string;
+  expanded: readonly PartGroup[];
+  beforeSearch?: readonly PartGroup[];
+}
+
+export const INITIAL_LAYER_VIEW: LayerView = { filter: 'all', query: '', expanded: [] };
+
+// Only the first filter saves the full list. Nested searches and bulk actions edit the results.
+export function filterLayerView(view: LayerView, filter: PartFilter, query: string): LayerView {
+  const term = query.trim().toLowerCase();
+  if (filter === view.filter && term === view.query.trim().toLowerCase()) return { ...view, query };
+  const beforeSearch = view.beforeSearch ?? view.expanded;
+  return filter === 'all' && !term
+    ? { filter, query, expanded: beforeSearch }
+    : { filter, query, expanded: PART_GROUP_ORDER, beforeSearch };
+}
+
+export function toggleLayerGroup(view: LayerView, group: PartGroup): LayerView {
+  const expanded = view.expanded.includes(group)
+    ? view.expanded.filter((g) => g !== group)
+    : [...view.expanded, group];
+  return { ...view, expanded };
+}
 
 export interface PhysicsToggleItem {
   key: 'enabled' | 'breathEnabled' | 'autoBlink' | 'ledPulse';
@@ -10,11 +38,11 @@ export interface PhysicsToggleItem {
 }
 
 export function filterParamDefinitionsForCapabilities(
-  groupId: ParamGroupId,
+  groupId: ParamGroupId | null,
   capabilities: RigCapabilities
 ): ParamDefinition[] {
   return PARAM_DEFINITIONS.filter((def) => {
-    if (def.group !== groupId) return false;
+    if (groupId !== null && def.group !== groupId) return false;
     if (!capabilities.ledGlow && def.id === 'ParamCatEarGlow') return false;
     if (!capabilities.whaleTail && def.id === 'ParamTailSway') return false;
     if (!capabilities.bust && (def.id === 'ParamBustX' || def.id === 'ParamBustY')) return false;
@@ -45,7 +73,7 @@ export function buildPhysicsToggleItems(
 
 export function filterAndGroupParts(
   parts: readonly Live2DPartMeta[] | undefined,
-  partFilter: 'all' | 'hair' | 'face' | 'accessory' | 'body',
+  partFilter: PartFilter,
   partQuery: string,
   getPartLabel: (p: Live2DPartMeta) => string
 ): {

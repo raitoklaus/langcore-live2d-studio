@@ -3,6 +3,7 @@
     "id": "yoloester114",
     "platform": "x",
     "cover": "yoloester114.jpg",
+    "coverRatio": 1.83767,
     "href": "https://x.com/YoloEster114/status/2130903344223048012",
     "author": "@YoloEster114",
     "date": "2026-12-10",
@@ -18,6 +19,7 @@
     "id": "zhu12588768",
     "platform": "x",
     "cover": "zhu12588768.jpg",
+    "coverRatio": 1.08519,
     "href": "https://x.com/zhu12588768/status/2130926710745079858",
     "author": "@zhu12588768",
     "date": "2026-12-10",
@@ -49,7 +51,7 @@
     "platform": "bilibili",
     "cover": "bv1gnczzsenb.jpg",
     "href": "https://www.bilibili.com/video/BV1GNCzzsEnb/",
-    "author": "BV1GNCzzsEnb",
+    "author": "叫她小仙女以冬",
     "date": "2026-12-10",
     "title": {
       "zh-CN": "制作过程",
@@ -87,6 +89,22 @@
       "en": "Gemini",
       "ja": "ふたご座",
       "ko": "쌍둥이자리"
+    }
+  },
+  {
+    "id": "molinzzj-sunconure",
+    "platform": "github",
+    "cover": "molinzzj-sunconure.jpg",
+    "coverRatio": 1.93159,
+    "href": "https://github.com/Molinzzj/langcore-live2d-studio",
+    "author": "@Molinzzj",
+    "date": "2026-12-10",
+    "title": {
+      "zh-CN": "小太阳 2K",
+      "zh-TW": "小太陽 2K",
+      "en": "Sun Conure 2K",
+      "ja": "サンコニュア 2K",
+      "ko": "썬코뉴어 2K"
     }
   },
   {
@@ -135,21 +153,6 @@
     }
   },
   {
-    "id": "molinzzj-sunconure",
-    "platform": "github",
-    "cover": "molinzzj-sunconure.jpg",
-    "href": "https://github.com/Molinzzj/langcore-live2d-studio",
-    "author": "@Molinzzj",
-    "date": "2026-12-10",
-    "title": {
-      "zh-CN": "小太阳 2K",
-      "zh-TW": "小太陽 2K",
-      "en": "Sun Conure 2K",
-      "ja": "サンコニュア 2K",
-      "ko": "썬코뉴어 2K"
-    }
-  },
-  {
     "id": "rascal8023",
     "platform": "x",
     "cover": "rascal8023.jpg",
@@ -168,6 +171,7 @@
     "id": "yukidaruma05329",
     "platform": "x",
     "cover": "yukidaruma05329.jpg",
+    "coverRatio": 0.46,
     "href": "https://x.com/yukidaruma05329/status/2131211812389757137",
     "author": "@yukidaruma05329",
     "date": "2026-12-11",
@@ -192,6 +196,129 @@
       "en": "Hand-Retouched OC",
       "ja": "手描き仕上げ OC",
       "ko": "손그림 보정 OC"
+    }
+  },
+  {
+    "id": "xiaocaomiao",
+    "platform": "github",
+    "cover": "xiaocaomiao.png",
+    "coverRatio": 1.6,
+    "href": "https://github.com/cyxc1124/xiaocaomiao-live2d",
+    "author": "@cyxc1124",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "小草喵",
+      "zh-TW": "小草喵",
+      "en": "Xiaocaomiao",
+      "ja": "小草喵",
+      "ko": "샤오차오먀오"
+    }
+  },
+  {
+    "id": "chifunghui",
+    "platform": "x",
+    "cover": "chifunghui.png",
+    "coverRatio": 1.474,
+    "href": "https://x.com/ChifungHui/status/2131584288466587936",
+    "author": "@ChifungHui",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "Zankou",
+      "zh-TW": "Zankou",
+      "en": "Zankou",
+      "ja": "Zankou",
+      "ko": "Zankou"
+    }
+  },
+  {
+    "id": "bv1fdyczpehb",
+    "platform": "bilibili",
+    "cover": "bv1fdyczpehb.jpg",
+    "href": "https://www.bilibili.com/video/BV1FDyczPEhb/",
+    "author": "YOUTH_TH",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "吸血鬼小姐 Seria · 87 层",
+      "zh-TW": "吸血鬼小姐 Seria · 87 層",
+      "en": "Seria the Vampire · 87 Layers",
+      "ja": "吸血鬼セリア・87レイヤー",
+      "ko": "뱀파이어 세리아 · 87개 레이어"
+    }
+  },
+  {
+    "id": "bv1zdyczfet5",
+    "platform": "bilibili",
+    "cover": "bv1zdyczfet5.jpg",
+    "href": "https://www.bilibili.com/video/BV1ZdyczfET5/",
+    "author": "Kamishiroアリス",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "斩魔大圣 · 艾尔・阿吉芙",
+      "zh-TW": "斬魔大聖 · 艾爾・阿吉芙",
+      "en": "Demonbane · Al Azif",
+      "ja": "斬魔大聖デモンベイン・アル・アジフ",
+      "ko": "참마대성 데몬베인 · 알 아지프"
+    }
+  },
+  {
+    "id": "bv1n8ywzieyn",
+    "platform": "bilibili",
+    "cover": "bv1n8ywzieyn.jpg",
+    "href": "https://www.bilibili.com/video/BV1n8ywziEYN/",
+    "author": "冥花Lotus",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "艾比希斯 · 三形态切换",
+      "zh-TW": "艾比希斯 · 三形態切換",
+      "en": "Three-Form Live2D Showcase",
+      "ja": "Live2D・3形態切り替え",
+      "ko": "Live2D 세 가지 형태 전환"
+    }
+  },
+  {
+    "id": "bv1nzcxzrex7",
+    "platform": "bilibili",
+    "cover": "bv1nzcxzrex7.jpg",
+    "href": "https://www.bilibili.com/video/BV1NZCxzrEx7/",
+    "author": "狸猫戴礼帽",
+    "date": "2026-12-11",
+    "title": {
+      "zh-CN": "米基哈基米 · Gemini 网页版",
+      "zh-TW": "米基哈基米 · Gemini 網頁版",
+      "en": "Miki Hakimi · Gemini Web",
+      "ja": "ミキハキミ・Gemini ウェブ版",
+      "ko": "미키 하키미 · Gemini 웹"
+    }
+  },
+  {
+    "id": "liuzi226308-ai",
+    "platform": "github",
+    "cover": "liuzi226308-ai.jpg",
+    "coverRatio": 2.795,
+    "href": "https://github.com/liuzi226308-ai/langcore-live2d-workshop-pack",
+    "author": "@liuzi226308-ai",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "四角色精选包",
+      "zh-TW": "四角色精選包",
+      "en": "4-Character Pack",
+      "ja": "4キャラクターパック",
+      "ko": "4캐릭터 팩"
+    }
+  },
+  {
+    "id": "zhuiyingzi-saki",
+    "platform": "github",
+    "cover": "layer-study-48.svg",
+    "href": "https://github.com/zhuiyingzi/saki-Live2d",
+    "author": "@zhuiyingzi",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "绫濑沙季 · 48 层拆件记录",
+      "zh-TW": "綾瀨沙季 · 48 層拆件紀錄",
+      "en": "Saki Ayase · 48-layer study",
+      "ja": "綾瀬沙季・48レイヤーの制作記録",
+      "ko": "아야세 사키 · 48개 레이어 제작기"
     }
   }
 ]

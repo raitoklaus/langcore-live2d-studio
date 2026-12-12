@@ -3,6 +3,7 @@ import type { ParamId } from '../types/live2d.ts';
 import type { AgentKeyframe } from '../types/agentDriver.ts';
 import type { CharacterPack } from '../characters/types.ts';
 import type { ParsedGitHubRepo, RepoAccessoryItem } from '../accessories/githubAccessoryRepo.ts';
+import type { SarItem } from '../sarCard/sarPresets.ts';
 
 export const PACKAGE_TEMPLATE_REPO_SPEC = 'Misakago/langcore-live2d-package-template';
 export const PACKAGE_TEMPLATE_REPO_URL = `https://github.com/${PACKAGE_TEMPLATE_REPO_SPEC}`;
@@ -13,6 +14,7 @@ export const PACKAGE_LIMITS = {
   maxCharactersPerRepo: 8,
   maxAccessoriesPerRepo: 48,
   maxPluginsPerRepo: 8,
+  maxSarCardsPerRepo: 24,
   maxRemoteRigParts: 128,
   maxRemoteCanvasDim: 4096,
   maxDeclarativeExpressions: 24,
@@ -22,6 +24,7 @@ export const PACKAGE_LIMITS = {
   maxMotionDurationSec: 60,
   maxSandboxCodeBytes: 150_000,
   maxPluginStorageBytes: 65_536,
+  maxPluginStorageKeys: 32,
   maxRpcCallsPerSec: 60,
   maxWidgetWidth: 340,
   maxWidgetHeight: 320,
@@ -131,6 +134,8 @@ export interface LoadedGitHubPackage {
   characters: CharacterPack[];
   accessories: RepoAccessoryItem[];
   plugins: LoadedPackagePlugin[];
+  /** SAR cards, card art and effects listed under `sarCards` (read-only workshop items). */
+  sarCards: SarItem[];
 }
 
 export function resolveLocalizedText(fallback: string, localized: LocalizedText | undefined, locale: Locale): string {

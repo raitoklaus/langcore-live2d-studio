@@ -66,6 +66,7 @@ export interface StyleSourceNode {
   media?: string;
   crossOrigin?: string | null;
   textContent?: string | null;
+  sheet?: { cssRules: ArrayLike<{ cssText: string }> } | null;
 }
 
 export interface StyleSyncTargetElement {
@@ -102,6 +103,22 @@ export function syncDocumentStyles<TNode extends StyleSyncTargetElement>(
       targetDoc.head.appendChild(styleEl);
       copied++;
     } else if (tag === 'link' && node.href) {
+      // A second request for a stylesheet in an about:blank PiP window can stall or be
+      // cancelled. Reuse the opener's loaded rules. Cross-origin sheets still need a link.
+      let css = '';
+      try {
+        if (node.sheet) css = Array.from(node.sheet.cssRules, (rule) => rule.cssText).join('\n');
+      } catch {
+        // Access to a cross-origin CSSOM is restricted.
+      }
+      if (css) {
+        const style = targetDoc.createElement('style');
+        if (node.media) style.media = node.media;
+        style.textContent = css;
+        targetDoc.head.appendChild(style);
+        copied++;
+        continue;
+      }
       const linkEl = targetDoc.createElement('link');
       linkEl.rel = 'stylesheet';
       linkEl.href = node.href;

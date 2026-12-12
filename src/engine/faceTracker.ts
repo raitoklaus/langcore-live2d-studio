@@ -1,7 +1,7 @@
 import type { FaceLandmarker } from '@mediapipe/tasks-vision';
-import type { FaceTrackingConfig, ParamId, ParamValues, TrackingTelemetry } from '../types/live2d';
-import { OneEuroFilter } from './bezierWarp';
-import { computeEyeAndGazeParams } from './petFaceCompensation';
+import type { FaceTrackingConfig, ParamId, ParamValues, TrackingTelemetry } from '../types/live2d.ts';
+import { OneEuroFilter } from './bezierWarp.ts';
+import { computeEyeAndGazeParams } from './petFaceCompensation.ts';
 
 interface CalibrationOffsets {
   yaw: number;
@@ -21,13 +21,20 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function matrixToEulerDeg(m: Float32Array | number[]): { yaw: number; pitch: number; roll: number } {
+/**
+ * Extract ZYX Euler angles (in degrees) from MediaPipe's 4x4 column-major
+ * facial transformation matrix (+X image-right, +Y image-up, +Z toward camera).
+ */
+export function matrixToEulerDeg(
+  m: Float32Array | number[]
+): { yaw: number; pitch: number; roll: number } {
+  // Column-major 4x4 layout: element (row, col) lives at m[col * 4 + row].
   const r00 = m[0];
-  const r10 = m[4];
+  const r10 = m[1];
+  const r20 = m[2];
   const r11 = m[5];
-  const r12 = m[6];
-  const r20 = m[8];
-  const r21 = m[9];
+  const r21 = m[6];
+  const r12 = m[9];
   const r22 = m[10];
 
   const sy = Math.sqrt(r00 * r00 + r10 * r10);
@@ -48,6 +55,33 @@ function matrixToEulerDeg(m: Float32Array | number[]): { yaw: number; pitch: num
 
   const rad2deg = 180 / Math.PI;
   return { yaw: yaw * rad2deg, pitch: pitch * rad2deg, roll: roll * rad2deg };
+}
+
+export interface WebcamHeadAngles {
+  yawDeg: number;
+  pitchDeg: number;
+  rollDeg: number;
+}
+
+/**
+ * Maps calibrated MediaPipe Euler angles (deg, unflipped webcam frame, OpenGL +X right / +Y up / +Z out)
+ * to Live2D head parameters (+X screen-right, +Y up, +Z clockwise/screen-right tilt).
+ */
+export function mapWebcamHeadAngles(
+  raw: { yaw: number; pitch: number; roll: number },
+  calibration: { yaw: number; pitch: number; roll: number },
+  headSensitivity: number,
+  mirror: boolean
+): WebcamHeadAngles {
+  // Unflipped raw camera: turning head screen-right yields rawYaw < 0, while tilting head
+  // toward right shoulder (top toward image-left / CCW in +Y-up space) yields rawRoll > 0.
+  const mirrorSign = mirror ? -1 : 1;
+  const screenRightSign = mirror ? 1 : -1;
+  return {
+    yawDeg: clamp((raw.yaw - calibration.yaw) * 1.18 * headSensitivity * mirrorSign, -30, 30),
+    pitchDeg: clamp(-(raw.pitch - calibration.pitch) * 1.28 * headSensitivity, -30, 30),
+    rollDeg: clamp((raw.roll - calibration.roll) * 1.08 * headSensitivity * screenRightSign, -30, 30),
+  };
 }
 
 /**
@@ -82,7 +116,8 @@ export class WebcamFaceTracker {
 
   public async start(
     videoEl: HTMLVideoElement,
-    unsupportedMessage = 'Camera access is unavailable.'
+    unsupportedMessage = 'Camera access is unavailable.',
+    onEnded?: () => void
   ): Promise<void> {
     this.stop();
     const session = this.sessionSeq;
@@ -108,6 +143,13 @@ export class WebcamFaceTracker {
       }
 
       this.stream = stream;
+      for (const track of stream.getVideoTracks()) {
+        track.addEventListener('ended', () => {
+          if (this.sessionSeq !== session) return;
+          this.stop();
+          onEnded?.();
+        }, { once: true });
+      }
       await this.attachVideo(this.video);
       if (session !== this.sessionSeq) return;
 
@@ -291,14 +333,17 @@ export class WebcamFaceTracker {
 
     const rawJaw = bs.jawOpen ?? 0;
 
-    const mirrorSign = config.mirror ? -1 : 1;
+    const screenRightSign = config.mirror ? 1 : -1;
     const headSens = config.headSensitivity;
     const eyeSens = config.eyeSensitivity;
     const mouthSens = config.mouthSensitivity;
 
-    const yawDeg = clamp((rawYaw - this.calibration.yaw) * 1.18 * headSens * mirrorSign, -30, 30);
-    const pitchDeg = clamp(-(rawPitch - this.calibration.pitch) * 1.28 * headSens, -30, 30);
-    const rollDeg = clamp((rawRoll - this.calibration.roll) * 1.08 * headSens * mirrorSign, -30, 30);
+    const { yawDeg, pitchDeg, rollDeg } = mapWebcamHeadAngles(
+      { yaw: rawYaw, pitch: rawPitch, roll: rawRoll },
+      this.calibration,
+      headSens,
+      config.mirror
+    );
 
     // Eyes & Gaze (optional pet-mode downward-gaze anti-squint & centering compensation)
     const blinkL = bs.eyeBlinkLeft ?? 0;
@@ -376,7 +421,8 @@ export class WebcamFaceTracker {
     const frownAvg = ((bs.mouthFrownLeft ?? 0) + (bs.mouthFrownRight ?? 0)) * 0.5;
     const pucker = clamp((bs.mouthPucker ?? 0) * 1.45 * mouthSens, 0, 1);
     const funnel = clamp((bs.mouthFunnel ?? 0) * 1.55 * mouthSens, 0, 1);
-    const mouthSide = ((bs.mouthRight ?? 0) - (bs.mouthLeft ?? 0)) * 1.5 * mirrorSign;
+    // ARKit mouthRight moves toward user's anatomical right (screen right); ParamMouthX > 0 shifts screen right.
+    const mouthSide = ((bs.mouthRight ?? 0) - (bs.mouthLeft ?? 0)) * 1.5 * screenRightSign;
     const mouthForm = clamp(smileAvg * 1.4 - frownAvg * 1.15 - pucker * 0.55, -1, 1);
     const cheekPuff = clamp((bs.cheekPuff ?? 0) * 1.5, 0, 1);
     const cheek = clamp(0.2 + smileAvg * 0.72 + cheekPuff * 0.35 + (bs.cheekSquintLeft ?? 0) * 0.25, 0, 1);
@@ -455,7 +501,7 @@ export class AudioLipSyncAnalyzer {
   private smoothVol = 0;
   private sessionSeq = 0;
 
-  public async start(): Promise<void> {
+  public async start(onEnded?: () => void): Promise<void> {
     this.stop();
     const seq = ++this.sessionSeq;
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -464,12 +510,24 @@ export class AudioLipSyncAnalyzer {
       return;
     }
     this.stream = stream;
-    this.ctx = new AudioContext();
-    const src = this.ctx.createMediaStreamSource(this.stream);
-    this.analyser = this.ctx.createAnalyser();
-    this.analyser.fftSize = 256;
-    src.connect(this.analyser);
-    this.data = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
+    try {
+      for (const track of stream.getAudioTracks()) {
+        track.addEventListener('ended', () => {
+          if (seq !== this.sessionSeq) return;
+          this.stop();
+          onEnded?.();
+        }, { once: true });
+      }
+      this.ctx = new AudioContext();
+      const src = this.ctx.createMediaStreamSource(this.stream);
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      src.connect(this.analyser);
+      this.data = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
+    } catch (err) {
+      this.stop();
+      throw err;
+    }
   }
 
   public isRunning(): boolean {

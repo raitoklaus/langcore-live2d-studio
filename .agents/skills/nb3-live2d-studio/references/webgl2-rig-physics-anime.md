@@ -32,6 +32,15 @@ Initialize WebGL2 with `{ alpha: true, antialias: true, stencil: true, premultip
 2. Synchronize lower-lid smile lift (`-4.2px` upward curve on `lashes_lower` and `sclera` bottom edge) so happy expressions look natural at all angles.
 3. Clamp demo/showcase head poses to natural human ranges (`|AngleX| <= 20°`, `|AngleY| <= 15°`, `|AngleZ| <= 12°`).
 
+### Pitfall C: Cyan LED Wash on White/Light Organic Animal Ears
+**Symptom**: White or pastel fluffy ears named `cat_ear_L` / `cat_ear_R` pick up a cyan tint and expose a mismatched "LED Glow" toggle in the UI.
+**Root Cause**: `PartRole.CAT_EAR` sets `u_ledGlow` in `webglRenderer.ts`, whose `cyanMask` activates on any high-green/high-blue pixel (including pure white fur), and `deriveRigCapabilities` sets `capabilities.ledGlow = true`.
+**Fix**: Name non-cyber organic animal ears `head_fin_L` / `head_fin_R` (`PartRole.HEAD_FIN`) — they share the exact same `ParamCatEarBounce` spring & smile-perk math with zero LED tinting.
+
+### Pitfall D: Unintended Bust Warp & V-Neck / Sailor Back-Collar Occlusion
+1. **Bust auto-estimation**: `resolveRigBust()` in `src/characters/parseRig.ts` estimates a default chest deform field whenever `bust` is omitted from `rig.json`. Set `"bust": false` explicitly for petite, flat-chested, male, or loose-uniform characters.
+2. **Back-collar neck seam**: For V-neck or sailor uniforms with a visible back-collar lining, keeping the lining on `jacket_torso` (`zIndex 7`) draws it in front of the bare neck (`body_inner`, `zIndex 4`). Split that inner back-collar region into `collar_back` placed behind `body_inner` so the extended neck sits naturally inside the collar.
+
 ## 4. Authentic Anime Rendering Conventions (二次元视觉协调)
 Real anime & commercial VTuber models intentionally break strict 3D occlusion to keep expressions readable through bangs:
 1. **透眉 (Translucent Brows Over Bangs)**: After drawing `hair_bangs`, draw a second pass of `brow_L` and `brow_R` on top of bangs at **`alpha = 0.68`** so raised/furrowed brows always read cleanly.
@@ -45,5 +54,5 @@ Run 10 independent `MultiPendulumChain` instances updated with clamped `dt = cla
 - `catEarChain` (stiff metallic spring `stiffness: 88`)
 - `eyeJellyXChain` / `eyeJellyYChain` (driven by gaze velocity + head acceleration; drives glossy iris highlights)
 - `lashWiggleChain` (high-frequency `stiffness: 120` outer lash micro-wiggle on blink)
-- `skirtChain` (heavy cloth `length: 1.45, stiffness: 32`) & `ribbonChain` (2-link whip `damping: 3.1`)
+- `skirtChain` (heavy cloth `length: 1.45, stiffness: 32`), `ribbonChain` (2-link whip `damping: 3.1`), and `whaleTailChain` (3-stage coupled S-wave along `pivot → bounds center` for any `whale_tail*` animal tail)
 - Plus organic auto-blink timer (`2.2–5.0s` randomized interval) and chest breathing (`sin(t)`).

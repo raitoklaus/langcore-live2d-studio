@@ -5,8 +5,8 @@ import type {
   ParamValues,
   SharedStudioControl,
   TrackingTelemetry,
-} from '../types/live2d';
-import { OneEuroFilter } from './bezierWarp';
+} from '../types/live2d.ts';
+import { OneEuroFilter } from './bezierWarp.ts';
 
 export interface IPhoneRawPacket {
   timestamp: number;
@@ -266,6 +266,8 @@ export class IPhoneVtsTracker {
     this.lastRawPose = { yaw: rawYaw, pitch: rawPitch, roll: rawRoll, posX: rawPosX, jawOpen: rawJaw };
 
     const mirrorSign = config.mirror ? -1 : 1;
+    // ARKit anatomical-right channels (gaze right, mouth right) are already positive toward screen right.
+    const screenRightSign = config.mirror ? 1 : -1;
     const headSens = config.headSensitivity;
     const eyeSens = config.eyeSensitivity;
     const mouthSens = config.mouthSensitivity;
@@ -296,7 +298,7 @@ export class IPhoneVtsTracker {
     const lookInL = bs.eyeLookInLeft ?? 0;
     const lookOutR = bs.eyeLookOutRight ?? 0;
     const lookInR = bs.eyeLookInRight ?? 0;
-    const gazeX = clamp(((lookOutR - lookInR) + (lookInL - lookOutL)) * 0.9 * eyeSens * mirrorSign, -1, 1);
+    const gazeX = clamp(((lookOutR - lookInR) + (lookInL - lookOutL)) * 0.9 * eyeSens * screenRightSign, -1, 1);
     const lookUp = ((bs.eyeLookUpLeft ?? 0) + (bs.eyeLookUpRight ?? 0)) * 0.5;
     const lookDown = ((bs.eyeLookDownLeft ?? 0) + (bs.eyeLookDownRight ?? 0)) * 0.5;
     const gazeY = clamp((lookUp - lookDown) * 1.25 * eyeSens, -1, 1);
@@ -322,7 +324,7 @@ export class IPhoneVtsTracker {
     const frownAvg = ((bs.mouthFrownLeft ?? 0) + (bs.mouthFrownRight ?? 0)) * 0.5;
     const pucker = clamp((bs.mouthPucker ?? 0) * 1.35 * mouthSens, 0, 1);
     const funnel = clamp((bs.mouthFunnel ?? 0) * 1.4 * mouthSens, 0, 1);
-    const mouthSide = ((bs.mouthRight ?? 0) - (bs.mouthLeft ?? 0)) * 1.1 * mirrorSign;
+    const mouthSide = ((bs.mouthRight ?? 0) - (bs.mouthLeft ?? 0)) * 1.1 * screenRightSign;
     const mouthForm = clamp(0.12 + smileAvg * 1.25 - frownAvg * 1.05 - pucker * 0.5, -1, 1);
     const cheekPuff = clamp((bs.cheekPuff ?? 0) * 1.4, 0, 1);
     const cheek = clamp(0.2 + smileAvg * 0.45 + cheekPuff * 0.35, 0, 0.85);

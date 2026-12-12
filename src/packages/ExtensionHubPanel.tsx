@@ -57,7 +57,7 @@ export interface ExtensionHubPanelProps {
   onClose: () => void;
   packages: readonly LoadedGitHubPackage[];
   loadingRepo: boolean;
-  repoError: string | null;
+  repoError: { spec: string; detail?: string } | null;
   onLoadRepo: (spec: string) => Promise<void>;
   onUnloadRepo: (repoSpec: string) => void;
   activeCharacterId: CharacterId;
@@ -105,7 +105,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
     onStopSandbox,
     onNotify,
   }) => {
-    const { locale } = useI18n();
+    const { locale, t } = useI18n();
     const copy = EXTENSION_HUB_COPY[locale];
     const accCopy = ACCESSORY_COPY[locale];
 
@@ -154,7 +154,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
             placement: { ...item.placement },
           });
           if (!next) {
-            onNotify?.(accCopy.limitReached.replace('{n}', String(MAX_WORN_ACCESSORIES)));
+            onNotify?.(accCopy.limitReached.replace('{max}', String(MAX_WORN_ACCESSORIES)));
           } else {
             onChangeWorn(() => next);
           }
@@ -207,7 +207,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
           });
           if (!next) {
             URL.revokeObjectURL(url);
-            onNotify?.(accCopy.limitReached.replace('{n}', String(MAX_WORN_ACCESSORIES)));
+            onNotify?.(accCopy.limitReached.replace('{max}', String(MAX_WORN_ACCESSORIES)));
           } else {
             onChangeWorn(() => next);
             setTab('wearing');
@@ -226,10 +226,11 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
 
     return (
       <section
+        data-extension-hub=""
         aria-label={copy.title}
         className={`pointer-events-auto fixed z-50 rounded-[20px] p-3.5 flex flex-col gap-3 ${
           isMobile
-            ? 'left-2.5 right-2.5 bottom-[calc(max(10px,env(safe-area-inset-bottom))+68px)] max-h-[min(76dvh,580px)]'
+            ? 'left-2.5 right-2.5 bottom-[calc(max(10px,env(safe-area-inset-bottom))+68px)] max-h-[min(calc(100dvh-150px-env(safe-area-inset-bottom)-env(safe-area-inset-top)),580px)]'
             : 'top-[68px] right-4 w-[392px] max-h-[calc(100vh-96px)]'
         }`}
         style={{
@@ -274,6 +275,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
               <button
                 key={id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setTab(id)}
                 className="h-7 rounded-full text-[11.5px] font-medium transition-colors cursor-pointer truncate px-2"
                 style={
@@ -291,27 +293,17 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
           })}
         </div>
 
-        {/* Disclaimer */}
-        <div
-          className="flex items-start gap-2 rounded-[12px] px-2.5 py-2 text-[11px] leading-snug shrink-0"
-          style={{
-            background: 'var(--md-sys-color-surface-container-high)',
-            color: 'var(--md-sys-color-on-surface-variant)',
-          }}
-        >
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--md-sys-color-primary)' }} />
-          <div className="min-w-0">
-            <span className="font-semibold" style={{ color: 'var(--md-sys-color-on-surface)' }}>
-              {copy.disclaimerTitle}:{' '}
-            </span>
-            {copy.disclaimerBody}
-          </div>
-        </div>
-
         {/* Body */}
-        <div className="overflow-y-auto min-h-0 flex-1 flex flex-col gap-3 pr-0.5">
+        <div key={tab} className="overflow-y-auto overscroll-contain min-h-0 flex-1 flex flex-col gap-3 pr-0.5">
           {tab === 'repo' && (
             <>
+              <details className="rounded-[12px] px-2.5 py-2 text-xs leading-relaxed shrink-0 bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
+                <summary className="cursor-pointer font-semibold">
+                  <AlertTriangle className="inline-block w-3.5 h-3.5 mr-1 text-[var(--md-sys-color-primary)]" />
+                  {copy.disclaimerTitle}
+                </summary>
+                <p className="mt-1">{copy.disclaimerBody}</p>
+              </details>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -321,10 +313,13 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
               >
                 <input
                   type="text"
+                  aria-label={copy.repoPlaceholder}
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={repoInput}
                   onChange={(e) => setRepoInput(e.target.value)}
                   placeholder={copy.repoPlaceholder}
-                  className="flex-1 min-w-0 h-8.5 px-3 rounded-full text-[12px] outline-none"
+                  className="flex-1 min-w-0 h-11 px-3 rounded-full text-base lg:text-[13px] focus-visible:outline-2"
                   style={{
                     background: 'var(--md-sys-color-surface-container)',
                     color: 'var(--md-sys-color-on-surface)',
@@ -334,7 +329,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
                 <button
                   type="submit"
                   disabled={loadingRepo || !repoInput.trim()}
-                  className="md3-interactive h-8.5 px-3.5 rounded-full text-[12px] font-medium cursor-pointer shrink-0 disabled:opacity-50"
+                  className="md3-interactive h-11 px-3.5 rounded-full text-[12px] font-medium cursor-pointer shrink-0 disabled:opacity-50"
                   style={{
                     background: 'var(--md-sys-color-primary)',
                     color: 'var(--md-sys-color-on-primary)',
@@ -366,15 +361,21 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
                 </a>
               </div>
 
-              {repoError && (
-                <div
+              {repoError && repoError.spec === repoInput.trim() && (
+                <div role="alert"
                   className="rounded-[12px] px-3 py-2 text-[11.5px]"
                   style={{
                     background: 'var(--md-sys-color-error-container)',
                     color: 'var(--md-sys-color-on-error-container)',
                   }}
                 >
-                  {repoError}
+                  {repoError.detail ? t.repoFailed : t.repoInvalid}
+                  {repoError.detail && (
+                    <details className="mt-1 [overflow-wrap:anywhere]">
+                      <summary className="cursor-pointer py-1">{t.errorDetails}</summary>
+                      {repoError.detail}
+                    </details>
+                  )}
                 </div>
               )}
 
@@ -465,7 +466,8 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
                               <button
                                 type="button"
                                 onClick={() => onAddCharacterToStage(charPack.id)}
-                                title={copy.addToStage}
+                                aria-label={copy.addToStage}
+                                data-tooltip={copy.addToStage}
                                 className="md3-interactive w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
                                 style={{
                                   background: 'var(--md-sys-color-surface-container-high)',
@@ -613,6 +615,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
                                       <button
                                         key={motion.key}
                                         type="button"
+                                        aria-pressed={playing}
                                         onClick={() => (playing ? onStopMotion() : onPlayMotion(motion))}
                                         className="md3-interactive h-7 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
                                         style={
@@ -645,6 +648,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
                                       <button
                                         key={theme.key}
                                         type="button"
+                                        aria-pressed={active}
                                         onClick={() => onApplyStageTheme(active ? null : theme)}
                                         className="md3-interactive h-7 px-2.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
                                         style={
@@ -909,7 +913,7 @@ export const ExtensionHubPanel: React.FC<ExtensionHubPanelProps> = React.memo(
               )}
               {worn.length >= MAX_WORN_ACCESSORIES && (
                 <div className="text-[11px] text-center" style={{ color: 'var(--md-sys-color-on-surface-variant)' }}>
-                  {accCopy.limitReached.replace('{n}', String(MAX_WORN_ACCESSORIES))}
+                  {accCopy.limitReached.replace('{max}', String(MAX_WORN_ACCESSORIES))}
                 </div>
               )}
             </div>

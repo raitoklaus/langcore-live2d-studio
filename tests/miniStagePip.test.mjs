@@ -181,3 +181,24 @@ test('cycleMiniStageBackground, zoom/pan clamps, and closeMiniStageWindow are id
   closeMiniStageWindow(null);
   assert.equal(closeCalls, 1);
 });
+
+test('PiP uses loaded CSS immediately, preserves media and falls back for restricted CSSOM', () => {
+  const appended = [];
+  const nodes = [
+    { tagName: 'LINK', href: '/app.css', media: 'screen', sheet: { cssRules: [
+      { cssText: '.stage { width: 100%; }' }, { cssText: '.tools { display: flex; }' },
+    ] } },
+    { tagName: 'LINK', href: 'https://cdn.example.org/font.css', sheet: {
+      get cssRules() { throw new Error('SecurityError'); },
+    } },
+  ];
+  const count = syncDocumentStyles(
+    { head: { querySelectorAll: () => nodes } },
+    { head: { appendChild: (el) => appended.push(el) }, createElement: (tagName) => ({ tagName }) }
+  );
+  assert.equal(count, 2);
+  assert.deepEqual(appended[0], {
+    tagName: 'style', media: 'screen', textContent: '.stage { width: 100%; }\n.tools { display: flex; }',
+  });
+  assert.deepEqual(appended[1], { tagName: 'link', rel: 'stylesheet', href: 'https://cdn.example.org/font.css' });
+});

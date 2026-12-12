@@ -12,8 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import {
+  findCharacterPack,
   getAllCharacterPacks,
-  getCharacterPack,
   resolvePackCopy,
   subscribeCharacterPacks,
 } from '../characters/registry';
@@ -33,7 +33,6 @@ import {
   linkOnly,
   patchActor,
   removeGuest,
-  type StageActorLayout,
   type StageCast,
 } from './cast';
 import { STAGE_COPY } from './stageI18n';
@@ -43,6 +42,9 @@ interface StageCastPanelProps {
   onClose: () => void;
   cast: StageCast;
   mainCharacterId: CharacterId;
+  onFit: () => void;
+  failures: ReadonlySet<string>;
+  onRetry: (key: string) => void;
   onChangeCast: (updater: (prev: StageCast) => StageCast) => void;
   isMobile: boolean;
 }
@@ -55,13 +57,13 @@ interface IconToggleProps {
   children: React.ReactNode;
 }
 
-const IconToggle: React.FC<IconToggleProps> = ({ label, active = false, danger = false, onClick, children }) => (
+const IconToggle: React.FC<IconToggleProps> = ({ label, active, danger = false, onClick, children }) => (
   <button
     type="button"
     onClick={onClick}
     aria-label={label}
     aria-pressed={active}
-    title={label}
+    data-tooltip={label}
     className="md3-interactive w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer shrink-0"
     style={{
       background: active ? 'var(--md-sys-color-primary)' : 'var(--md-sys-color-surface-container)',
@@ -78,25 +80,28 @@ const IconToggle: React.FC<IconToggleProps> = ({ label, active = false, danger =
 );
 
 export const StageCastPanel: React.FC<StageCastPanelProps> = React.memo(
-  ({ open, onClose, cast, mainCharacterId, onChangeCast, isMobile }) => {
-    const { locale } = useI18n();
+  ({ open, onClose, cast, mainCharacterId, onChangeCast, onFit, failures, onRetry, isMobile }) => {
+    const { locale, t } = useI18n();
     const copy = STAGE_COPY[locale];
     const allPacks = useSyncExternalStore(subscribeCharacterPacks, getAllCharacterPacks, getAllCharacterPacks);
     if (!open) return null;
 
-    const hasGuests = cast.guests.length > 0;
+    const rows = [
+      { key: null as string | null, characterId: mainCharacterId, layout: cast.main, front: null as boolean | null },
+      ...cast.guests.map((g) => ({
+        key: g.key as string | null,
+        characterId: g.characterId,
+        layout: g,
+        front: g.front as boolean | null,
+      })),
+    ].flatMap((row) => {
+      const pack = findCharacterPack(row.characterId);
+      return pack ? [{ ...row, pack }] : [];
+    });
+
+    const hasGuests = rows.some((row) => row.key !== null);
     const canAdd = cast.guests.length < MAX_GUESTS;
     const allLinked = isEveryoneLinked(cast);
-
-    const rows: Array<{
-      key: string | null;
-      characterId: CharacterId;
-      layout: StageActorLayout;
-      front: boolean | null;
-    }> = [
-      { key: null, characterId: mainCharacterId, layout: cast.main, front: null },
-      ...cast.guests.map((g) => ({ key: g.key, characterId: g.characterId, layout: g, front: g.front })),
-    ];
 
     return (
       <section
@@ -104,7 +109,7 @@ export const StageCastPanel: React.FC<StageCastPanelProps> = React.memo(
         data-stage-cast-panel=""
         className={`fixed z-30 rounded-[20px] hig-material-elevated flex flex-col overflow-hidden ${
           isMobile
-            ? 'left-3 right-3 top-[calc(env(safe-area-inset-top)+64px)] max-h-[58vh]'
+            ? 'left-3 right-3 bottom-[calc(max(10px,env(safe-area-inset-bottom))+66px)] max-h-[46dvh]'
             : 'top-[76px] right-3 w-[332px] max-h-[calc(100vh-180px)]'
         }`}
       >
@@ -140,7 +145,7 @@ export const StageCastPanel: React.FC<StageCastPanelProps> = React.memo(
               </button>
               <button
                 type="button"
-                onClick={() => onChangeCast(arrangeCast)}
+                onClick={() => { onChangeCast(arrangeCast); onFit(); }}
                 className="md3-interactive h-8 px-2.5 rounded-full text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                 style={{
                   background: 'var(--md-sys-color-surface-container)',
@@ -155,12 +160,13 @@ export const StageCastPanel: React.FC<StageCastPanelProps> = React.memo(
           )}
 
           {rows.map((row) => {
-            const pack = getCharacterPack(row.characterId);
+            const { pack, layout } = row;
             const name = resolvePackCopy(pack, locale).name;
-            const { layout } = row;
             return (
               <div
                 key={row.key ?? 'main'}
+                role="group"
+                aria-label={name}
                 data-stage-actor={row.key ?? 'main'}
                 className="rounded-[14px] px-2.5 pt-2 pb-1"
                 style={{
@@ -230,6 +236,13 @@ export const StageCastPanel: React.FC<StageCastPanelProps> = React.memo(
                     </>
                   )}
                 </div>
+                {row.key && failures.has(row.key) && (
+                  <div role="alert" className="flex items-center justify-between gap-1 text-xs text-[var(--md-sys-color-error)]">
+                    {t.loadFailed}
+                    <button type="button" className="md3-interactive cursor-pointer px-3 min-h-11 rounded-full underline"
+                      onClick={() => row.key && onRetry(row.key)}>{t.retry}</button>
+                  </div>
+                )}
                 {hasGuests && (
                   <div className="mt-0.5">
                     <StudioSlider

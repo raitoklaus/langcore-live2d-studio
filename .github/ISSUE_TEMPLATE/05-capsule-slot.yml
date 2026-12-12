@@ -30,10 +30,14 @@ body:
     id: author_declaration
     attributes:
       label: Original Author & Rights Declaration / 原作者声明与授权协议
-      description: State the original artist/author credit, confirm copyright ownership or authorization, and specify the license (e.g. CC-BY-NC-ND-4.0) granting LangCore Live2D Studio permission to showcase and distribute the character pack. 请明确原作者署名、版权归属/授权证明，以及授予本项目的展示与分发协议（如 CC-BY-NC-ND-4.0）。
+      description: |
+        请注明原作者、作品来源和授权依据。署名后可用于非商业宣传，商业推广及其他商用须事先取得原作者书面授权。
+        Identify the creator, source and authority to grant permission. Non-commercial promotion requires credit. Commercial use, including commercial promotion, requires the original creator’s prior written permission.
+        [角色胶囊宣传授权 / Capsule terms](https://github.com/Misakago/langcore-live2d-studio/blob/main/docs/ASSETS_LICENSE.md#character-capsule-promotion--角色胶囊宣传授权)
       placeholder: |
-        - 原作者 / Original Author:
-        - 版权与授权声明 / Rights & License: 本人确认拥有该角色设定与立绘的合法版权/授权，同意 LangCore Live2D Studio 以 CC-BY-NC-ND-4.0 协议展示与分发。
+        - 原作者及来源 / Original creator and source:
+        - 授权声明：本人拥有角色设定和立绘的相关权利或已获授权，同意按 CC BY-NC-ND 4.0 展示和分发角色包，并允许署名用于非商业宣传。任何商用须事先另获原作者书面授权。
+        - Rights declaration: I own the relevant rights or have permission to share this pack under CC BY-NC-ND 4.0. I permit credited non-commercial promotion. All commercial use requires separate prior written permission from the original creator.
     validations:
       required: true
   - type: textarea
@@ -49,6 +53,8 @@ body:
       label: Submission Confirmation / 申请确认
       options:
         - label: I have provided complete bio copy, reference sheet art, and original author rights declaration. 我已提供完整人设文案、设定图与原作者声明。
+          required: true
+        - label: I authorize credited non-commercial promotion and understand that commercial use requires the original creator’s prior written permission. 我同意署名用于非商业宣传，商用须事先取得原作者书面授权。
           required: true
         - label: I understand top-bar capsule slots require maintainer approval before opening a PR. 我知晓顶栏胶囊位需经维护者特批确认后再提交 PR。
           required: true

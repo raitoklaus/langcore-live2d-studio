@@ -1,3 +1,4 @@
+import type { Creator } from './creator';
 import type { Live2DPartMeta } from '../types/live2d';
 
 declare const CHARACTER_ID_BRAND: unique symbol;
@@ -64,8 +65,12 @@ export interface CharacterRemoteSource {
 
 export interface CharacterPack {
   readonly schema: 1;
+  readonly creator?: Creator;
   readonly id: CharacterId;
   readonly order: number;
+  readonly disabled?: boolean;
+  /** Optional picker collection (e.g. `ai-girls`); packs without one are top-bar capsules. */
+  readonly collection?: string;
   readonly accent: string;
   readonly assetBase: string;
   readonly rigUrl: string;

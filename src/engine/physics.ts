@@ -3,8 +3,8 @@ import {
   type ParamValues,
   type PhysicsConfig,
   type PhysicsExternalForce,
-} from '../types/live2d';
-import { MultiPendulumChain } from './bezierWarp';
+} from '../types/live2d.ts';
+import { MultiPendulumChain } from './bezierWarp.ts';
 
 /**
  * Commercial Live2D Physics3 Engine
@@ -223,8 +223,10 @@ export class Live2DPhysicsEngine {
           ? Math.max(-1.5, Math.min(1.5, externalForce.impulseY))
           : 0;
 
+      // Static gravity in the rolled head/body frame (+AngleZ / +BodyAngleZ rotate clockwise
+      // in +Y-down canvas space, so world gravity (0, +1) projects onto +X — matching stepBust).
       const headGravityTilt =
-        (-out.ParamAngleZ / 30) * 0.72 + (-out.ParamBodyAngleZ / 15) * 0.35 + extGravX * 0.55;
+        (out.ParamAngleZ / 30) * 0.72 + (out.ParamBodyAngleZ / 15) * 0.35 + extGravX * 0.72;
       const hairImpulse = (-vx * 0.017 - vz * 0.025 - vbz * 0.032) * 16 - extImpX * 14;
 
       // Front Bangs
@@ -262,8 +264,8 @@ export class Live2DPhysicsEngine {
       out.ParamHairBack1 = this.stageScratch[0];
       out.ParamHairBack2 = this.stageScratch[1];
 
-      // Bouncy Ahoge reacts delightfully to nods, head rolls, breathing & happy emotions!
-      const happyPerk = ((out.ParamEyeLSmile + out.ParamEyeRSmile) * 0.5) * 0.2;
+      // Bouncy Ahoge reacts delightfully to nods, head rolls, breathing & happy/starry emotions!
+      const happyPerk = ((out.ParamEyeLSmile + out.ParamEyeRSmile) * 0.5) * 0.2 + out.ParamEyeStarry * 0.28;
       const ahogeImpulse = (-vx * 0.024 - vz * 0.038 + vy * 0.022) * 18 - extImpX * 16 + extImpY * 14;
       this.ahogeChain.stepInto(
         dt,
@@ -296,7 +298,7 @@ export class Live2DPhysicsEngine {
 
       // Pleated Skirt Heavy Cloth Sway (driven by body turn, lean, and head follow-through)
       const bodyGravityTilt =
-        (-out.ParamBodyAngleZ / 12) * 0.85 + (-out.ParamBodyAngleX / 15) * 0.25 + extGravX * 0.48;
+        (out.ParamBodyAngleZ / 12) * 0.52 + (-out.ParamBodyAngleX / 15) * 0.25 + extGravX * 0.68;
       const clothImpulse = (-vbx * 0.042 - vbz * 0.055 - vx * 0.008) * 18 * clothMult - extImpX * 16 * clothMult;
       this.skirtChain.stepInto(
         dt,
@@ -325,7 +327,7 @@ export class Live2DPhysicsEngine {
         Math.sin(this.elapsed * 0.68 + 1.1) * 0.06 +
         (out.ParamBreath - 0.5) * 0.12;
       const tailGravityTarget =
-        ((-out.ParamBodyAngleZ / 12) * 0.72 + (-out.ParamBodyAngleX / 15) * 0.45 + extGravX * 0.42) * clothMult +
+        ((out.ParamBodyAngleZ / 12) * 0.48 + (-out.ParamBodyAngleX / 15) * 0.25 + extGravX * 0.65) * clothMult +
         aquaticWave * (0.65 + 0.35 * clothMult);
       const tailImpulse = (-vbx * 0.048 - vbz * 0.052) * 16 * clothMult - extImpX * 14 * clothMult;
       this.whaleTailChain.stepInto(

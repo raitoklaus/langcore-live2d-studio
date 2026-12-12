@@ -5,12 +5,11 @@ import {
   EyeOff,
   Lock,
   Maximize2,
-  Music2,
+  MessagesSquare,
   PictureInPicture2,
   Redo2,
   RotateCcw,
   Sparkles,
-  SquareDashedMousePointer,
   Undo2,
   Unlock,
   ZoomIn,
@@ -20,11 +19,13 @@ import {
   createDefaultParams,
   createDefaultTrackingConfig,
   EXPRESSION_PRESETS,
+  PARAM_DEFINITIONS,
   mergeTrackingConfig,
   type CharacterId,
   type FaceTrackingConfig,
   type HoloCardSettings,
   type IPhoneBridgeStatus,
+  type ParamDefinition,
   type ParamGroupId,
   type ParamId,
   type ParamValues,
@@ -85,6 +86,7 @@ import {
 } from './engine/trackingSourceState';
 import { getSpeechEngine, type MouthShape } from './engine/speech';
 import { AgentDriverEngine } from './engine/agentDriver';
+import { fitLookToRig, MAX_LOOK_BYTES, parsePreset, serializePreset } from './engine/lookPresetIo';
 import { DesktopModeCapsule, TopToolbar } from './components/TopToolbar';
 import type { HoloCardFrameInput } from './components/HoloCardStage';
 
@@ -93,39 +95,52 @@ import type { HoloCardFrameInput } from './components/HoloCardStage';
 const LazyHoloCardStage = lazy(() =>
   import('./components/HoloCardStage').then((m) => ({ default: m.HoloCardStage }))
 );
-import type { MusicChoice } from './components/OptionMenu';
+const LazySarCardStage = lazy(() => import('./sarCard/SarCardStage'));
+import { useStudioMusic, validateMedia } from './hooks/useStudioMusic';
 import { TrackingDock } from './components/TrackingDock';
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel';
 import { MiniStagePipView } from './components/MiniStagePipView';
 import { MobileStudioChrome, type MobileSheetId } from './components/MobileStudioChrome';
 import { WorkshopShelf } from './components/WorkshopShelf';
+import { itemSlug } from './sarCard/sarPresets';
 import { CommandPalette } from './components/CommandPalette';
 import { CubismExportDialog, type CubismExportSummary } from './components/CubismExportDialog';
 import { PrivacyConfirmDialog } from './components/PrivacyConfirmDialog';
 import { CUBISM_EXPORT_COPY } from './export/cubismPrompt';
 import { ShortcutHelpModal } from './components/ShortcutHelpModal';
 import { REGION_FEEDBACK_COPY, RegionFeedback } from './components/RegionFeedback';
-import { StudioTour, TOUR_DONE_KEY } from './components/StudioTour';
+import { StudioQuickActions } from './components/StudioQuickActions';
+import { StudioTools, QQGroupDialog, WeChatContactDialog, ShareFallback } from './components/StudioTools';
+import { StudioTour, TourInvite, TOUR_DONE_KEY } from './components/StudioTour';
 import { filterParamDefinitionsForCapabilities } from './components/studioPanelModel';
 import { useStudioExtras } from './components/studioI18nExtras';
 import { useI18n } from './i18n/translations';
-import { QQLogoIcon, QQ_GROUP_URL, useOnlineCount } from './components/BrandLinkWithGuide';
+import { useOnlineCount } from './components/BrandLinkWithGuide';
+import { useMobileKeyboard } from './hooks/useMobileKeyboard';
 import { useSafariBleed } from './hooks/useSafariBleed';
 import {
+  MAX_GUESTS,
+  addGuest,
   applyActorView,
   applyLookShift,
   createSoloCast,
   decodeCast,
   encodeCast,
+  isRemoteCharacterFromRepo,
   loadStoredCast,
   mirrorParams,
+  removeGuestsFromRepo,
   storeCast,
   type StageCast,
 } from './stage/cast';
 import { GuestActorCanvas } from './stage/GuestActorCanvas';
 import type { GuestRuntimeRegistry } from './stage/guestRuntime';
+import {
+  findMd3Backdrop,
+  parseMd3BackdropParam,
+} from './stage/md3Backdrops';
+import { stageHome } from './stage/stageLayout';
 import { StageCastPanel } from './stage/StageCastPanel';
-import { addGuest } from './stage/cast';
 import { evaluateAgentKeyframes, getKeyframesDurationSec } from './engine/agentTimeline';
 import type { AgentKeyframe } from './types/agentDriver';
 import {
@@ -154,7 +169,12 @@ import {
   parsePackageSpecList,
 } from './packages/githubPackageRepo';
 import {
+  createInitialPackageAutoLoadController,
+  resolveInitialPackageSpecs,
+} from './packages/initialPackageAutoLoad';
+import {
   PACKAGE_LIMITS,
+  resolveLocalizedText,
   type DeclarativeExpressionPreset,
   type DeclarativeMotionPreset,
   type DeclarativeStageTheme,
@@ -163,10 +183,41 @@ import {
 } from './packages/packageProtocol';
 import { PluginConsentModal } from './plugins/PluginConsentModal';
 import { PluginWidgetDock, type ActiveSandboxPluginInstance } from './plugins/PluginWidgetDock';
+import { clearRepoPluginStorage } from './plugins/pluginSandboxBridge';
 import { ACCESSORY_LIMITS } from './accessories/accessoryProtocol';
 import { STAGE_COPY } from './stage/stageI18n';
 import { PetBridgeSocket, fetchPetStatus, requestClosePet, requestOpenPet, requestPetCommand, UNAVAILABLE_PET_STATUS } from './bridge/petBridgeClient';
+import {
+  buildStudioShareUrl,
+  readCardSettings,
+  clearStoredAccessoryRepoOnUnload,
+  resolveAccessoryRepoAfterUnload,
+} from './bridge/shareUrl';
 import type { PetBridgeMessage, PetCommandAction, PetRuntimeStatus, PetSyncState } from './types/petBridge';
+import {
+  ObsBridgeSocket,
+  clearObsReceivedAccessoryCache,
+  clearObsSentAccessoryCache,
+  createBackgroundTicker,
+  prepareAccessoriesForObsSync,
+  probeObsBridge,
+  restoreAccessoriesFromObsSync,
+} from './bridge/obsBridgeClient';
+import {
+  OBS_FRAME_HEARTBEAT_MS,
+  UNAVAILABLE_OBS_STATUS,
+  buildObsTransparentUrl,
+  decodeParamValues,
+  encodeParamValues,
+  paramsArrayChanged,
+  resolveObsDriverTier,
+  resolveObsViewLock,
+  type ObsBridgeMessage,
+  type ObsBridgeStatus,
+  type ObsLiveFrame,
+  type ObsPartStateMap,
+  type ObsStageSnapshot,
+} from './types/obsBridge';
 
 const IDLE_TELEMETRY: TrackingTelemetry = {
   active: false,
@@ -250,43 +301,6 @@ function useLazyRef<T>(factory: () => T): React.MutableRefObject<T> {
   return ref as React.MutableRefObject<T>;
 }
 
-const MUSIC_CONSENT_KEY = 'live2d-studio-bgm-consent';
-
-function readMusicConsent(): 'on' | 'off' | null {
-  try {
-    const value = window.localStorage.getItem(MUSIC_CONSENT_KEY);
-    return value === 'on' || value === 'off' ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeMusicConsent(value: 'on' | 'off'): void {
-  try {
-    window.localStorage.setItem(MUSIC_CONSENT_KEY, value);
-  } catch {
-    // ignore
-  }
-}
-
-const QQ_SUPPORT_KEY = 'live2d-studio-qq-support-seen';
-
-function readQqSupportSeen(): boolean {
-  try {
-    return window.localStorage.getItem(QQ_SUPPORT_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeQqSupportSeen(): void {
-  try {
-    window.localStorage.setItem(QQ_SUPPORT_KEY, '1');
-  } catch {
-    // ignore
-  }
-}
-
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -296,10 +310,9 @@ function getIsMobileViewport(): boolean {
   return window.innerWidth < 1024;
 }
 
-const DESKTOP_STAGE = { zoom: 0.88, panY: -0.06 };
-const MOBILE_STAGE = { zoom: 1.92, panY: 0.04 };
-/** Stage zoom a phone falls back to when a second character joins the stage. */
-const MOBILE_CAST_ZOOM = 1.05;
+function homeView(guests = 0) {
+  return stageHome(window.innerWidth, window.innerHeight, guests);
+}
 
 function isLocalBridgeHost(): boolean {
   if (typeof window === 'undefined') return false;
@@ -324,7 +337,7 @@ function clonePartStates(
   return out;
 }
 
-const MIN_ZOOM = 0.55;
+const MIN_ZOOM = 0.3;
 // No practical ceiling: 50x is only a guard against runaway wheel input and float precision loss.
 const MAX_ZOOM = 50;
 const ZOOM_BUTTON_STEP = 1.15;
@@ -385,6 +398,9 @@ function parseInitialQuery() {
   if (typeof window === 'undefined') {
     return {
       obsMode: false,
+      obsLockView: false,
+      explicitWebcam: false,
+      explicitDemo: false,
       charId: DEFAULT_CHARACTER_ID,
       mode: 'cursor' as TrackingMode,
       source: null as TrackingSource | null,
@@ -392,15 +408,18 @@ function parseInitialQuery() {
       panX: null as number | null,
       panY: null as number | null,
       backgroundStyle: null as RenderOptions['backgroundStyle'] | null,
+      backgroundColorId: null as string | null,
       cast: null as StageCast | null,
       accessoriesRepo: null as string | null,
       packageRepos: [] as string[],
       rawCharParam: null as string | null,
       holoCard: false,
+      sarCard: null as string | null,
     };
   }
   const sp = new URLSearchParams(window.location.search);
   const obsMode = sp.get('obs') === '1' || sp.get('obs') === 'true';
+  const obsLockView = resolveObsViewLock(window.location.search);
   const holoCard =
     !obsMode && (sp.get('card') === '1' || sp.get('card') === 'true' || sp.get('holo') === '1');
   const rawCharParam = sp.get('char');
@@ -408,7 +427,7 @@ function parseInitialQuery() {
   const charId = matchedPack ? matchedPack.id : DEFAULT_CHARACTER_ID;
   const modeRaw = sp.get('mode');
   const mode: TrackingMode =
-    modeRaw === 'demo' || modeRaw === 'webcam' || modeRaw === 'manual' || modeRaw === 'cursor'
+    modeRaw === 'demo' || (obsMode && modeRaw === 'webcam') || modeRaw === 'manual' || modeRaw === 'cursor'
       ? modeRaw
       : obsMode
         ? 'webcam'
@@ -416,14 +435,23 @@ function parseInitialQuery() {
   const sourceRaw = sp.get('source');
   const source: TrackingSource | null =
     sourceRaw === 'webcam' ? 'webcam' : sourceRaw === 'iphone' ? 'iphone' : null;
+  const explicitWebcam = modeRaw === 'webcam' && sourceRaw === 'webcam';
+  const explicitDemo = modeRaw === 'demo';
   const z = parseFloat(sp.get('zoom') ?? '');
   const px = parseFloat(sp.get('panX') ?? '');
   const py = parseFloat(sp.get('panY') ?? '');
   const bg = sp.get('bg');
-  const backgroundStyle: RenderOptions['backgroundStyle'] | null =
-    bg === 'dark' || bg === 'transparent' || bg === 'chroma' || bg === 'studio' ? bg : null;
+  const backgroundColorId = parseMd3BackdropParam(bg);
+  const backgroundStyle: RenderOptions['backgroundStyle'] | null = backgroundColorId
+    ? 'md3'
+    : bg === 'dark' || bg === 'transparent' || bg === 'chroma' || bg === 'studio'
+      ? bg
+      : null;
   return {
     obsMode,
+    obsLockView,
+    explicitWebcam,
+    explicitDemo,
     charId,
     mode,
     source,
@@ -431,11 +459,14 @@ function parseInitialQuery() {
     panX: Number.isFinite(px) ? clampPan(px, Number.isFinite(z) ? clampZoom(z) : 1) : null,
     panY: Number.isFinite(py) ? clampPan(py, Number.isFinite(z) ? clampZoom(z) : 1) : null,
     backgroundStyle,
+    backgroundColorId,
     cast: decodeCast(sp.get('cast')),
     accessoriesRepo: parseGitHubRepoSpec(sp.get('accessories'))?.spec ?? null,
     packageRepos: parsePackageSpecList(sp.get('pkg')).map((r) => r.spec),
     rawCharParam,
     holoCard,
+    // ?pkg=owner/repo&sar=<card file name>: opens a published SAR card once its repo has loaded
+    sarCard: /^[A-Za-z0-9._-]{1,80}$/.test(sp.get('sar') ?? '') ? sp.get('sar') : null,
   };
 }
 
@@ -460,27 +491,22 @@ function applyAccessoryGeometry(
 }
 
 export function App() {
-  const { locale, t } = useI18n();
+  const { locale, t, getPartLabel } = useI18n();
   const onlineCount = useOnlineCount();
   const onlineLabel = onlineCount == null ? null : t.onlineCount.replace('{n}', String(onlineCount));
   const extras = useStudioExtras(locale);
   const initialQueryRef = useLazyRef(parseInitialQuery);
   const isObsMode = initialQueryRef.current.obsMode;
-  const initialMusicConsent = useLazyRef(readMusicConsent);
-  const [musicChoice, setMusicChoice] = useState<MusicChoice>(
-    initialMusicConsent.current === 'on' ? 'default' : 'off',
-  );
-  const [musicPromptOpen, setMusicPromptOpen] = useState(
-    !isObsMode && initialMusicConsent.current == null,
-  );
+  const [contact, setContact] = useState<'qq' | 'wechat' | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [manualShare, setManualShare] = useState<{ url: string; title: string; note?: string } | null>(null);
+  const handleOpenTools = useCallback(() => {
+    setToolsOpen(true);
+    setCastPanelOpen(false);
+    setAccessoryPanelOpen(false);
+  }, []);
   const [tourOpen, setTourOpen] = useState(false);
-  const [qqSupportOpen, setQqSupportOpen] = useState(false);
-  const [customMusicUrl, setCustomMusicUrl] = useState<string | null>(null);
-  const musicChoiceRef = useRef<MusicChoice>(initialMusicConsent.current === 'on' ? 'default' : 'off');
-  const musicFileRef = useRef<HTMLInputElement>(null);
-  const musicObjectUrlRef = useRef<string | null>(null);
-  const bgmRef = useRef<HTMLAudioElement | null>(null);
-  musicChoiceRef.current = musicChoice;
+  const backgroundLoadRef = useRef(0);
 
   // Live Music Beat-Sync (Nod & Sway) — works across all characters
   const beatSyncRef = useLazyRef(() => new BeatSyncEngine());
@@ -502,14 +528,18 @@ export function App() {
   const [targetCharacterId, setTargetCharacterId] = useState<CharacterId>(
     initialQueryRef.current.charId
   );
+  const resumeLoadedRig = useRef<CharacterId | null>(null);
+  const pendingSwitch = useRef<CharacterId | null>(null);
   const [shownCharacterId, setShownCharacterId] = useState<CharacterId | null>(null);
   const [contextRestoreTick, setContextRestoreTick] = useState(0);
 
   const [isMobile, setIsMobile] = useState<boolean>(getIsMobileViewport);
+  useMobileKeyboard(isMobile && !isObsMode);
   const safariBleed = useSafariBleed(isMobile && !isObsMode);
   const [mobileSheet, setMobileSheet] = useState<MobileSheetId>(null);
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
   const [chromeHidden, setChromeHidden] = useState(false);
+  const [parameterTarget, setParameterTarget] = useState<ParamDefinition | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('params');
   const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
@@ -555,9 +585,10 @@ export function App() {
     backgroundStyle: initialQueryRef.current.obsMode
       ? 'transparent'
       : initialQueryRef.current.backgroundStyle ?? 'studio',
-    zoom: initialQueryRef.current.zoom ?? (getIsMobileViewport() ? MOBILE_STAGE.zoom : DESKTOP_STAGE.zoom),
+    backgroundColorId: initialQueryRef.current.backgroundColorId,
+    zoom: initialQueryRef.current.zoom ?? homeView().zoom,
     panX: initialQueryRef.current.panX ?? 0,
-    panY: initialQueryRef.current.panY ?? (getIsMobileViewport() ? MOBILE_STAGE.panY : DESKTOP_STAGE.panY),
+    panY: initialQueryRef.current.panY ?? homeView().panY,
   }));
 
   const [physicsConfig, setPhysicsConfig] = useState<PhysicsConfig>(() => ({
@@ -573,28 +604,27 @@ export function App() {
   const [cameraStarting, setCameraStarting] = useState(false);
   const [gyroActive, setGyroActive] = useState(false);
   const [audioActive, setAudioActive] = useState(false);
+  const [audioStarting, setAudioStarting] = useState(false);
+  const audioStartId = useRef(0);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
   const [telemetry, setTelemetry] = useState<TrackingTelemetry>(IDLE_TELEMETRY);
   const [petStatus, setPetStatus] = useState<PetRuntimeStatus>(UNAVAILABLE_PET_STATUS);
   const [petBridgeChecked, setPetBridgeChecked] = useState(false);
   const [petBusy, setPetBusy] = useState(false);
+  const [obsBridgeStatus, setObsBridgeStatus] = useState<ObsBridgeStatus>(UNAVAILABLE_OBS_STATUS);
+  const [obsBridgeChecked, setObsBridgeChecked] = useState(false);
+  const [obsLockView, setObsLockView] = useState<boolean>(false);
+  const [obsStudioConnected, setObsStudioConnected] = useState<boolean>(false);
   const [pipSupported] = useState<boolean>(() => isDocumentPipSupported());
   const [pipWindow, setPipWindow] = useState<Window | null>(null);
   const [miniStageBusy, setMiniStageBusy] = useState(false);
   const [holoCardOpen, setHoloCardOpen] = useState<boolean>(() => initialQueryRef.current.holoCard);
-  const [holoCardSettings, setHoloCardSettings] = useState<HoloCardSettings>(() => ({
-    displayMode: 'flat',
-    depth: 0,
-    thickness: 28,
-    contourGlow: 0.45,
-    foilPower: 1.0,
-    bgPreset: 'prism_cosmos',
-    frameStyle: 'none',
-    subjectMode: 'live2d',
-    freezeSubject: true,
-    immersive: false,
-  }));
+  const [sarCardOpen, setSarCardOpen] = useState(false);
+  const [sarCardItem, setSarCardItem] = useState<string | undefined>(undefined);
+  const [holoCardSettings, setHoloCardSettings] = useState<HoloCardSettings>(() =>
+    readCardSettings(initialQueryRef.current.holoCard ? new URLSearchParams(window.location.search) : undefined)
+  );
 
   const stageRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -624,6 +654,8 @@ export function App() {
   );
   const stageCastRef = useRef(stageCast);
   stageCastRef.current = stageCast;
+  const [guestFailures, setGuestFailures] = useState<ReadonlySet<string>>(() => new Set());
+  const [guestRetries, setGuestRetries] = useState<Record<string, number>>({});
   const [castPanelOpen, setCastPanelOpen] = useState(false);
   const [accessoryPanelOpen, setAccessoryPanelOpen] = useState(false);
   const [activeAccessoryRepo, setActiveAccessoryRepo] = useState<string>(() => {
@@ -639,9 +671,16 @@ export function App() {
   const wornAccessoriesRef = useRef(wornAccessories);
   wornAccessoriesRef.current = wornAccessories;
   const [loadedPackages, setLoadedPackages] = useState<LoadedGitHubPackage[]>([]);
+  const loadedPackagesRef = useRef(loadedPackages);
+  loadedPackagesRef.current = loadedPackages;
   const [loadingPackage, setLoadingPackage] = useState(false);
-  const [packageError, setPackageError] = useState<string | null>(null);
+  const [packageError, setPackageError] = useState<{ spec: string; detail?: string } | null>(null);
   const [activeStageTheme, setActiveStageTheme] = useState<DeclarativeStageTheme | null>(null);
+  const visibleStageTheme = renderOptions.backgroundStyle === 'md3' ? null : activeStageTheme;
+  const stageThemeLabel = visibleStageTheme
+    ? resolveLocalizedText(visibleStageTheme.label, visibleStageTheme.labels, locale)
+    : undefined;
+  const pendingStageTheme = useLazyRef(() => new URLSearchParams(window.location.search).get('stageTheme'));
   const [activeMotionKey, setActiveMotionKey] = useState<string | null>(null);
   const activePluginMotionRef = useRef<{
     key: string;
@@ -657,8 +696,16 @@ export function App() {
   const baseManifestRef = useRef<RigManifest | null>(null);
   const manifestRef = useRef(manifest);
   manifestRef.current = manifest;
+  const messagesRef = useRef(t);
+  messagesRef.current = t;
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const accessoryCopyRef = useRef(ACCESSORY_COPY[locale]);
   accessoryCopyRef.current = ACCESSORY_COPY[locale];
+  const activePackageLoadsRef = useRef(0);
+  const initialPackageAutoLoadRef = useLazyRef(() =>
+    createInitialPackageAutoLoadController(resolveInitialPackageSpecs(initialQueryRef.current))
+  );
   const wornBlobUrlsRef = useRef<Set<string>>(new Set());
   const guestRuntimesRef = useLazyRef<GuestRuntimeRegistry>(() => new Map());
   const mainHeldParamsRef = useLazyRef(createDefaultParams);
@@ -684,21 +731,42 @@ export function App() {
   useEffect(() => {
     if (!isObsMode) storeCast(stageCast);
   }, [isObsMode, stageCast]);
-  // Phones open on a face close-up; pull back once so a newly formed cast fits the frame.
+  // Fit newly arranged groups, but leave custom framing and explicit link coordinates alone.
   const castGuestCount = stageCast.guests.length;
-  // A share link that states its own zoom keeps it.
   const prevCastGuestCountRef = useRef(initialQueryRef.current.zoom !== null ? castGuestCount : 0);
+  const soloViewRef = useRef<ReturnType<typeof homeView> | null>(null);
   useEffect(() => {
-    const prev = prevCastGuestCountRef.current;
+    const previous = prevCastGuestCountRef.current;
     prevCastGuestCountRef.current = castGuestCount;
-    if (prev !== 0 || castGuestCount === 0 || isObsMode || !getIsMobileViewport()) return;
-    setRenderOptions((opts) =>
-      opts.zoom > MOBILE_CAST_ZOOM ? { ...opts, zoom: MOBILE_CAST_ZOOM, panX: 0, panY: 0 } : opts
-    );
+    if (previous === castGuestCount || isObsMode) return;
+    const { zoom, panX, panY } = renderOptionsRef.current;
+    if (!previous) soloViewRef.current = { zoom, panX, panY };
+    const prevHome = homeView(previous);
+    const atHome = Math.abs(zoom - prevHome.zoom) < 0.006 &&
+      Math.abs(panX - prevHome.panX) < 0.006 && Math.abs(panY - prevHome.panY) < 0.006;
+    const nextView = !castGuestCount && soloViewRef.current ? soloViewRef.current : homeView(castGuestCount);
+    if (atHome || (!previous && zoom > nextView.zoom)) {
+      setRenderOptions((opts) => ({ ...opts, ...nextView }));
+    }
+    if (!castGuestCount) soloViewRef.current = null;
   }, [castGuestCount, isObsMode]);
   const [regionFeedbackOpen, setRegionFeedbackOpen] = useState(false);
   const closeRegionFeedback = useCallback(() => setRegionFeedbackOpen(false), []);
   const regionFeedbackOpenRef = useRef(false);
+  const mobileFeedback = isMobile && regionFeedbackOpen && !chromeHidden;
+  const mobileFeedbackView = useMemo(() => mobileFeedback
+    ? { ...renderOptions, zoom: 0.96, panX: 0, panY: 0 }
+    : null, [mobileFeedback, renderOptions]);
+  const mobileFeedbackViewRef = useRef(mobileFeedbackView);
+  mobileFeedbackViewRef.current = mobileFeedbackView;
+
+  const openFeedback = useCallback(() => {
+    setMobileSheet(null);
+    setCastPanelOpen(false);
+    setAccessoryPanelOpen(false);
+    setChromeHidden(false);
+    setRegionFeedbackOpen(true);
+  }, []);
   const [regionFeedbackCount, setRegionFeedbackCount] = useState(0);
   const physicsRef = useLazyRef(() => new Live2DPhysicsEngine());
   const trackerRef = useLazyRef(() => new WebcamFaceTracker());
@@ -710,6 +778,44 @@ export function App() {
   const cameraStartRef = useRef<Promise<void> | null>(null);
   const audioRef = useLazyRef(() => new AudioLipSyncAnalyzer());
   const petSocketRef = useRef<PetBridgeSocket | null>(null);
+  const obsSocketRef = useRef<ObsBridgeSocket | null>(null);
+  const obsCountRef = useRef<number>(0);
+  const obsIsPrimaryRef = useRef<boolean>(true);
+  const obsStudioConnectedRef = useRef<boolean>(false);
+  const obsRemoteFrameRef = useRef<ObsLiveFrame | null>(null);
+  const obsLastFrameAtRef = useRef<number>(0);
+  const obsSyncedPartStatesRef = useRef<ObsPartStateMap | null>(null);
+  const obsLastAppliedKeysRef = useRef<{
+    partStates: string | null;
+    physics: string | null;
+    tracking: string | null;
+    cast: string | null;
+    accessories: string | null;
+  }>({
+    partStates: null,
+    physics: null,
+    tracking: null,
+    cast: null,
+    accessories: null,
+  });
+  const obsLoadedRemoteSpecsRef = useRef<Set<string>>(new Set());
+  const obsPackageLoadPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+  const obsWasMirroringRef = useRef<boolean>(false);
+  const obsActivePresetParamsRef = useRef<Partial<ParamValues> | null>(null);
+  const obsDecodedFinalRef = useLazyRef(createDefaultParams);
+  const obsDecodedControlRef = useLazyRef(createDefaultParams);
+  const obsEncodeFinalBufRef = useRef<number[]>([]);
+  const obsEncodeControlBufRef = useRef<number[]>([]);
+  const obsLastSentFinalRef = useRef<number[] | null>(null);
+  const obsLastSentControlRef = useRef<number[] | null>(null);
+  const obsLastSentAtRef = useRef<number>(0);
+  const obsStateSyncSeqRef = useRef<number>(0);
+  const obsStateApplySeqRef = useRef<number>(0);
+  const obsSyncBackgroundTickerRef = useRef<(() => void) | null>(null);
+  const obsViewThrottleTimerRef = useRef<number | null>(null);
+  const obsLastViewPushAtRef = useRef<number>(0);
+  const obsLockViewRef = useRef<boolean>(false);
+  const obsLockedViewRef = useRef<{ zoom: number; panX: number; panY: number } | null>(null);
   const agentDriverRef = useRef<AgentDriverEngine | null>(null);
 
   const manualParamsRef = useLazyRef(createDefaultParams);
@@ -793,7 +899,10 @@ export function App() {
   const activeVowelRef = useRef(activeVowelId);
   activeVowelRef.current = activeVowelId;
 
-  const activePack = useMemo(() => getCharacterPack(targetCharacterId), [targetCharacterId]);
+  const activePack = useMemo(
+    () => findCharacterPack(targetCharacterId) ?? getCharacterPack(DEFAULT_CHARACTER_ID),
+    [targetCharacterId]
+  );
   const activeCopy = useMemo(() => resolvePackCopy(activePack, locale), [activePack, locale]);
   const capabilities = manifest?.capabilities ?? EMPTY_CAPABILITIES;
   const outfitAccessoryIds = useMemo(
@@ -801,7 +910,7 @@ export function App() {
     [activePack.props, manifest]
   );
   const isInitialLoading = shownCharacterId === null && loadError === null;
-  const isSwitchingCharacter = shownCharacterId !== null && targetCharacterId !== shownCharacterId;
+  const isSwitchingCharacter = !loadError && shownCharacterId !== null && targetCharacterId !== shownCharacterId;
   const effectiveTrackingSource = resolveEffectiveTrackingSource({
     trackingSource,
     isMobile,
@@ -820,8 +929,12 @@ export function App() {
     setToast({ id, message, canUndo: opts?.canUndo });
     toastTimerRef.current = window.setTimeout(() => {
       setToast((cur) => (cur?.id === id ? null : cur));
-    }, opts?.canUndo ? 4200 : 2400);
+    }, opts?.canUndo || message.length > 30 ? 4800 : 2600);
   }, []);
+
+  const {
+    bgmRef, musicFileRef, musicChoice, customMusicUrl, handleChangeMusic, handlePickMusic, handleMusicFile,
+  } = useStudioMusic(isObsMode, showToast);
 
   const pushSharedControl = useCallback(
     (patch: Partial<SharedStudioControl>) => {
@@ -851,6 +964,30 @@ export function App() {
     pushSharedControl({ trackingConfig: next });
   }, [pushSharedControl]);
 
+  // Capture one undo step per drag or held arrow key, independent of event rate.
+  const rangeEditRef = useRef<string | null>(null);
+  useEffect(() => {
+    const begin = (event: PointerEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent && event.repeat) return;
+      rangeEditRef.current = event.target instanceof HTMLInputElement && event.target.type === 'range' ? '' : null;
+    };
+    const end = () => { rangeEditRef.current = null; };
+    window.addEventListener('pointerdown', begin, true);
+    window.addEventListener('keydown', begin, true);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('keyup', end);
+    window.addEventListener('blur', end);
+    return () => {
+      window.removeEventListener('pointerdown', begin, true);
+      window.removeEventListener('keydown', begin, true);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('keyup', end);
+      window.removeEventListener('blur', end);
+    };
+  }, []);
+
   const syncHistoryMeta = useCallback(() => {
     setHistoryMeta({
       canUndo: undoStackRef.current.length > 0,
@@ -861,7 +998,8 @@ export function App() {
   const captureHistorySnapshot = useCallback((label: string): HistorySnapshot => {
     return {
       label,
-      params: { ...manualParamsRef.current },
+      // Save the chosen pose, even while its easing animation is in progress.
+      params: { ...manualParamsRef.current, ...targetExprRef.current },
       activeExpressionId: activeExpressionRef.current,
       activeVowelId: activeVowelRef.current,
       partStates: clonePartStates(partStatesRef.current),
@@ -870,7 +1008,13 @@ export function App() {
   }, [manualParamsRef]);
 
   const pushHistory = useCallback(
-    (label: string) => {
+    (label: string, rangeKey?: string) => {
+      if (rangeKey && rangeEditRef.current !== null) {
+        if (rangeEditRef.current === rangeKey) return;
+        rangeEditRef.current = rangeKey;
+      } else {
+        rangeEditRef.current = null;
+      }
       undoStackRef.current.push(captureHistorySnapshot(label));
       if (undoStackRef.current.length > MAX_HISTORY) {
         undoStackRef.current.shift();
@@ -889,7 +1033,13 @@ export function App() {
     setActiveVowelId(snap.activeVowelId);
     setPartStates(clonePartStates(snap.partStates));
     setPhysicsConfig({ ...snap.physicsConfig });
-  }, [manualParamsRef]);
+    rangeEditRef.current = null;
+    physicsRef.current.reset();
+    pushSharedControl({
+      expressionId: snap.activeExpressionId,
+      partVisibility: Object.fromEntries(Object.entries(snap.partStates).map(([id, state]) => [id, state.visible])),
+    });
+  }, [manualParamsRef, physicsRef, pushSharedControl]);
 
   const handleUndo = useCallback(() => {
     const prev = undoStackRef.current.pop();
@@ -1058,6 +1208,16 @@ export function App() {
   // Responsive breakpoint listener (switches cleanly between desktop >=1024px & mobile <1024px)
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 1023px)');
+    const orientation = window.matchMedia('(orientation: landscape)');
+    const reframe = () => {
+      soloViewRef.current = null;
+      if (!isObsMode) setRenderOptions((prev) => ({
+        ...prev, ...homeView(stageCastRef.current.guests.length),
+      }));
+    };
+    const rotate = () => {
+      if (mq.matches) reframe();
+    };
     const onChange = (e: MediaQueryListEvent) => {
       isMobileRef.current = e.matches;
       setIsMobile(e.matches);
@@ -1074,15 +1234,15 @@ export function App() {
           setTrackingMode('cursor');
         }
       }
-      setRenderOptions((p) => ({
-        ...p,
-        zoom: e.matches ? MOBILE_STAGE.zoom : DESKTOP_STAGE.zoom,
-        panX: 0,
-        panY: e.matches ? MOBILE_STAGE.panY : DESKTOP_STAGE.panY,
-      }));
+      if (!e.matches) setMobileSheet(null);
+      reframe();
     };
     mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    orientation.addEventListener('change', rotate);
+    return () => {
+      mq.removeEventListener('change', onChange);
+      orientation.removeEventListener('change', rotate);
+    };
   }, [isObsMode, trackerRef]);
 
   useEffect(() => {
@@ -1147,6 +1307,7 @@ export function App() {
       cameraStartRef.current = null;
       trackerRef.current.stop();
       gyroTrackerRef.current.stop();
+      ++audioStartId.current;
       audioRef.current.stop();
       speechEngine.stop();
     };
@@ -1155,12 +1316,26 @@ export function App() {
   // Load or hot-swap active Live2D character rig
   useEffect(() => {
     let cancelled = false;
-    const pack = getCharacterPack(targetCharacterId);
+    // A failed swap never replaced the renderer. Keep the old rig, edits and history intact.
+    const resume = resumeLoadedRig.current;
+    resumeLoadedRig.current = null;
+    if (resume === targetCharacterId && baseManifestRef.current?.packId === resume) return;
+    const foundPack = findCharacterPack(targetCharacterId);
+    if (!foundPack) {
+      if (targetCharacterId !== DEFAULT_CHARACTER_ID) {
+        setTargetCharacterId(DEFAULT_CHARACTER_ID);
+      }
+      return;
+    }
+    const pack = foundPack;
 
+    const controller = new AbortController();
     async function loadCharacter() {
+      // Preserve a WebGL initialization error; a successful manifest fetch cannot fix it.
+      if (!rendererRef.current) return;
       setLoadError(null);
       try {
-        const res = await fetch(pack.rigUrl);
+        const res = await fetch(pack.rigUrl, { signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const rawJson: unknown = await res.json();
         const remoteOpts = pack.remoteSource
@@ -1194,6 +1369,18 @@ export function App() {
             }
           }
         }
+        if (isObsMode && obsSyncedPartStatesRef.current) {
+          for (const [partId, state] of Object.entries(obsSyncedPartStatesRef.current)) {
+            if (initialParts[partId] && state) {
+              initialParts[partId] = {
+                visible: typeof state.visible === 'boolean' ? state.visible : initialParts[partId].visible,
+                opacity: typeof state.opacity === 'number' && Number.isFinite(state.opacity)
+                  ? state.opacity
+                  : initialParts[partId].opacity,
+              };
+            }
+          }
+        }
 
         if (rendererRef.current) {
           try {
@@ -1222,6 +1409,7 @@ export function App() {
           setManifest(data);
           setPartStates(initialParts);
           physicsRef.current.reset();
+          rangeEditRef.current = null;
           undoStackRef.current = [];
           redoStackRef.current = [];
           syncHistoryMeta();
@@ -1236,8 +1424,16 @@ export function App() {
     void loadCharacter();
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [contextRestoreTick, isObsMode, physicsRef, showToast, syncHistoryMeta, targetCharacterId]);
+
+  useEffect(() => {
+    if (pendingSwitch.current !== shownCharacterId || !shownCharacterId || shownCharacterId !== targetCharacterId || loadError) return;
+    pendingSwitch.current = null;
+    pushSharedControl({ characterId: shownCharacterId });
+    showToast(`${t.characterSwitched} ${activeCopy.name}`);
+  }, [activeCopy.name, loadError, pushSharedControl, showToast, shownCharacterId, t.characterSwitched, targetCharacterId]);
 
   // Wear / take off user accessories on the loaded rig. Only a change of pictures rebuilds parts;
   // moving or resizing is applied in place by the effect below.
@@ -1260,8 +1456,10 @@ export function App() {
       }
       const next = augmentRigManifest(base, wearable);
       if (manifestRef.current?.contentHash === next.contentHash) return;
+      const pack = findCharacterPack(base.packId);
+      if (!pack) return;
       try {
-        await renderer.loadRig(next, getCharacterPack(base.packId).render);
+        await renderer.loadRig(next, pack.render);
       } catch {
         return;
       }
@@ -1308,11 +1506,18 @@ export function App() {
   }, [isObsMode, rendererRef, wornAccessories]);
 
   const loadGitHubPackageRepo = useCallback(
-    async (rawSpec: string, opts?: { autoWear?: boolean; autoSelectCharacter?: boolean }) => {
+    async (
+      rawSpec: string,
+      opts?: { autoWear?: boolean; autoSelectCharacter?: boolean; signal?: AbortSignal; fromPanel?: boolean }
+    ) => {
+      const signal = opts?.signal;
+      if (signal?.aborted) return false;
+      activePackageLoadsRef.current += 1;
       setLoadingPackage(true);
       setPackageError(null);
       try {
-        const pkg = await fetchGitHubPackage(rawSpec);
+        const pkg = await fetchGitHubPackage(rawSpec, undefined, signal);
+        if (signal?.aborted) return false;
         if (pkg.characters.length > 0) {
           registerRemoteCharacterPacks(pkg.characters);
           if (opts?.autoSelectCharacter) {
@@ -1330,16 +1535,26 @@ export function App() {
           return [...filtered, pkg].slice(-PACKAGE_LIMITS.maxRepos);
         });
         setActiveAccessoryRepo(pkg.repo.spec);
+        if (pendingStageTheme.current && !opts?.fromPanel) {
+          const theme = pkg.plugins.flatMap((plugin) => plugin.kind === 'declarative' ? plugin.themes : [])
+            .find((candidate) => candidate.key === pendingStageTheme.current);
+          if (theme) {
+            setActiveStageTheme(theme);
+            pendingStageTheme.current = null;
+          }
+        }
 
         if (opts?.autoWear && pkg.accessories.length > 0) {
           const resolved: WornAccessory[] = [];
           for (const item of pkg.accessories.slice(0, MAX_WORN_ACCESSORIES)) {
+            if (signal?.aborted) return false;
             try {
               const { width, height } = await probeImageDimensions(item.src);
+              if (signal?.aborted) return false;
               resolved.push({
                 key: item.key,
                 libraryId: null,
-                name: resolveRepoAccessoryName(item, locale),
+                name: resolveRepoAccessoryName(item, localeRef.current),
                 anchor: item.anchor,
                 placement: item.placement,
                 src: item.src,
@@ -1350,6 +1565,7 @@ export function App() {
               // Skip unreachable individual PNG
             }
           }
+          if (signal?.aborted) return false;
           if (resolved.length > 0) {
             setWornAccessories((prev) => {
               let next = prev;
@@ -1360,22 +1576,47 @@ export function App() {
             });
           }
         }
+        if (signal?.aborted) return false;
         showToast(`${pkg.name} (${pkg.repo.spec})`);
+        return true;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        setPackageError(msg);
-        showToast(msg);
+        if (signal?.aborted) return false;
+        const valid = !!parseGitHubRepoSpec(rawSpec);
+        if (opts?.fromPanel) {
+          setPackageError({ spec: rawSpec, detail: valid ? String(err) : undefined });
+        } else {
+          showToast(valid ? messagesRef.current.repoFailed : messagesRef.current.repoInvalid);
+        }
+        return false;
       } finally {
-        setLoadingPackage(false);
+        activePackageLoadsRef.current = Math.max(0, activePackageLoadsRef.current - 1);
+        if (activePackageLoadsRef.current === 0) {
+          setLoadingPackage(false);
+        }
       }
     },
-    [initialQueryRef, locale, showToast]
+    [initialQueryRef, pendingStageTheme, showToast]
   );
+  const loadGitHubPackageRepoRef = useRef(loadGitHubPackageRepo);
+  loadGitHubPackageRepoRef.current = loadGitHubPackageRepo;
 
   const handleUnloadPackageRepo = useCallback(
     (repoSpec: string) => {
-      unregisterRemoteCharacterPacks(repoSpec);
+      const pkg = loadedPackagesRef.current.find((item) => item.repo.spec === repoSpec);
+      if (pkg?.accessories.length) {
+        const keys = new Set(pkg.accessories.map((item) => item.key));
+        setWornAccessories((prev) => prev.filter((item) => !keys.has(item.key)));
+      }
+      setStageCast((prev) => removeGuestsFromRepo(prev, repoSpec));
       setLoadedPackages((prev) => prev.filter((p) => p.repo.spec !== repoSpec));
+      setActiveAccessoryRepo((prev) => resolveAccessoryRepoAfterUnload(prev, repoSpec));
+      clearStoredAccessoryRepoOnUnload(
+        () => window.localStorage,
+        ACCESSORY_REPO_STORAGE_KEY,
+        repoSpec,
+        (raw) => parseGitHubRepoSpec(raw)?.spec ?? null
+      );
+      clearRepoPluginStorage(() => window.localStorage, repoSpec);
       setActiveSandboxPlugins((prev) => {
         const kept: ActiveSandboxPluginInstance[] = [];
         for (const inst of prev) {
@@ -1387,47 +1628,33 @@ export function App() {
         }
         return kept;
       });
+      setPendingConsentPlugin((prev) => (prev?.repoSpec === repoSpec ? null : prev));
       setActiveStageTheme((prev) => (prev?.repoSpec === repoSpec ? null : prev));
       if (activePluginMotionRef.current?.key.startsWith(`${repoSpec}:`)) {
         activePluginMotionRef.current = null;
         setActiveMotionKey(null);
       }
-      if (targetCharacterId.startsWith(`gh:${repoSpec}:`)) {
-        setTargetCharacterId(DEFAULT_CHARACTER_ID);
-      }
+      setTargetCharacterId((prev) =>
+        isRemoteCharacterFromRepo(prev, repoSpec) ? DEFAULT_CHARACTER_ID : prev
+      );
+      unregisterRemoteCharacterPacks(repoSpec);
     },
-    [targetCharacterId]
+    []
   );
 
-  // Auto-load GitHub packages from `?pkg=owner/repo` and legacy `?accessories=owner/repo`
+  // Auto-load GitHub packages from `?pkg=owner/repo` and legacy `?accessories=owner/repo` once on mount.
+  // One-shot + localeRef ensures switching UI language never re-fetches repos, switches character, or resets accessories.
   useEffect(() => {
-    const specs: string[] = [];
-    for (const s of initialQueryRef.current.packageRepos) {
-      if (!specs.includes(s)) specs.push(s);
-    }
-    const legacyAcc = initialQueryRef.current.accessoriesRepo;
-    if (legacyAcc && !specs.includes(legacyAcc)) specs.push(legacyAcc);
-    if (specs.length === 0) return;
+    return initialPackageAutoLoadRef.current.start((spec, opts) =>
+      loadGitHubPackageRepoRef.current(spec, opts)
+    );
+  }, [initialPackageAutoLoadRef]);
 
-    let cancelled = false;
-    (async () => {
-      for (let i = 0; i < specs.length; i++) {
-        if (cancelled) return;
-        await loadGitHubPackageRepo(specs[i], {
-          autoWear: true,
-          autoSelectCharacter: i === 0,
-        });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [initialQueryRef, loadGitHubPackageRepo]);
-
-  // The OBS / stream window mirrors what the studio tab is wearing.
+  // The OBS / stream window mirrors what the studio tab is wearing (localStorage fallback when WS mirror is offline).
   useEffect(() => {
     if (!isObsMode) return;
     const onStorage = (e: StorageEvent) => {
+      if (obsStudioConnectedRef.current) return;
       if (e.key === WORN_STORAGE_KEY) setWornAccessories(parseWorn(e.newValue));
     };
     window.addEventListener('storage', onStorage);
@@ -1591,10 +1818,71 @@ export function App() {
     let lastDetectedState = false;
     let hadLiveTelemetry = false;
 
-    const frame = (now: number) => {
-      rafId = activeWin.requestAnimationFrame(frame);
+    const stepFrame = (now: number, isBackgroundTick = false) => {
       const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
-      lastTime = now;
+      lastTime = Math.max(lastTime, now);
+
+      if (isObsMode) {
+        const obsNow = performance.now();
+        const obsTier = resolveObsDriverTier({
+          studioConnected: obsStudioConnectedRef.current,
+          lastStudioFrameAgeMs:
+            obsLastFrameAtRef.current > 0 ? obsNow - obsLastFrameAtRef.current : Infinity,
+          iphoneReceiving: iphoneTrackerRef.current.isReceiving(),
+          explicitWebcam: initialQueryRef.current.explicitWebcam,
+          explicitDemo: initialQueryRef.current.explicitDemo,
+        });
+        if (obsTier === 'studio-mirror' && obsRemoteFrameRef.current) {
+          obsWasMirroringRef.current = true;
+          const remoteFrame = obsRemoteFrameRef.current;
+          const mirroredFinal = decodeParamValues(remoteFrame.params, obsDecodedFinalRef.current);
+          liveParamsRef.current = mirroredFinal;
+
+          const baseOpts = renderOptionsRef.current;
+          const cast = stageCastRef.current;
+          if (cast.guests.length > 0) {
+            rendererRef.current?.render(
+              mirroredFinal,
+              applyActorView(baseOpts, cast.main, mainViewRef.current)
+            );
+            const guestControl = remoteFrame.control
+              ? decodeParamValues(remoteFrame.control, obsDecodedControlRef.current)
+              : mirroredFinal;
+            const stageView = stageViewRef.current;
+            stageView.zoom = baseOpts.zoom;
+            stageView.panX = baseOpts.panX;
+            stageView.panY = baseOpts.panY;
+            const guestBlink = remoteFrame.allowAutoBlink ?? true;
+            const guestLookAtCursor = remoteFrame.lookAtCursor ?? false;
+            for (let i = 0; i < cast.guests.length; i++) {
+              const guest = cast.guests[i];
+              guestRuntimesRef.current.get(guest.key)?.step(
+                dt,
+                guestControl,
+                guest,
+                stageView,
+                physicsConfigRef.current,
+                guestBlink,
+                undefined,
+                guestLookAtCursor
+              );
+            }
+          } else {
+            rendererRef.current?.render(mirroredFinal, baseOpts);
+          }
+          return;
+        }
+        if (obsWasMirroringRef.current) {
+          obsWasMirroringRef.current = false;
+          // Smoothly blend from the last mirrored pose into the active expression idle pose
+          // instead of snapping abruptly to neutral defaults when Studio disconnects.
+          Object.assign(manualParamsRef.current, obsDecodedFinalRef.current);
+          targetExprRef.current = {
+            ...createDefaultParams(),
+            ...(obsActivePresetParamsRef.current ?? {}),
+          };
+        }
+      }
 
       if (targetExprRef.current) {
         const alpha = 1 - Math.exp(-11 * dt);
@@ -1840,7 +2128,36 @@ export function App() {
         beatUiAccum = 0;
       }
 
-      const sheetOpen = isMobileRef.current && mobileSheetRef.current !== null;
+      if (!isObsMode && obsCountRef.current > 0 && obsIsPrimaryRef.current && obsSocketRef.current?.isOpen()) {
+        const encodedFinal = encodeParamValues(finalParams, obsEncodeFinalBufRef.current);
+        const encodedControl = castActive
+          ? encodeParamValues(working, obsEncodeControlBufRef.current)
+          : undefined;
+        const changed =
+          paramsArrayChanged(obsLastSentFinalRef.current, encodedFinal) ||
+          (castActive &&
+            encodedControl !== undefined &&
+            paramsArrayChanged(obsLastSentControlRef.current, encodedControl)) ||
+          (!castActive && obsLastSentControlRef.current !== null);
+        if (changed || now - obsLastSentAtRef.current >= OBS_FRAME_HEARTBEAT_MS) {
+          obsLastSentAtRef.current = now;
+          obsLastSentFinalRef.current = encodedFinal.slice();
+          obsLastSentControlRef.current = encodedControl ? encodedControl.slice() : null;
+          obsSocketRef.current.sendFrame({
+            params: encodedFinal,
+            ...(encodedControl
+              ? { control: encodedControl, allowAutoBlink, lookAtCursor }
+              : {}),
+            ts: Date.now(),
+          });
+        }
+      }
+
+      if (isBackgroundTick && document.hidden && !miniStageOpenRef.current) {
+        return;
+      }
+
+      const sheetOpen = isMobileRef.current && mobileSheetRef.current !== null && window.innerHeight >= window.innerWidth;
       const targetPanYOffset = sheetOpen
         ? mobileSheetRef.current === 'expr' || mobileSheetRef.current === 'params'
           ? 0.1
@@ -1882,6 +2199,9 @@ export function App() {
           pointerNormY: cursorSmoothRef.current.y,
           live2dCanvas: canvasRef.current,
         });
+      } else if (mobileFeedbackViewRef.current) {
+        // Keep the annotated character clear of the mobile note sheet without moving the shared stage.
+        rendererRef.current?.render(finalParams, mobileFeedbackViewRef.current);
       } else if (castActive) {
         rendererRef.current?.render(
           finalParams,
@@ -1932,15 +2252,45 @@ export function App() {
       }
     };
 
-    rafId = activeWin.requestAnimationFrame(frame);
+    const rafTick = (now: number) => {
+      rafId = activeWin.requestAnimationFrame(rafTick);
+      stepFrame(now, false);
+    };
+
+    const bgTicker = !isObsMode
+      ? createBackgroundTicker(() => {
+          if (document.hidden && obsCountRef.current > 0 && obsIsPrimaryRef.current) {
+            stepFrame(activeWin.performance.now(), true);
+          }
+        }, 20)
+      : null;
+
+    const syncBackgroundTicker = () => {
+      if (!bgTicker) return;
+      if (document.hidden && obsCountRef.current > 0 && obsIsPrimaryRef.current) {
+        bgTicker.start();
+      } else {
+        bgTicker.stop();
+      }
+    };
+    obsSyncBackgroundTickerRef.current = syncBackgroundTicker;
+    document.addEventListener('visibilitychange', syncBackgroundTicker);
+    syncBackgroundTicker();
+
+    rafId = activeWin.requestAnimationFrame(rafTick);
     return () => {
+      document.removeEventListener('visibilitychange', syncBackgroundTicker);
+      if (obsSyncBackgroundTickerRef.current === syncBackgroundTicker) {
+        obsSyncBackgroundTickerRef.current = null;
+      }
+      bgTicker?.dispose();
       try {
         activeWin.cancelAnimationFrame(rafId);
       } catch {
         // Ignore if PiP window was already torn down
       }
     };
-  }, [audioRef, drawLandmarksOverlay, guestRuntimesRef, gyroTrackerRef, iphoneTrackerRef, isObsMode, liveParamsRef, mainHeldParamsRef, mainScratchParamsRef, mainViewRef, manualParamsRef, physicsRef, pipWindow, stageViewRef, trackerRef, workingParamsRef]);
+  }, [audioRef, drawLandmarksOverlay, guestRuntimesRef, gyroTrackerRef, initialQueryRef, iphoneTrackerRef, isObsMode, liveParamsRef, mainHeldParamsRef, mainScratchParamsRef, mainViewRef, manualParamsRef, obsDecodedControlRef, obsDecodedFinalRef, physicsRef, pipWindow, stageViewRef, trackerRef, workingParamsRef]);
 
   const clearCamera = useCallback(() => {
     cameraStartRef.current = null;
@@ -1951,11 +2301,21 @@ export function App() {
   }, [restorePrivacyMode, trackerRef]);
 
   const showCameraError = useCallback((err: unknown) => {
-    const error = err instanceof Error ? err.message : t.toastCameraFailed;
-    setWebcamRunning(false);
+    const name = err instanceof Error ? err.name : '';
+    const error = name === 'NotAllowedError' || name === 'SecurityError' ? t.cameraPermission
+      : name === 'NotFoundError' || name === 'OverconstrainedError' ? t.cameraMissing
+      : name === 'NotReadableError' || name === 'AbortError' ? t.cameraInterrupted
+      : !navigator.mediaDevices?.getUserMedia ? t.cameraUnsupported : t.toastCameraFailed;
+    clearCamera();
+    if (!isObsMode && trackingModeRef.current === 'webcam') {
+      trackingModeRef.current = 'cursor';
+      setTrackingMode('cursor');
+    }
     setTelemetry({ ...IDLE_TELEMETRY, error });
-    showToast(t.toastCameraFailed);
-  }, [showToast, t.toastCameraFailed]);
+    if (isMobileRef.current ? mobileSheetRef.current !== 'tracking' : !document.querySelector('[data-camera-panel]')) {
+      showToast(error);
+    }
+  }, [clearCamera, isObsMode, showToast, t]);
 
   useEffect(() => {
     const video = miniStageOpen ? (pipVideoRef.current ?? videoRef.current) : videoRef.current;
@@ -1966,10 +2326,9 @@ export function App() {
         ? (pipVideoRef.current ?? videoRef.current)
         : videoRef.current;
       if (currentTarget !== video) return;
-      clearCamera();
       showCameraError(err);
     });
-  }, [isMobile, miniStageOpen, clearCamera, showCameraError, trackerRef]);
+  }, [isMobile, miniStageOpen, holoCardOpen, showCameraError, trackerRef]);
 
   const startWebcam = useCallback(async () => {
     const video = miniStageOpenRef.current
@@ -1977,7 +2336,9 @@ export function App() {
       : videoRef.current;
     if (!video || cameraStartRef.current) return;
     const tracker = trackerRef.current;
-    const start = tracker.start(video, t.cameraUnsupported);
+    const start = tracker.start(video, t.cameraUnsupported, () => {
+      showCameraError(new DOMException('Camera disconnected', 'NotReadableError'));
+    });
     cameraStartRef.current = start;
     setCameraStarting(true);
     setTelemetry((prev) => ({ ...prev, error: undefined }));
@@ -2028,7 +2389,7 @@ export function App() {
       }
       return;
     }
-    if (trackerRef.current.isRunning()) {
+    if (trackerRef.current.isRunning() || cameraStartRef.current) {
       stopWebcam();
     } else {
       void startWebcam();
@@ -2038,15 +2399,23 @@ export function App() {
   const handleSelectCharacter = useCallback(
     (id: CharacterId) => {
       if (id === targetCharacterId) return;
-      setTargetCharacterId(id);
-      pushSharedControl({ characterId: id });
-      const nextCopy = resolvePackCopy(getCharacterPack(id), locale);
-      showToast(`${t.characterSwitched} ${nextCopy.name}`);
+      const nextPack = findCharacterPack(id);
+      if (!nextPack) return;
+      window.clearTimeout(toastTimerRef.current);
+      setToast(null);
+      pendingSwitch.current = nextPack.id;
+      setTargetCharacterId(nextPack.id);
+      setLoadError(null);
     },
-    [locale, pushSharedControl, showToast, t.characterSwitched, targetCharacterId]
+    [targetCharacterId]
   );
 
   const handleChangeRenderOptions = useCallback((patch: Partial<RenderOptions>) => {
+    if (patch.backgroundStyle) {
+      ++backgroundLoadRef.current;
+      pendingStageTheme.current = null;
+      setActiveStageTheme(null);
+    }
     setRenderOptions((prev) => ({ ...prev, ...patch }));
   }, []);
 
@@ -2088,26 +2457,24 @@ export function App() {
 
   const handleChangePartState = useCallback(
     (id: string, patch: { visible?: boolean; opacity?: number }) => {
-      setPartStates((prev) => {
-        const nextPart = { ...(prev[id] ?? { visible: true, opacity: 1 }), ...patch };
-        if (typeof patch.visible === 'boolean') {
-          pushSharedControl({ partVisibility: { [id]: nextPart.visible } });
-        }
-        return { ...prev, [id]: nextPart };
-      });
+      const part = manifestRef.current?.parts.find((p) => p.id === id);
+      if (!part) return;
+      pushHistory(getPartLabel(part), patch.opacity !== undefined ? 'part/' + id : undefined);
+      const nextPart = { ...(partStatesRef.current[id] ?? { visible: true, opacity: 1 }), ...patch };
+      if (typeof patch.visible === 'boolean') pushSharedControl({ partVisibility: { [id]: patch.visible } });
+      setPartStates((prev) => ({ ...prev, [id]: nextPart }));
     },
-    [pushSharedControl]
+    [getPartLabel, pushHistory, pushSharedControl]
   );
 
   const handleTogglePartGroup = useCallback(
     (groupLabel: string, partIds: string[], visible: boolean) => {
       pushHistory(groupLabel);
-      const visPatch: Record<string, boolean> = {};
+      const visPatch = Object.fromEntries(partIds.map((id) => [id, visible]));
       setPartStates((prev) => {
         const next = { ...prev };
         for (const id of partIds) {
           next[id] = { ...(next[id] ?? { visible: true, opacity: 1 }), visible };
-          visPatch[id] = visible;
         }
         return next;
       });
@@ -2197,8 +2564,10 @@ export function App() {
   }, [extras.resetLayers, extras.toastLayersReset, manifest, pushHistory, pushSharedControl, showToast]);
 
   const handleChangePhysics = useCallback((patch: Partial<PhysicsConfig>) => {
+    const [key, value] = Object.entries(patch)[0];
+    pushHistory(t.tabPhysics, typeof value === 'number' ? 'physics/' + key : undefined);
     setPhysicsConfig((prev) => ({ ...prev, ...patch }));
-  }, []);
+  }, [pushHistory, t.tabPhysics]);
 
   const handleResetPhysics = useCallback(() => {
     pushHistory(extras.resetPhysics);
@@ -2273,6 +2642,8 @@ export function App() {
         if (trackerRef.current.isRunning() || cameraStartRef.current) {
           clearCamera();
           setTelemetry(IDLE_TELEMETRY);
+          trackingModeRef.current = 'cursor';
+          setTrackingMode('cursor');
         } else {
           restorePrivacyMode();
         }
@@ -2324,9 +2695,7 @@ export function App() {
         return;
       }
 
-      if (gyroTrackerRef.current.isRunning() || trackingModeRef.current === 'gyro') {
-        stopGyro(false);
-      }
+      stopGyro(false);
 
       if (shouldRestorePrivacyOnModeChange(mode) && (trackerRef.current.isRunning() || cameraStartRef.current)) {
         stopWebcam(mode);
@@ -2388,6 +2757,7 @@ export function App() {
     (id: string) => {
       const preset = EXPRESSION_PRESETS.find((e) => e.id === id);
       pushHistory(t.exprNames[id] ?? preset?.nameZh ?? id);
+      Object.assign(manualParamsRef.current, targetExprRef.current);
       setActiveExpressionId(id);
       setActiveVowelId(null);
       if (preset) {
@@ -2404,17 +2774,21 @@ export function App() {
   );
 
   const handleSelectVowel = useCallback((vowel: VowelPreset) => {
+    pushHistory(t.vowels + ' · ' + (vowel.id === 'REST' ? t.vowelRest : vowel.id));
     setActiveVowelId(vowel.id);
-    targetExprRef.current = { ...vowel.params };
+    targetExprRef.current = { ...targetExprRef.current, ...vowel.params };
     if (petOpenRef.current) {
       for (const [k, v] of Object.entries(vowel.params)) {
         if (typeof v === 'number') manualParamsRef.current[k as ParamId] = v;
       }
     }
-  }, [manualParamsRef]);
+  }, [manualParamsRef, pushHistory, t.vowelRest, t.vowels]);
 
   const handleChangeParam = useCallback((id: ParamId, value: number) => {
+    pushHistory(t.paramLabels[id] ?? id, 'param/' + id);
+    Object.assign(manualParamsRef.current, targetExprRef.current);
     targetExprRef.current = null;
+    if (id.startsWith('ParamMouth')) setActiveVowelId(null);
     manualParamsRef.current[id] = value;
     setUiParams((prev) => ({ ...prev, [id]: value }));
     if (petOpenRef.current) {
@@ -2439,7 +2813,7 @@ export function App() {
     ) {
       handleChangeMode('manual');
     }
-  }, [handleChangeMode, manualParamsRef]);
+  }, [handleChangeMode, manualParamsRef, pushHistory, t.paramLabels]);
 
   const handleResetParamGroup = useCallback((groupId: ParamGroupId) => {
     pushHistory(t.reset);
@@ -2485,9 +2859,7 @@ export function App() {
   const handleResetView = useCallback(() => {
     setRenderOptions((p) => ({
       ...p,
-      zoom: isMobileRef.current ? MOBILE_STAGE.zoom : DESKTOP_STAGE.zoom,
-      panX: 0,
-      panY: isMobileRef.current ? MOBILE_STAGE.panY : DESKTOP_STAGE.panY,
+      ...homeView(stageCastRef.current.guests.length),
     }));
     if (trackingModeRef.current === 'gyro' && gyroTrackerRef.current.isRunning()) {
       gyroTrackerRef.current.calibrateNeutral();
@@ -2504,20 +2876,31 @@ export function App() {
       });
       return;
     }
-    if (audioActive) {
+    const id = ++audioStartId.current;
+    if (audioActive || audioStarting) {
       audioRef.current.stop();
+      setAudioStarting(false);
       setAudioActive(false);
       showToast(t.toastAudioOff);
-    } else {
-      try {
-        await audioRef.current.start();
-        setAudioActive(true);
-        showToast(t.toastAudioOn);
-      } catch {
-        showToast(t.toastMicDenied);
-      }
+      return;
     }
-  }, [audioActive, audioRef, showToast, t.toastAudioOff, t.toastAudioOn, t.toastMicDenied]);
+    setAudioStarting(true);
+    const unavailable = () => {
+      if (id !== audioStartId.current) return;
+      setAudioActive(false);
+      showToast(t.micRetry);
+    };
+    try {
+      await audioRef.current.start(unavailable);
+      if (id !== audioStartId.current || !audioRef.current.isRunning()) return;
+      setAudioActive(true);
+      showToast(t.toastAudioOn);
+    } catch {
+      unavailable();
+    } finally {
+      if (id === audioStartId.current) setAudioStarting(false);
+    }
+  }, [audioActive, audioStarting, audioRef, showToast, t.toastAudioOff, t.toastAudioOn, t.micRetry]);
 
   const handleCalibrate = useCallback(() => {
     if (petOpenRef.current) {
@@ -2650,6 +3033,7 @@ export function App() {
       win.addEventListener('pagehide', onPageHide);
       miniStageCleanupRef.current = closeAndNotify;
       setHoloCardOpen(false);
+      setRegionFeedbackOpen(false);
       setPipWindow(win);
       showToast(t.toastMiniStageOpened);
     } catch {
@@ -2755,61 +3139,80 @@ export function App() {
     targetCharacterId,
   ]);
 
+  const copyStudioLink = useCallback(async (url: string, title: string, success: string, note?: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(note ? success + ' · ' + note : success);
+    } catch {
+      setManualShare({ url, title, note });
+    }
+  }, [showToast]);
+
   const handleCopyShareUrl = useCallback(() => {
-    const url = new URL(window.location.href);
-    url.search = '';
-    url.hash = '';
-    url.searchParams.set('char', targetCharacterId);
-    url.searchParams.set('mode', trackingMode);
-    url.searchParams.set('zoom', renderOptions.zoom.toFixed(2));
-    url.searchParams.set('panX', renderOptions.panX.toFixed(2));
-    url.searchParams.set('panY', renderOptions.panY.toFixed(2));
-    if (renderOptions.backgroundStyle !== 'studio' && renderOptions.backgroundStyle !== 'image') {
-      url.searchParams.set('bg', renderOptions.backgroundStyle);
-    }
-    if (stageCast.guests.length > 0) url.searchParams.set('cast', encodeCast(stageCast));
-    if (loadedPackages.length > 0) {
-      url.searchParams.set('pkg', loadedPackages.map((p) => p.repo.spec).join(','));
-    } else if (activeAccessoryRepo) {
-      url.searchParams.set('accessories', activeAccessoryRepo);
-    }
-    if (holoCardOpen) {
-      url.searchParams.set('card', '1');
-    }
-    const shareUrl = url.toString();
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      void navigator.clipboard.writeText(shareUrl).then(
-        () => showToast(t.toastShareCopied),
-        () => showToast(shareUrl)
-      );
-    } else {
-      showToast(shareUrl);
-    }
+    const shareUrl = buildStudioShareUrl({
+      baseHref: window.location.href,
+      characterId: targetCharacterId,
+      trackingMode,
+      zoom: renderOptions.zoom,
+      panX: renderOptions.panX,
+      panY: renderOptions.panY,
+      backgroundStyle: renderOptions.backgroundStyle,
+      backgroundColorId: renderOptions.backgroundColorId,
+      stageThemeKey: visibleStageTheme?.key,
+      encodedCast: stageCast.guests.length > 0 ? encodeCast(stageCast) : null,
+      loadedPackageSpecs: loadedPackages.map((p) => p.repo.spec),
+      activeAccessoryRepo,
+      holoCardOpen,
+      holoCardSettings,
+    });
+    const importedCard = holoCardOpen && (holoCardSettings.subjectMode === 'imported' || holoCardSettings.bgPreset === 'custom');
+    const localMedia = importedCard || renderOptions.backgroundStyle === 'image' || musicChoice === 'custom' || wornAccessories.length > 0;
+    void copyStudioLink(shareUrl, t.shareLink, t.toastShareCopied, localMedia ? t.shareLocalNote : undefined);
   }, [
+    activeAccessoryRepo,
+    visibleStageTheme,
     holoCardOpen,
+    holoCardSettings,
+    loadedPackages,
+    renderOptions.backgroundColorId,
     renderOptions.backgroundStyle,
     renderOptions.panX,
     renderOptions.panY,
     renderOptions.zoom,
-    showToast,
+    copyStudioLink,
     stageCast,
+    t.shareLink,
     t.toastShareCopied,
+    t.shareLocalNote,
+    musicChoice,
+    wornAccessories.length,
     targetCharacterId,
     trackingMode,
   ]);
 
-  const handleCopyObsUrl = useCallback(() => {
-    const basePath = `${window.location.origin}${window.location.pathname}`;
-    const obsUrl = `${basePath}?obs=1&char=${encodeURIComponent(targetCharacterId)}&zoom=1.25&panY=-0.18`;
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      void navigator.clipboard.writeText(obsUrl).then(
-        () => showToast(t.toastObsUrlCopied),
-        () => showToast(obsUrl)
-      );
+  const handleToggleObsLockView = useCallback(() => {
+    const next = !obsLockViewRef.current;
+    obsLockViewRef.current = next;
+    if (next) {
+      const opts = renderOptionsRef.current;
+      obsLockedViewRef.current = { zoom: opts.zoom, panX: opts.panX, panY: opts.panY };
+      if (obsSocketRef.current?.isOpen() && obsIsPrimaryRef.current) {
+        void pushObsSnapshotRef.current();
+      }
     } else {
-      showToast(obsUrl);
+      obsLockedViewRef.current = null;
     }
-  }, [showToast, t.toastObsUrlCopied, targetCharacterId]);
+    setObsLockView(next);
+  }, []);
+
+  const handleCopyObsUrl = useCallback(() => {
+    const obsUrl = buildObsTransparentUrl({
+      origin: window.location.origin,
+      pathname: window.location.pathname,
+      characterId: targetCharacterId,
+    });
+    void copyStudioLink(obsUrl, t.copyObsUrl, t.toastObsUrlCopied);
+  }, [copyStudioLink, t.copyObsUrl, t.toastObsUrlCopied, targetCharacterId]);
 
   // Probe & subscribe to the local Vite iPhone UDP -> SSE bridge (gracefully skipped on static hosts)
   const shouldProbeBridge = isObsMode || effectiveTrackingSource === 'iphone' || isLocalBridgeHost();
@@ -2867,7 +3270,7 @@ export function App() {
         },
         onControl: (ctrl) => {
           syncedControlRef.current = ctrl;
-          if (!isObsMode) return;
+          if (!isObsMode || obsStudioConnectedRef.current) return;
           const syncedPack = findCharacterPack(ctrl.characterId);
           if (syncedPack) {
             setTargetCharacterId(syncedPack.id);
@@ -2923,11 +3326,354 @@ export function App() {
     };
   }, [iphoneTrackerRef, isObsMode, pushSharedControl, shouldProbeBridge, trackerRef]);
 
+  const shownCharacterIdRef = useRef(shownCharacterId);
+  shownCharacterIdRef.current = shownCharacterId;
+
+  // Build & push full Studio snapshot to the local OBS mirror bridge
+  const pushObsSnapshot = useCallback(async () => {
+    if (isObsMode) return;
+    const sock = obsSocketRef.current;
+    if (!sock) return;
+    const seq = ++obsStateSyncSeqRef.current;
+    const resolvedAccessories = await prepareAccessoriesForObsSync(wornAccessoriesRef.current);
+    if (seq !== obsStateSyncSeqRef.current) return;
+    const opts = renderOptionsRef.current;
+    const syncedView =
+      obsLockViewRef.current && obsLockedViewRef.current
+        ? obsLockedViewRef.current
+        : {
+            zoom: opts.zoom,
+            panX: opts.panX,
+            panY: opts.panY,
+          };
+    const charId = targetCharacterIdRef.current;
+    const partStatesReady = charId === shownCharacterIdRef.current;
+    const snapshot: ObsStageSnapshot = {
+      characterId: charId,
+      packageRepos: loadedPackagesRef.current.map((p) => p.repo.spec),
+      activeExpressionId: activeExpressionRef.current,
+      ...(partStatesReady ? { partStates: partStatesRef.current } : {}),
+      physicsConfig: physicsConfigRef.current,
+      trackingConfig: trackingConfigRef.current,
+      stageCast: stageCastRef.current,
+      wornAccessories: resolvedAccessories,
+      view: syncedView,
+      updatedAt: Date.now(),
+    };
+    sock.sendState(snapshot);
+  }, [isObsMode]);
+
+  const pushObsSnapshotRef = useRef(pushObsSnapshot);
+  pushObsSnapshotRef.current = pushObsSnapshot;
+
+  // Apply synced Studio snapshot on the OBS browser source side
+  const applyObsSnapshot = useCallback(
+    async (state: ObsStageSnapshot) => {
+      if (!isObsMode) return;
+      const seq = ++obsStateApplySeqRef.current;
+
+      if (Array.isArray(state.packageRepos) && state.packageRepos.length > 0) {
+        for (const spec of state.packageRepos) {
+          if (!spec || obsLoadedRemoteSpecsRef.current.has(spec)) continue;
+          let pending = obsPackageLoadPromisesRef.current.get(spec);
+          if (!pending) {
+            pending = loadGitHubPackageRepo(spec, {
+              autoWear: false,
+              autoSelectCharacter: false,
+            })
+              .then((ok) => {
+                if (ok) obsLoadedRemoteSpecsRef.current.add(spec);
+                return ok;
+              })
+              .finally(() => {
+                if (obsPackageLoadPromisesRef.current.get(spec) === pending) {
+                  obsPackageLoadPromisesRef.current.delete(spec);
+                }
+              });
+            obsPackageLoadPromisesRef.current.set(spec, pending);
+          }
+          await pending;
+          if (seq !== obsStateApplySeqRef.current) return;
+        }
+      }
+
+      const syncedPack = findCharacterPack(state.characterId);
+      const characterChanged = Boolean(syncedPack && syncedPack.id !== targetCharacterIdRef.current);
+      if (characterChanged) {
+        obsSyncedPartStatesRef.current = null;
+        obsLastAppliedKeysRef.current.partStates = null;
+      }
+      if (syncedPack) {
+        setTargetCharacterId(syncedPack.id);
+      }
+      if (state.activeExpressionId) {
+        setActiveExpressionId(state.activeExpressionId);
+        const preset = EXPRESSION_PRESETS.find((e) => e.id === state.activeExpressionId);
+        obsActivePresetParamsRef.current = preset ? { ...preset.params } : null;
+        if (!obsWasMirroringRef.current && preset) {
+          targetExprRef.current = { ...preset.params };
+        }
+      }
+      if (state.partStates && typeof state.partStates === 'object') {
+        const partsKey = JSON.stringify(state.partStates);
+        if (partsKey !== obsLastAppliedKeysRef.current.partStates) {
+          obsLastAppliedKeysRef.current.partStates = partsKey;
+          obsSyncedPartStatesRef.current = state.partStates;
+          setPartStates(state.partStates);
+        }
+      }
+      if (state.physicsConfig && typeof state.physicsConfig === 'object') {
+        const physicsKey = JSON.stringify(state.physicsConfig);
+        if (physicsKey !== obsLastAppliedKeysRef.current.physics) {
+          obsLastAppliedKeysRef.current.physics = physicsKey;
+          setPhysicsConfig(state.physicsConfig);
+        }
+      }
+      if (state.trackingConfig && typeof state.trackingConfig === 'object') {
+        const mergedCfg = mergeTrackingConfig(trackingConfigRef.current, state.trackingConfig);
+        const trackingKey = JSON.stringify(mergedCfg);
+        if (trackingKey !== obsLastAppliedKeysRef.current.tracking) {
+          obsLastAppliedKeysRef.current.tracking = trackingKey;
+          trackingConfigRef.current = mergedCfg;
+          setTrackingConfig(mergedCfg);
+        }
+      }
+      if (state.stageCast && typeof state.stageCast === 'object') {
+        const safeGuests = Array.isArray(state.stageCast.guests)
+          ? state.stageCast.guests.filter((g) => Boolean(findCharacterPack(g.characterId)))
+          : [];
+        const nextCast = {
+          main: state.stageCast.main ?? createSoloCast().main,
+          guests: safeGuests,
+        };
+        const castKey = JSON.stringify(nextCast);
+        if (castKey !== obsLastAppliedKeysRef.current.cast) {
+          obsLastAppliedKeysRef.current.cast = castKey;
+          setStageCast(nextCast);
+        }
+      }
+      if (Array.isArray(state.wornAccessories)) {
+        const accSig = state.wornAccessories
+          .map(
+            (w) =>
+              `${w.key}|${w.anchor}|${w.placement?.x ?? 0}|${w.placement?.y ?? 0}|${w.placement?.size ?? 1}|${w.width}|${w.height}|${w.src.length}|${w.src.slice(0, 64)}|${w.src.slice(-32)}`
+          )
+          .join(';');
+        if (accSig !== obsLastAppliedKeysRef.current.accessories) {
+          const restored = await restoreAccessoriesFromObsSync(state.wornAccessories);
+          if (seq !== obsStateApplySeqRef.current) return;
+          obsLastAppliedKeysRef.current.accessories = accSig;
+          setWornAccessories(restored);
+        }
+      }
+      if (!initialQueryRef.current.obsLockView && state.view) {
+        const nextZoom = clampZoom(state.view.zoom);
+        const nextPanX = clampPan(state.view.panX, nextZoom);
+        const nextPanY = clampPan(state.view.panY, nextZoom);
+        setRenderOptions((prev) =>
+          Math.abs(prev.zoom - nextZoom) < 1e-4 &&
+          Math.abs(prev.panX - nextPanX) < 1e-4 &&
+          Math.abs(prev.panY - nextPanY) < 1e-4
+            ? prev
+            : { ...prev, zoom: nextZoom, panX: nextPanX, panY: nextPanY }
+        );
+      }
+    },
+    [initialQueryRef, isObsMode, loadGitHubPackageRepo]
+  );
+
+  const applyObsSnapshotRef = useRef(applyObsSnapshot);
+  applyObsSnapshotRef.current = applyObsSnapshot;
+
+  // Probe & connect to the local Vite OBS live mirror WebSocket bridge (skipped silently on static hosts)
+  useEffect(() => {
+    let cancelled = false;
+    let sock: ObsBridgeSocket | null = null;
+
+    async function initObsBridge() {
+      if (!isLocalBridgeHost()) {
+        setObsBridgeStatus(UNAVAILABLE_OBS_STATUS);
+        setObsBridgeChecked(true);
+        return;
+      }
+      const status = await probeObsBridge();
+      if (cancelled) return;
+      if (!status) {
+        setObsBridgeStatus(UNAVAILABLE_OBS_STATUS);
+        setObsBridgeChecked(true);
+        return;
+      }
+      setObsBridgeStatus(status);
+      obsCountRef.current = status.obsCount;
+      if (!isObsMode) {
+        setObsBridgeChecked(true);
+      }
+
+      sock = new ObsBridgeSocket(
+        isObsMode ? 'obs' : 'studio',
+        (msg: ObsBridgeMessage) => {
+          if (cancelled) return;
+          if (!isObsMode) {
+            if (msg.type === 'obs:status') {
+              const prevCount = obsCountRef.current;
+              const prevPrimary = obsIsPrimaryRef.current;
+              const nextPrimary = msg.status.isPrimary !== false;
+              obsCountRef.current = msg.status.obsCount;
+              obsIsPrimaryRef.current = nextPrimary;
+              setObsBridgeStatus(msg.status);
+              if (nextPrimary && (msg.status.obsCount > prevCount || !prevPrimary)) {
+                obsLastSentFinalRef.current = null;
+                obsLastSentControlRef.current = null;
+                if (msg.status.obsCount > prevCount) {
+                  void pushObsSnapshotRef.current();
+                }
+              }
+              obsSyncBackgroundTickerRef.current?.();
+            }
+            return;
+          }
+
+          if (msg.type === 'studio:connection') {
+            obsStudioConnectedRef.current = msg.connected;
+            setObsStudioConnected(msg.connected);
+            setObsBridgeChecked(true);
+            if (!msg.connected) {
+              obsLastFrameAtRef.current = 0;
+            } else if (trackerRef.current.isRunning() || cameraStartRef.current) {
+              clearCamera();
+            }
+          } else if (msg.type === 'state:sync') {
+            void applyObsSnapshotRef.current(msg.state);
+          } else if (msg.type === 'frame:params') {
+            obsRemoteFrameRef.current = msg.frame;
+            obsLastFrameAtRef.current = performance.now();
+          }
+        },
+        (connected) => {
+          if (cancelled) return;
+          if (!isObsMode) {
+            if (connected) {
+              obsLastSentFinalRef.current = null;
+              obsLastSentControlRef.current = null;
+              void pushObsSnapshotRef.current();
+            } else {
+              obsCountRef.current = 0;
+              obsIsPrimaryRef.current = false;
+              setObsBridgeStatus((prev) =>
+                prev.available ? { ...prev, obsCount: 0, isPrimary: false } : prev
+              );
+              obsSyncBackgroundTickerRef.current?.();
+            }
+          } else if (!connected) {
+            obsStudioConnectedRef.current = false;
+            obsLastFrameAtRef.current = 0;
+            setObsStudioConnected(false);
+            setObsBridgeChecked(true);
+          }
+        }
+      );
+      obsSocketRef.current = sock;
+    }
+
+    void initObsBridge();
+    return () => {
+      cancelled = true;
+      sock?.dispose();
+      if (obsSocketRef.current === sock) {
+        obsSocketRef.current = null;
+      }
+      obsCountRef.current = 0;
+      obsIsPrimaryRef.current = false;
+      obsStudioConnectedRef.current = false;
+      obsSyncBackgroundTickerRef.current?.();
+      if (isObsMode) {
+        clearObsReceivedAccessoryCache();
+      } else {
+        clearObsSentAccessoryCache();
+      }
+    };
+  }, [clearCamera, isObsMode, trackerRef]);
+
+  // Push discrete Studio stage changes to the local OBS bridge cache/clients
+  useEffect(() => {
+    if (isObsMode || !obsBridgeStatus.available) return;
+    void pushObsSnapshot();
+  }, [
+    activeExpressionId,
+    isObsMode,
+    loadedPackages,
+    obsBridgeStatus.available,
+    partStates,
+    physicsConfig,
+    pushObsSnapshot,
+    shownCharacterId,
+    stageCast,
+    targetCharacterId,
+    trackingConfig,
+    wornAccessories,
+  ]);
+
+  // Sync zoom/pan framing updates: 30Hz throttle while OBS is watching, 250ms trailing debounce when idle.
+  // When `obsLockView` is enabled, live framing changes are held back so Studio inspection zoom never moves OBS.
+  useEffect(() => {
+    if (isObsMode || !obsBridgeStatus.available || obsLockView) return;
+    if (obsCountRef.current === 0) {
+      if (obsViewThrottleTimerRef.current !== null) {
+        window.clearTimeout(obsViewThrottleTimerRef.current);
+      }
+      obsViewThrottleTimerRef.current = window.setTimeout(() => {
+        obsViewThrottleTimerRef.current = null;
+        obsLastViewPushAtRef.current = performance.now();
+        void pushObsSnapshot();
+      }, 250);
+      return () => {
+        if (obsViewThrottleTimerRef.current !== null) {
+          window.clearTimeout(obsViewThrottleTimerRef.current);
+          obsViewThrottleTimerRef.current = null;
+        }
+      };
+    }
+    const now = performance.now();
+    const elapsed = now - obsLastViewPushAtRef.current;
+    if (elapsed >= 33) {
+      obsLastViewPushAtRef.current = now;
+      void pushObsSnapshot();
+      return;
+    }
+    if (obsViewThrottleTimerRef.current !== null) {
+      window.clearTimeout(obsViewThrottleTimerRef.current);
+    }
+    obsViewThrottleTimerRef.current = window.setTimeout(() => {
+      obsViewThrottleTimerRef.current = null;
+      obsLastViewPushAtRef.current = performance.now();
+      void pushObsSnapshot();
+    }, 33 - elapsed);
+    return () => {
+      if (obsViewThrottleTimerRef.current !== null) {
+        window.clearTimeout(obsViewThrottleTimerRef.current);
+        obsViewThrottleTimerRef.current = null;
+      }
+    };
+  }, [
+    isObsMode,
+    obsBridgeStatus.available,
+    obsLockView,
+    pushObsSnapshot,
+    renderOptions.panX,
+    renderOptions.panY,
+    renderOptions.zoom,
+  ]);
+
   const activePackRef = useRef(activePack);
   activePackRef.current = activePack;
 
-  // Local dev Agent Driver WebSocket bridge (Issue #54: AI Agent as Live2D Nakanohito)
+  // Local dev Agent Driver WebSocket bridge (Issue #54: AI Agent as Live2D Nakanohito).
+  // When OBS is actively mirrored by Studio (or still probing the OBS bridge), let Studio be
+  // the sole Agent Driver client so speech/audio never double-plays across both pages.
   useEffect(() => {
+    if (isObsMode && (!obsBridgeChecked || obsStudioConnected)) {
+      return;
+    }
     const engine = new AgentDriverEngine({
       role: 'studio',
       getCanvas: () => canvasRef.current,
@@ -2987,7 +3733,7 @@ export function App() {
         agentDriverRef.current = null;
       }
     };
-  }, [manualParamsRef, pushSharedControl]);
+  }, [isObsMode, manualParamsRef, obsBridgeChecked, obsStudioConnected, pushSharedControl]);
 
   useEffect(() => {
     agentDriverRef.current?.notifyCapabilitiesChanged();
@@ -2996,7 +3742,7 @@ export function App() {
   const handleSnapshot = useCallback(() => {
     const dataUrl = rendererRef.current?.captureSnapshot();
     const mainCanvas = canvasRef.current;
-    if (!dataUrl || !mainCanvas) return;
+    if (!dataUrl || !mainCanvas) return showToast(t.snapshotFailed);
     const filename = `${activePack.id}-live2d-${Date.now()}.png`;
     const download = (href: string) => {
       const a = document.createElement('a');
@@ -3005,10 +3751,16 @@ export function App() {
       a.click();
       showToast(t.toastSnapshotSaved);
     };
-    const backdropUrl =
-      renderOptions.backgroundStyle === 'image' ? renderOptions.backgroundImageUrl : null;
+    const backdropUrl = visibleStageTheme
+      ? visibleStageTheme.backgroundImageUrl
+      : renderOptions.backgroundStyle === 'image' ? renderOptions.backgroundImageUrl : null;
     const guests = stageCast.guests;
-    if (!backdropUrl && guests.length === 0) {
+    const solid = visibleStageTheme
+      ? visibleStageTheme.backgroundCss?.startsWith('#') ? visibleStageTheme.backgroundCss : undefined
+      : renderOptions.backgroundStyle === 'md3'
+      ? findMd3Backdrop(renderOptions.backgroundColorId)?.color
+      : renderOptions.backgroundStyle === 'chroma' ? '#00b140' : undefined;
+    if (!solid && !backdropUrl && guests.length === 0) {
       download(dataUrl);
       return;
     }
@@ -3018,9 +3770,10 @@ export function App() {
       out.width = mainCanvas.width;
       out.height = mainCanvas.height;
       const ctx = out.getContext('2d');
-      if (!ctx) {
-        download(dataUrl);
-        return;
+      if (!ctx) return showToast(t.snapshotFailed);
+      if (solid) {
+        ctx.fillStyle = solid;
+        ctx.fillRect(0, 0, out.width, out.height);
       }
       if (backdrop && backdrop.width > 0 && backdrop.height > 0) {
         const scale = Math.max(out.width / backdrop.width, out.height / backdrop.height);
@@ -3047,15 +3800,19 @@ export function App() {
       return;
     }
     const backdrop = new Image();
+    backdrop.crossOrigin = 'anonymous';
     backdrop.onload = () => compose(backdrop);
-    backdrop.onerror = () => compose(null);
+    backdrop.onerror = () => showToast(t.snapshotFailed);
     backdrop.src = backdropUrl;
   }, [
     activePack.id,
+    visibleStageTheme,
     renderOptions.backgroundImageUrl,
     renderOptions.backgroundStyle,
     showToast,
     stageCast.guests,
+    renderOptions.backgroundColorId,
+    t.snapshotFailed,
     t.toastSnapshotSaved,
   ]);
 
@@ -3075,6 +3832,44 @@ export function App() {
     URL.revokeObjectURL(url);
     showToast(t.toastExported);
   }, [activePack.id, liveParamsRef, manifest, physicsConfig, showToast, t.toastExported]);
+
+  const lookFileRef = useRef<HTMLInputElement>(null);
+
+  const handleExportLook = useCallback(() => {
+    const json = serializePreset(captureHistorySnapshot('exported look'));
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activePack.id}-look-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(t.toastLookExported);
+  }, [activePack.id, captureHistorySnapshot, showToast, t.toastLookExported]);
+
+  const handleImportLook = useCallback(() => {
+    lookFileRef.current?.click();
+  }, []);
+
+  const handleLookFile = useCallback(
+    async (file: File | undefined) => {
+      if (!file) return;
+      try {
+        if (file.size > MAX_LOOK_BYTES) throw new Error('Oversized look');
+        const rig = manifestRef.current;
+        const look = parsePreset(await file.text());
+        if (!rig || rig !== manifestRef.current) throw new Error('Rig not ready');
+        const current = captureHistorySnapshot(t.importLook);
+        const { preset, adapted } = fitLookToRig(look, current, PARAM_DEFINITIONS);
+        pushHistory(t.importLook);
+        applyHistorySnapshot(preset);
+        showToast(adapted ? t.lookAdapted : t.toastLookImported, { canUndo: true });
+      } catch {
+        showToast(t.toastImportFailed);
+      }
+    },
+    [applyHistorySnapshot, captureHistorySnapshot, pushHistory, showToast, t.importLook, t.lookAdapted, t.toastLookImported, t.toastImportFailed]
+  );
 
   const [cubismExportBusy, setCubismExportBusy] = useState(false);
   const [cubismExportResult, setCubismExportResult] = useState<CubismExportSummary | null>(null);
@@ -3116,28 +3911,53 @@ export function App() {
     setInspectorOpen((v) => !v);
   }, []);
   const handleToggleChrome = useCallback(() => {
+    setRegionFeedbackOpen(false);
+    setToast(null);
     setChromeHidden((v) => !v);
-  }, []);
-  const handleToggleHoloCard = useCallback(() => {
-    setHoloCardOpen((v) => {
-      const next = !v;
-      if (next) {
-        setRegionFeedbackOpen(false);
-        setMobileSheet(null);
-      } else {
-        setHoloCardSettings((prev) => (prev.immersive ? { ...prev, immersive: false } : prev));
-      }
-      return next;
-    });
-  }, []);
-  const handleChangeHoloCardSettings = useCallback((patch: Partial<HoloCardSettings>) => {
-    setHoloCardSettings((prev) => ({ ...prev, ...patch }));
   }, []);
   const handleExitHoloCard = useCallback(() => {
     setHoloCardOpen(false);
-    setHoloCardSettings((prev) => (prev.immersive ? { ...prev, immersive: false } : prev));
+    // Imported blobs are released when the card unmounts.
+    setHoloCardSettings((prev) => ({
+      ...prev, immersive: false, subjectMode: 'live2d',
+      bgPreset: prev.bgPreset === 'custom' ? 'prism_cosmos' : prev.bgPreset,
+    }));
+  }, []);
+  const handleToggleHoloCard = useCallback(() => {
+    if (holoCardOpenRef.current) return handleExitHoloCard();
+    setCastPanelOpen(false);
+    setAccessoryPanelOpen(false);
+    setRegionFeedbackOpen(false);
+    setMobileSheet(null);
+    setHoloCardOpen(true);
+  }, [handleExitHoloCard]);
+  const handleToggleSarCard = useCallback(() => {
+    setCastPanelOpen(false);
+    setAccessoryPanelOpen(false);
+    setSarCardItem(undefined);
+    setSarCardOpen((v) => !v);
+  }, []);
+  const handleOpenSarCard = useCallback((itemId?: string) => {
+    setSarCardItem(itemId);
+    setSarCardOpen(true);
   }, []);
 
+  // SAR cards from packages loaded with ?pkg= (langcore.json `sarCards`); the card library inside the card page
+  // shows them next to its own repos.
+  const sarRemoteItems = useMemo(() => loadedPackages.flatMap((p) => p.sarCards ?? []), [loadedPackages]);
+  const sarLinkPendingRef = useRef(initialQueryRef.current.sarCard);
+  useEffect(() => {
+    const slug = sarLinkPendingRef.current;
+    if (!slug) return;
+    const hit = sarRemoteItems.find((it) => it.source && itemSlug(it.source.file) === slug);
+    if (!hit) return;
+    sarLinkPendingRef.current = null;
+    handleOpenSarCard(hit.id);
+  }, [sarRemoteItems, handleOpenSarCard]);
+  const handleCloseSarCard = useCallback(() => setSarCardOpen(false), []);
+  const handleChangeHoloCardSettings = useCallback((patch: Partial<HoloCardSettings>) => {
+    setHoloCardSettings((prev) => ({ ...prev, ...patch }));
+  }, []);
   const backgroundFileRef = useRef<HTMLInputElement>(null);
   const backgroundObjectUrlRef = useRef<string | null>(null);
 
@@ -3145,74 +3965,22 @@ export function App() {
     backgroundFileRef.current?.click();
   }, []);
 
-  const handleBackgroundFile = useCallback((file: File | undefined) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    if (backgroundObjectUrlRef.current) URL.revokeObjectURL(backgroundObjectUrlRef.current);
-    const url = URL.createObjectURL(file);
-    backgroundObjectUrlRef.current = url;
-    setRenderOptions((prev) => ({ ...prev, backgroundStyle: 'image', backgroundImageUrl: url }));
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (backgroundObjectUrlRef.current) URL.revokeObjectURL(backgroundObjectUrlRef.current);
-    };
-  }, []);
-
-  const defaultBgm = `${import.meta.env.BASE_URL}bgm/default.m4a`;
-
-  const applyMusic = useCallback((choice: MusicChoice, customUrl = musicObjectUrlRef.current) => {
-    const audio = bgmRef.current;
-    if (!audio || isObsMode) return;
-    if (choice === 'off') {
-      audio.pause();
-      return;
-    }
-    const next = choice === 'custom' && customUrl ? customUrl : defaultBgm;
-    if (audio.getAttribute('data-src') !== next) {
-      audio.setAttribute('data-src', next);
-      audio.src = next;
-      audio.loop = true;
-      audio.volume = 0.5;
-    }
-    void audio.play().catch(() => undefined);
-  }, [defaultBgm, isObsMode]);
-
-  const handleChangeMusic = useCallback((choice: MusicChoice) => {
-    if (choice === 'custom' && !musicObjectUrlRef.current) {
-      musicFileRef.current?.click();
-      return;
-    }
-    writeMusicConsent(choice === 'off' ? 'off' : 'on');
-    setMusicPromptOpen(false);
-    setMusicChoice(choice);
-    applyMusic(choice);
-  }, [applyMusic]);
-
-  const handlePickMusic = useCallback(() => {
-    musicFileRef.current?.click();
-  }, []);
-
-  const handleMusicFile = useCallback((file: File | undefined) => {
+  const handleBackgroundFile = useCallback(async (file: File | undefined) => {
     if (!file) return;
-    const audioFile = file.type.startsWith('audio/') || /\.(mp3|m4a|aac|wav|ogg|flac|webm)$/i.test(file.name);
-    if (!audioFile) return;
-    if (musicObjectUrlRef.current) URL.revokeObjectURL(musicObjectUrlRef.current);
+    const id = ++backgroundLoadRef.current;
     const url = URL.createObjectURL(file);
-    musicObjectUrlRef.current = url;
-    setCustomMusicUrl(url);
-    writeMusicConsent('on');
-    setMusicPromptOpen(false);
-    setMusicChoice('custom');
-    applyMusic('custom', url);
-    if (pendingFileBeatSyncRef.current) {
-      pendingFileBeatSyncRef.current = false;
-      const audio = bgmRef.current;
-      if (audio) {
-        void beatSyncRef.current.startAudioElement(audio);
-      }
+    const valid = await validateMedia(url, 'image');
+    if (id !== backgroundLoadRef.current || !valid) {
+      URL.revokeObjectURL(url);
+      if (id === backgroundLoadRef.current) showToast(t.invalidBackground);
+      return;
     }
-  }, [applyMusic, beatSyncRef]);
+    if (backgroundObjectUrlRef.current) URL.revokeObjectURL(backgroundObjectUrlRef.current);
+    backgroundObjectUrlRef.current = url;
+    pendingStageTheme.current = null;
+    setActiveStageTheme(null);
+    setRenderOptions((prev) => ({ ...prev, backgroundStyle: 'image', backgroundImageUrl: url }));
+  }, [pendingStageTheme, showToast, t.invalidBackground]);
 
   useEffect(() => {
     const engine = beatSyncRef.current;
@@ -3222,6 +3990,15 @@ export function App() {
       engine.dispose();
     };
   }, [beatSyncRef]);
+
+  useEffect(() => {
+    if (!customMusicUrl || !pendingFileBeatSyncRef.current) return;
+    pendingFileBeatSyncRef.current = false;
+    const audio = bgmRef.current;
+    if (audio) {
+      void beatSyncRef.current.startAudioElement(audio);
+    }
+  }, [bgmRef, beatSyncRef, customMusicUrl]);
 
   const handleStartBeatSync = useCallback(
     (source: BeatSyncSource) => {
@@ -3235,17 +4012,17 @@ export function App() {
       }
       // Local audio file fallback: if BGM is off, open file picker and auto-start sync once picked
       const audio = bgmRef.current;
-      if (musicChoiceRef.current === 'off') {
+      if (musicChoice === 'off') {
         pendingFileBeatSyncRef.current = true;
-        musicFileRef.current?.click();
+        handlePickMusic();
         return;
       }
       if (audio) {
-        if (audio.paused) applyMusic(musicChoiceRef.current);
+        if (audio.paused) handleChangeMusic(musicChoice);
         void beatSyncRef.current.startAudioElement(audio);
       }
     },
-    [applyMusic, beatSyncRef]
+    [beatSyncRef, bgmRef, handleChangeMusic, handlePickMusic, musicChoice]
   );
 
   const handleStopBeatSync = useCallback(() => {
@@ -3261,28 +4038,83 @@ export function App() {
     [beatSyncRef]
   );
 
-  useEffect(() => {
-    if (isObsMode) return;
-    applyMusic(musicChoiceRef.current);
-    const onGesture = () => {
-      const audio = bgmRef.current;
-      if (!audio || musicChoiceRef.current === 'off' || !audio.paused) return;
-      applyMusic(musicChoiceRef.current);
-    };
-    window.addEventListener('pointerdown', onGesture);
-    return () => window.removeEventListener('pointerdown', onGesture);
-  }, [applyMusic, isObsMode]);
-
-  useEffect(() => {
-    return () => {
-      if (musicObjectUrlRef.current) URL.revokeObjectURL(musicObjectUrlRef.current);
-    };
+  useEffect(() => () => {
+    ++backgroundLoadRef.current;
+    if (backgroundObjectUrlRef.current) URL.revokeObjectURL(backgroundObjectUrlRef.current);
   }, []);
 
+  // The background that was showing before the MD3 colour took over; "restore" goes back to it.
+  const backgroundBeforeMd3Ref = useRef<RenderOptions['backgroundStyle']>('studio');
+
+  const handleSelectMd3Background = useCallback((id: string) => {
+    ++backgroundLoadRef.current;
+    pendingStageTheme.current = null;
+    const current = renderOptionsRef.current;
+    if (current.backgroundStyle !== 'md3') backgroundBeforeMd3Ref.current = current.backgroundStyle;
+    setRenderOptions((prev) => ({
+      ...prev,
+      backgroundStyle: 'md3',
+      backgroundColorId: id,
+    }));
+  }, []);
+
+  const handleRestoreBackground = useCallback(() => {
+    ++backgroundLoadRef.current;
+    setRenderOptions((prev) => {
+      if (prev.backgroundStyle !== 'md3') return prev;
+      const before = backgroundBeforeMd3Ref.current;
+      return {
+        ...prev,
+        backgroundStyle: before === 'image' && !prev.backgroundImageUrl ? 'studio' : before,
+      };
+    });
+  }, []);
+
+  const handleOpenEditor = useCallback((tab: InspectorTab, parameter?: ParamDefinition) => {
+    setChromeHidden(false);
+    setCastPanelOpen(false);
+    setAccessoryPanelOpen(false);
+    setRegionFeedbackOpen(false);
+    if (isMobileRef.current) setMobileSheet(tab);
+    else {
+      setInspectorOpen(true);
+      setInspectorTab(tab);
+    }
+    setParameterTarget(parameter ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (!parameterTarget) return;
+    const frame = requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(`[data-parameter="${parameterTarget.id}"]`);
+      // Only scroll the editor. Scrolling the full ancestor chain moves the iOS stage as well.
+      const editor = row?.closest<HTMLElement>('.studio-scroll');
+      if (row && editor) {
+        const item = row.getBoundingClientRect();
+        const panel = editor.getBoundingClientRect();
+        editor.scrollTop += item.top - panel.top + (item.height - panel.height) / 2;
+      }
+      (row?.querySelector<HTMLInputElement>('input:enabled') ?? row)?.focus({ preventScroll: true });
+      setParameterTarget(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [parameterTarget]);
+
+  const handleOpenCommandPalette = useCallback(() => setCommandPaletteOpen(true), []);
+  const handleOpenQQ = useCallback(() => setContact('qq'), []);
+  const handleOpenWeChat = useCallback(() => setContact('wechat'), []);
   const handleCloseCommandPalette = useCallback(() => setCommandPaletteOpen(false), []);
   const handleOpenShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const handleCloseShortcuts = useCallback(() => setShortcutsOpen(false), []);
-  const handleReplayTour = useCallback(() => setTourOpen(true), []);
+  const handleReplayTour = useCallback(() => {
+    setMobileSheet(null);
+    setCastPanelOpen(false);
+    setAccessoryPanelOpen(false);
+    setRegionFeedbackOpen(false);
+    setHoloCardOpen(false);
+    setChromeHidden(false);
+    setTourOpen(true);
+  }, []);
   const handleCloseTour = useCallback((markDone: boolean) => {
     setTourOpen(false);
     if (!markDone) return;
@@ -3294,34 +4126,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (isObsMode || isMobile || musicPromptOpen || qqSupportOpen) return;
-    try {
-      if (window.localStorage.getItem(TOUR_DONE_KEY) === '1') return;
-    } catch {
-      return;
-    }
-    const id = window.setTimeout(() => setTourOpen(true), 500);
-    return () => window.clearTimeout(id);
-  }, [isObsMode, isMobile, musicPromptOpen, qqSupportOpen]);
-
-  useEffect(() => {
-    if (isObsMode || musicPromptOpen) return;
-    if (readQqSupportSeen()) return;
-    setQqSupportOpen(true);
-  }, [isObsMode, musicPromptOpen]);
-
-  useEffect(() => {
-    if (!safariBleed.active || musicPromptOpen || qqSupportOpen) return;
-    window.scrollTo(0, safariBleed.padTop + 1);
-    const id = window.requestAnimationFrame(() => window.scrollTo(0, safariBleed.padTop));
-    return () => window.cancelAnimationFrame(id);
-  }, [musicPromptOpen, qqSupportOpen, safariBleed.active, safariBleed.padTop]);
-
-  useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
 
     const onWheel = (e: WheelEvent) => {
+      const onAnnotation = e.target instanceof Element && e.target.closest('[data-feedback-canvas]');
+      if (e.target !== canvasRef.current && (!onAnnotation || isMobileRef.current)) return;
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.07 : 0.93;
       const [fx, fy] = clientToClip(canvasRef.current ?? stage, e.clientX, e.clientY);
@@ -3370,7 +4180,7 @@ export function App() {
     if (e.touches.length === 1) {
       const touch = e.touches[0];
       const now = Date.now();
-      if (now - g.lastTapTime < 280) {
+      if (now - g.lastTapTime < 280 && Math.hypot(touch.clientX - g.startX, touch.clientY - g.startY) < 24) {
         handleResetView();
         g.lastTapTime = 0;
         g.mode = 'none';
@@ -3394,6 +4204,7 @@ export function App() {
     } else if (e.touches.length === 2) {
       const [t0, t1] = [e.touches[0], e.touches[1]];
       const dist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+      g.lastTapTime = 0;
       g.mode = 'pinch';
       g.startDist = Math.max(10, dist);
       g.startZoom = renderOptionsRef.current.zoom;
@@ -3408,6 +4219,7 @@ export function App() {
     const g = touchGestureRef.current;
     if (g.mode === 'single' && e.touches.length === 1) {
       const touch = e.touches[0];
+      if (Math.hypot(touch.clientX - g.startX, touch.clientY - g.startY) > 12) g.lastTapTime = 0;
       if (trackingModeRef.current === 'cursor') {
         const nx = (touch.clientX / window.innerWidth) * 2 - 1;
         const ny = -((touch.clientY / window.innerHeight) * 2 - 1);
@@ -3416,7 +4228,7 @@ export function App() {
           y: Math.max(-1, Math.min(1, ny)),
         };
       } else {
-        const dx = ((touch.clientX - g.startX) / window.innerWidth) * 2;
+        const dx = ((touch.clientX - g.startX) / (canvasRef.current?.clientWidth || window.innerWidth)) * 2;
         const dy = -((touch.clientY - g.startY) / window.innerHeight) * 2;
         setRenderOptions((prev) => ({
           ...prev,
@@ -3454,11 +4266,13 @@ export function App() {
     setStageCast(updater);
   }, []);
   const handleToggleCastPanel = useCallback(() => {
+    setMobileSheet(null);
     setAccessoryPanelOpen(false);
     setCastPanelOpen((v) => !v);
   }, []);
   const handleCloseCastPanel = useCallback(() => setCastPanelOpen(false), []);
   const handleToggleAccessoryPanel = useCallback(() => {
+    setMobileSheet(null);
     setCastPanelOpen(false);
     setAccessoryPanelOpen((v) => !v);
   }, []);
@@ -3467,10 +4281,20 @@ export function App() {
     (updater: (prev: WornAccessory[]) => WornAccessory[]) => setWornAccessories(updater),
     []
   );
-  const handleGuestLoadError = useCallback(
-    (message: string) => showToast(stageCopy.guestLoadFailed.replace('{msg}', message)),
-    [showToast, stageCopy.guestLoadFailed]
-  );
+  const handleGuestLoadError = useCallback((key: string, id: CharacterId) => {
+    const pack = findCharacterPack(id);
+    const name = pack ? resolvePackCopy(pack, locale).name : id;
+    showToast(stageCopy.guestLoadFailed.replace('{msg}', name));
+    setGuestFailures((prev) => new Set([...prev, key]));
+  }, [locale, showToast, stageCopy.guestLoadFailed]);
+  const handleRetryGuest = useCallback((key: string) => {
+    setGuestFailures((prev) => {
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+    setGuestRetries((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
+  }, []);
   // Overlays that map screen points onto the main model (region feedback) need the main
   // actor's own view, not the stage-level zoom / pan.
   const mainActorView = useMemo<RenderOptions>(
@@ -3483,6 +4307,10 @@ export function App() {
 
   const customBackgroundUrl =
     renderOptions.backgroundStyle === 'image' ? renderOptions.backgroundImageUrl : null;
+  const md3Backdrop =
+    renderOptions.backgroundStyle === 'md3'
+      ? findMd3Backdrop(renderOptions.backgroundColorId)
+      : null;
 
   const stageBgClass = isObsMode
     ? ''
@@ -3496,6 +4324,7 @@ export function App() {
 
   const stageBgStyle: React.CSSProperties = isObsMode
     ? { background: 'transparent' }
+    : md3Backdrop ? { background: md3Backdrop.color }
     : activeStageTheme?.backgroundImageUrl
       ? {
           backgroundColor: '#10141c',
@@ -3527,21 +4356,38 @@ export function App() {
     pipSupported,
   });
 
-  // Auto-start webcam face tracking in OBS mode only when explicitly requested via ?obs=1&mode=webcam&source=webcam
+  // Auto-start webcam face tracking in OBS mode only when explicitly requested via
+  // ?obs=1&mode=webcam&source=webcam AND no Studio tab is actively mirroring to OBS.
   useEffect(() => {
     if (
       isObsMode &&
-      initialQueryRef.current.mode === 'webcam' &&
-      initialQueryRef.current.source === 'webcam'
+      obsBridgeChecked &&
+      !obsStudioConnected &&
+      initialQueryRef.current.explicitWebcam
     ) {
       void startWebcam();
     }
-  }, [initialQueryRef, isObsMode, startWebcam]);
+  }, [initialQueryRef, isObsMode, obsBridgeChecked, obsStudioConnected, startWebcam]);
+
+  // Non-modal side panels leave the canvas usable, but yield to other tools.
+  useEffect(() => {
+    if (!castPanelOpen && !accessoryPanelOpen) return;
+    const dismiss = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || e.target.closest(
+        '[data-stage-cast-panel], [data-extension-hub], [data-stage-cast-toggle], [data-accessory-library-toggle], dialog, [aria-modal="true"], canvas, .studio-toast'
+      )) return;
+      setCastPanelOpen(false);
+      setAccessoryPanelOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    return () => document.removeEventListener('pointerdown', dismiss, true);
+  }, [accessoryPanelOpen, castPanelOpen]);
 
   // Global keyboard-first studio shortcuts
   useEffect(() => {
-    if (isObsMode) return;
+    if (isObsMode || sarCardOpen) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (privacyConfirmOpen) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -3549,43 +4395,50 @@ export function App() {
         }
         return;
       }
+      if (mobileFeedback) return;
+      if (shortcutsOpen && e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen(false);
+        return;
+      }
+      if (e.key === 'Escape' && (commandPaletteOpen || shortcutsOpen)) {
+        setCommandPaletteOpen(false);
+        setShortcutsOpen(false);
+        return;
+      }
+      if (!commandPaletteOpen && !shortcutsOpen && document.querySelector('dialog[open], [aria-modal="true"]')) return;
       const mod = e.metaKey || e.ctrlKey;
+      if (holoCardOpenRef.current) return;
       if (mod && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setShortcutsOpen(false);
+        setChromeHidden(false);
         setCommandPaletteOpen((v) => !v);
         return;
       }
-      if (mod && e.key.toLowerCase() === 'z') {
-        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-        e.preventDefault();
-        if (e.shiftKey) {
-          handleRedo();
-        } else {
-          handleUndo();
-        }
-        return;
-      }
-      if (e.key === 'Escape') {
-        if (commandPaletteOpen) {
-          setCommandPaletteOpen(false);
-          return;
-        }
-        if (shortcutsOpen) {
-          setShortcutsOpen(false);
-          return;
-        }
-        return;
-      }
       if (commandPaletteOpen || shortcutsOpen) return;
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement
-      ) {
+      if (e.key === 'Escape') {
+        if (chromeHidden) {
+          setChromeHidden(false);
+        } else if (castPanelOpen || accessoryPanelOpen) {
+          const trigger = castPanelOpen ? '[data-stage-cast-toggle]' : '[data-accessory-library-toggle]';
+          setCastPanelOpen(false);
+          setAccessoryPanelOpen(false);
+          document.querySelector<HTMLElement>(trigger + ', .studio-more')?.focus({ preventScroll: true });
+        } else if (mobileSheet) {
+          setMobileSheet(null);
+        }
+        return;
+      }
+      if (e.target instanceof Element && e.target.closest('textarea, input:not([type=range]), select, [contenteditable=true]')) return;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
         return;
       }
       if (mod || e.altKey) return;
+      if (e.key === ' ' && e.target instanceof Element && e.target.closest('button, [role="button"], a, summary, input')) return;
 
       const lower = e.key.toLowerCase();
       if (e.key === '?') {
@@ -3594,6 +4447,9 @@ export function App() {
       } else if (lower === 'm' && CHARACTER_PACKS.length > 1) {
         e.preventDefault();
         handleSelectCharacter(getNextCharacterId(targetCharacterId));
+      } else if (lower === 'r' && !e.repeat) {
+        e.preventDefault();
+        handleResetParams();
       } else if (lower === 'w') {
         e.preventDefault();
         setRenderOptions((p) => ({ ...p, showMeshWireframe: !p.showMeshWireframe }));
@@ -3602,7 +4458,8 @@ export function App() {
         handleToggleTheme();
       } else if (lower === 'i') {
         e.preventDefault();
-        handleToggleInspector();
+        if (isMobileRef.current) setMobileSheet((sheet) => sheet === 'params' ? null : 'params');
+        else handleToggleInspector();
       } else if (lower === 'h') {
         e.preventDefault();
         handleToggleChrome();
@@ -3614,7 +4471,7 @@ export function App() {
         handleResetView();
       } else if (e.key === ' ') {
         e.preventDefault();
-        handleChangeMode(trackingModeRef.current === 'demo' ? 'cursor' : 'demo');
+        if (!e.repeat) handleChangeMode(trackingModeRef.current === 'demo' ? 'cursor' : 'demo');
       } else {
         const idx = parseInt(e.key, 10);
         if (idx >= 1 && idx <= EXPRESSION_PRESETS.length) {
@@ -3626,8 +4483,14 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [
     commandPaletteOpen,
+    chromeHidden,
+    mobileFeedback,
+    castPanelOpen,
+    accessoryPanelOpen,
+    mobileSheet,
     handleChangeMode,
     handleRedo,
+    handleResetParams,
     handleResetView,
     handleSelectCharacter,
     handleSelectExpression,
@@ -3639,10 +4502,30 @@ export function App() {
     isObsMode,
     outfitAccessoryIds.length,
     privacyConfirmOpen,
+    sarCardOpen,
     shortcutsOpen,
     targetCharacterId,
   ]);
 
+  const desktopChromeOff = chromeHidden || (holoCardOpen && holoCardSettings.immersive);
+  const mobileChromeOff = chromeHidden || mobileFeedback;
+  const canGiveFeedback = !miniStageOpen && !petStatus.open && !holoCardOpen;
+  const weChatButton = (
+    <button type="button" className="wechat-contact md3-interactive" onClick={handleOpenWeChat}
+      aria-haspopup="dialog" data-tooltip={t.weChatTitle} aria-label={t.weChatLabel}>
+      <MessagesSquare size={16} aria-hidden="true" />{t.weChatLabel}
+    </button>
+  );
+  const quickActions = (
+    <StudioQuickActions
+      onSearch={handleOpenCommandPalette}
+      onOpenGroup={handleOpenQQ}
+      onFeedback={canGiveFeedback ? (regionFeedbackOpen ? closeRegionFeedback : openFeedback) : undefined}
+      feedbackLabel={REGION_FEEDBACK_COPY[locale].button}
+      feedbackOpen={regionFeedbackOpen}
+      feedbackCount={regionFeedbackCount}
+    />
+  );
   return (
     <div
       className={
@@ -3652,8 +4535,8 @@ export function App() {
       }
       style={safariBleed.active ? { height: safariBleed.bandH } : undefined}
     >
-      {/* Hidden video element for headless OBS webcam mode */}
-      {isObsMode && (
+      {/* Preserve the camera stream while the card editor replaces the tracking panel. */}
+      {(isObsMode || holoCardOpen) && (
         <video
           ref={videoRef}
           playsInline
@@ -3665,15 +4548,21 @@ export function App() {
 
       {/* Desktop Chrome (>= 1024px) */}
       {!isObsMode && !isMobile && (
-        <div className={chromeHidden || (holoCardOpen && holoCardSettings.immersive) ? 'chrome-off' : 'contents'}>
+        <div inert={desktopChromeOff} aria-hidden={desktopChromeOff} className={desktopChromeOff ? 'chrome-off' : 'contents'}>
         <>
           <TopToolbar
+            quickActions={quickActions}
+            weChatButton={weChatButton}
             activeCharacterId={targetCharacterId}
             onSelectCharacter={handleSelectCharacter}
             characterLoading={isSwitchingCharacter}
-            showMeshWireframe={renderOptions.showMeshWireframe}
+            onOpenTools={handleOpenTools}
             backgroundStyle={renderOptions.backgroundStyle}
+            stageThemeLabel={stageThemeLabel}
             hasCustomBackground={Boolean(renderOptions.backgroundImageUrl)}
+            md3Backdrop={md3Backdrop}
+            onSelectMd3Background={handleSelectMd3Background}
+            onRestoreBackground={handleRestoreBackground}
             castOpen={castPanelOpen}
             castCount={stageCast.guests.length + 1}
             onToggleCast={handleToggleCastPanel}
@@ -3691,12 +4580,12 @@ export function App() {
             onStartBeatSync={handleStartBeatSync}
             onStopBeatSync={handleStopBeatSync}
             onChangeBeatSyncConfig={handleChangeBeatSyncConfig}
-            theme={theme}
-            onToggleTheme={handleToggleTheme}
             onSnapshot={handleSnapshot}
             onCopyShareUrl={handleCopyShareUrl}
             holoCardOpen={holoCardOpen}
             onToggleHoloCard={handleToggleHoloCard}
+            sarCardOpen={sarCardOpen}
+            onToggleSarCard={handleToggleSarCard}
             petBridgeAvailable={petStatus.available}
             petOpen={petStatus.open}
             petBusy={petBusy}
@@ -3705,8 +4594,6 @@ export function App() {
             miniStageOpen={miniStageOpen}
             miniStageBusy={miniStageBusy}
             onToggleMiniStage={() => void handleToggleMiniStage()}
-            onReplayTour={handleReplayTour}
-            onToggleChrome={handleToggleChrome}
           />
 
           {!holoCardOpen && (
@@ -3731,6 +4618,7 @@ export function App() {
                 onCalibrate={handleCalibrate}
                 onToggleAudioLipSync={() => void handleToggleAudioLipSync()}
                 audioActive={petStatus.open ? petStatus.audioActive : audioActive}
+                audioStarting={audioStarting}
                 videoRef={videoRef}
                 overlayCanvasRef={overlayCanvasRef}
                 trackingSource={trackingSource}
@@ -3744,9 +4632,13 @@ export function App() {
                 iphoneConnecting={iphoneConnecting}
                 onToggleIphoneConnect={() => void handleToggleIphoneConnect()}
                 onCopyObsUrl={handleCopyObsUrl}
+                obsBridgeStatus={obsBridgeStatus}
+                obsLockView={obsLockView}
+                onToggleObsLockView={handleToggleObsLockView}
               />
 
               <InspectorPanel
+                revealGroup={parameterTarget?.group}
                 open={inspectorOpen}
                 onToggleOpen={handleToggleInspector}
                 tab={inspectorTab}
@@ -3777,25 +4669,11 @@ export function App() {
 
       {/* Mobile & Compact Tablet Chrome (< 1024px) */}
       {!isObsMode && isMobile && !holoCardOpen && (
-        <div
-          className={
-            chromeHidden
-              ? 'chrome-off'
-              : safariBleed.active
-                ? 'absolute left-0 right-0 z-20 pointer-events-none'
-                : 'contents'
-          }
-          style={
-            !chromeHidden && safariBleed.active
-              ? {
-                  top: safariBleed.padTop,
-                  height: safariBleed.visualH,
-                  transform: 'translateZ(0)',
-                }
-              : undefined
-          }
-        >
+        <div inert={mobileChromeOff} aria-hidden={mobileChromeOff} className={mobileChromeOff ? 'chrome-off' : 'contents'}>
         <MobileStudioChrome
+          quickActions={quickActions}
+          weChatButton={weChatButton}
+          revealGroup={parameterTarget?.group}
           activeCharacterId={targetCharacterId}
           onSelectCharacter={handleSelectCharacter}
           characterLoading={isSwitchingCharacter}
@@ -3805,30 +4683,18 @@ export function App() {
           onToggleAllProps={handleToggleAllProps}
           outfitAccessoryIds={outfitAccessoryIds}
           onToggleOutfitAccessories={handleToggleOutfitAccessories}
+          auxiliaryOpen={castPanelOpen || accessoryPanelOpen}
           activeSheet={mobileSheet}
           onChangeSheet={setMobileSheet}
           trackingMode={trackingMode}
           onChangeMode={handleChangeMode}
           gyroActive={gyroActive}
-          renderOptions={renderOptions}
-          onUploadBackground={handlePickBackground}
-          castCount={stageCast.guests.length + 1}
-          onToggleCast={handleToggleCastPanel}
-          accessoryCount={wornAccessories.length}
-          onToggleAccessories={handleToggleAccessoryPanel}
-          onChangeRenderOptions={handleChangeRenderOptions}
-          musicChoice={musicChoice}
-          hasCustomMusic={Boolean(customMusicUrl)}
-          onChangeMusic={handleChangeMusic}
-          onUploadMusic={handlePickMusic}
           onResetView={handleResetView}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onSnapshot={handleSnapshot}
-          onCopyShareUrl={handleCopyShareUrl}
+          onOpenTools={handleOpenTools}
           holoCardOpen={holoCardOpen}
           onToggleHoloCard={handleToggleHoloCard}
-          onlineLabel={onlineLabel}
+          sarCardOpen={sarCardOpen}
+          onToggleSarCard={handleToggleSarCard}
           activeExpressionId={activeExpressionId}
           onSelectExpression={handleSelectExpression}
           activeVowelId={activeVowelId}
@@ -3842,11 +4708,19 @@ export function App() {
           onCalibrate={handleCalibrate}
           onToggleAudioLipSync={() => void handleToggleAudioLipSync()}
           audioActive={petStatus.open ? petStatus.audioActive : audioActive}
+          audioStarting={audioStarting}
           videoRef={videoRef}
           overlayCanvasRef={overlayCanvasRef}
           params={uiParams}
           onChangeParam={handleChangeParam}
           onResetParams={handleResetParams}
+          onResetParts={handleResetParts}
+          onTogglePartGroup={handleTogglePartGroup}
+          onResetPhysics={handleResetPhysics}
+          canUndo={historyMeta.canUndo}
+          canRedo={historyMeta.canRedo}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
           manifest={manifest}
           partStates={partStates}
           onChangePartState={handleChangePartState}
@@ -3855,7 +4729,6 @@ export function App() {
           onExportRigJson={handleExportRigJson}
           onExportCubism={handleExportCubism}
           cubismExportBusy={cubismExportBusy}
-          onToggleChrome={handleToggleChrome}
         />
         </div>
       )}
@@ -3863,6 +4736,8 @@ export function App() {
       {/* Full-Bleed Live2D WebGL2 Stage (Mouse + Multi-Touch Pinch/Pan/Follow) */}
       <main
         data-tour="stage"
+        data-mobile-feedback={mobileFeedback || undefined}
+        data-mobile-sheet={isMobile && !chromeHidden && (mobileSheet || castPanelOpen || accessoryPanelOpen) ? true : undefined}
         ref={stageRef}
         className={`${safariBleed.active ? 'absolute inset-0' : 'fixed inset-0'} z-0 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing ${stageBgClass}`}
         style={stageBgStyle}
@@ -3878,10 +4753,10 @@ export function App() {
       >
         {stageCast.guests.map((guest) => (
           <GuestActorCanvas
-            key={guest.key}
+            key={`${guest.key}:${guestRetries[guest.key] ?? 0}`}
             actor={guest}
             registry={guestRuntimesRef.current}
-            hidden={petStatus.open || miniStageOpen || holoCardOpen}
+            hidden={petStatus.open || miniStageOpen || holoCardOpen || mobileFeedback}
             onError={handleGuestLoadError}
           />
         ))}
@@ -3914,9 +4789,16 @@ export function App() {
               renderHookRef={holoCardRenderRef}
               live2dCanvasRef={canvasRef}
               onChangeSettings={handleChangeHoloCardSettings}
+              onShare={handleCopyShareUrl}
               onExit={handleExitHoloCard}
               onToast={showToast}
             />
+          </Suspense>
+        )}
+
+        {sarCardOpen && !isObsMode && (
+          <Suspense fallback={null}>
+            <LazySarCardStage key={sarCardItem ?? 'new'} openItemId={sarCardItem} remoteItems={sarRemoteItems} onClose={handleCloseSarCard} />
           </Suspense>
         )}
 
@@ -3999,7 +4881,8 @@ export function App() {
             onClose={closeRegionFeedback}
             canvasRef={canvasRef}
             manifest={manifest}
-            view={mainActorView}
+            view={mobileFeedbackView ?? mainActorView}
+            mobile={isMobile}
             getParams={() => liveParamsRef.current}
             characterName={activeCopy.name}
             locale={locale}
@@ -4159,13 +5042,43 @@ export function App() {
 
         {loadError && (
           <div
-            className="absolute z-20 px-4 py-3 rounded-[16px] text-[13px] font-medium"
+            role="alert"
+            className="studio-load-error absolute z-20 max-w-[min(360px,90vw)] px-4 py-3 rounded-[16px] text-[13px] font-medium [overflow-wrap:anywhere]"
             style={{
               background: 'var(--md-sys-color-error-container)',
               color: 'var(--md-sys-color-on-error-container)',
             }}
           >
-            {t.loadFailed}: {loadError}
+            {rendererRef.current ? (
+              <>
+                <p className="font-semibold">{t.loadFailed} · {activeCopy.name}</p>
+                {!isObsMode && <p className="mt-1">{t.loadRecovery}</p>}
+              </>
+            ) : <p>{t.webglRecovery}</p>}
+            {!isObsMode && shownCharacterId && shownCharacterId !== targetCharacterId && findCharacterPack(shownCharacterId) && (
+              <button type="button" className="md3-interactive mt-2 mr-2 min-h-11 px-3 rounded-full cursor-pointer underline"
+                onClick={() => {
+                  pendingSwitch.current = null;
+                  resumeLoadedRig.current = shownCharacterId;
+                  setTargetCharacterId(shownCharacterId);
+                  setLoadError(null);
+                }}>
+                {t.backToCharacter.replace('{name}', resolvePackCopy(getCharacterPack(shownCharacterId), locale).name)}
+              </button>
+            )}
+            {!isObsMode && (
+              <button type="button" className="md3-interactive mt-2 min-h-11 px-4 rounded-full cursor-pointer bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-primary)]"
+                onClick={() => {
+                  if (rendererRef.current) setContextRestoreTick((n) => n + 1);
+                  else window.location.reload();
+                }}>
+                {t.retry}
+              </button>
+            )}
+            <details className="text-xs mt-1 max-h-[24dvh] overflow-auto">
+              <summary className="cursor-pointer py-1">{t.errorDetails}</summary>
+              {loadError}
+            </details>
           </div>
         )}
 
@@ -4173,7 +5086,9 @@ export function App() {
         {!isObsMode && !isMobile && !holoCardOpen && (
           <div
             data-tour="hud"
-            className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 ${
+            inert={chromeHidden}
+            aria-hidden={chromeHidden}
+            className={`desktop-hud fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 ${
               chromeHidden ? 'chrome-off' : ''
             }`}
           >
@@ -4183,13 +5098,13 @@ export function App() {
             faceDetected={telemetry.faceDetected}
             gyroActive={gyroActive}
           />
-          <div className="h-10 px-2 rounded-full hig-material flex items-center gap-1">
+          <div className="studio-hud-tools h-10 px-2 rounded-full hig-material flex items-center gap-1">
             <button
               type="button"
               onClick={handleUndo}
               disabled={!historyMeta.canUndo}
               className="md3-interactive w-7 h-7 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default hover:bg-black/5 dark:hover:bg-white/10"
-              title={`${t.undo} (⌘Z)`}
+              data-tooltip={`${t.undo} (⌘Z)`}
               aria-label={t.undo}
             >
               <Undo2 className="w-3.5 h-3.5" />
@@ -4200,34 +5115,10 @@ export function App() {
               onClick={handleRedo}
               disabled={!historyMeta.canRedo}
               className="md3-interactive w-7 h-7 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-default hover:bg-black/5 dark:hover:bg-white/10"
-              title={`${t.redo} (⌘⇧Z)`}
+              data-tooltip={`${t.redo} (⌘⇧Z)`}
               aria-label={t.redo}
             >
               <Redo2 className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setRegionFeedbackOpen((v) => !v)}
-              aria-pressed={regionFeedbackOpen}
-              className="md3-interactive relative w-7 h-7 rounded-full flex items-center justify-center cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-              style={
-                regionFeedbackOpen
-                  ? { background: 'var(--md-sys-color-primary)', color: 'var(--md-sys-color-on-primary)' }
-                  : undefined
-              }
-              title={REGION_FEEDBACK_COPY[locale].button}
-              aria-label={REGION_FEEDBACK_COPY[locale].button}
-            >
-              <SquareDashedMousePointer className="w-3.5 h-3.5" />
-              {regionFeedbackCount > 0 && (
-                <span
-                  className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full text-[9px] font-bold font-mono-num flex items-center justify-center"
-                  style={{ background: '#ff2d2d', color: '#fff' }}
-                >
-                  {regionFeedbackCount}
-                </span>
-              )}
             </button>
 
             <div className="w-px h-4 mx-0.5" style={{ background: 'var(--hig-separator)' }} />
@@ -4238,7 +5129,8 @@ export function App() {
                 setRenderOptions((p) => zoomView(p, p.zoom / ZOOM_BUTTON_STEP))
               }
               className="md3-interactive w-7 h-7 rounded-full flex items-center justify-center cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-              title={t.zoomOut}
+              data-tooltip={t.zoomOut}
+              aria-label={t.zoomOut}
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
@@ -4253,7 +5145,8 @@ export function App() {
                 setRenderOptions((p) => zoomView(p, p.zoom * ZOOM_BUTTON_STEP))
               }
               className="md3-interactive w-7 h-7 rounded-full flex items-center justify-center cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-              title={t.zoomIn}
+              data-tooltip={t.zoomIn}
+              aria-label={t.zoomIn}
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
@@ -4263,8 +5156,9 @@ export function App() {
             <button
               type="button"
               onClick={handleResetView}
-              className="md3-interactive px-2 h-7 rounded-full text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
-              title={`${t.recenter} (0)`}
+              aria-label={t.recenter}
+              className="hud-recenter md3-interactive px-2 h-7 rounded-full text-[11px] font-medium flex items-center gap-1 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+              data-tooltip={`${t.recenter} (0)`}
             >
               <Maximize2 className="w-3 h-3" />
               <span>{t.recenter}</span>
@@ -4272,8 +5166,8 @@ export function App() {
 
             {onlineLabel && (
               <>
-                <div className="w-px h-4 mx-0.5" style={{ background: 'var(--hig-separator)' }} />
-                <div className="flex items-center gap-1.5 px-2 text-[11px] font-mono-num text-[var(--md-sys-color-on-surface-variant)]">
+                <div className="desktop-online w-px h-4 mx-0.5" style={{ background: 'var(--hig-separator)' }} />
+                <div className="desktop-online flex items-center gap-1.5 px-2 text-[11px] font-mono-num text-[var(--md-sys-color-on-surface-variant)]">
                   <span className="w-2 h-2 rounded-full" style={{ background: '#49C936' }} />
                   <span>{onlineLabel}</span>
                 </div>
@@ -4291,6 +5185,9 @@ export function App() {
           cast={stageCast}
           mainCharacterId={targetCharacterId}
           onChangeCast={handleChangeCast}
+          failures={guestFailures}
+          onRetry={handleRetryGuest}
+          onFit={handleResetView}
           isMobile={isMobile}
         />
       )}
@@ -4303,12 +5200,20 @@ export function App() {
           packages={loadedPackages}
           loadingRepo={loadingPackage}
           repoError={packageError}
-          onLoadRepo={(spec) => loadGitHubPackageRepo(spec, { autoWear: false, autoSelectCharacter: false })}
+          onLoadRepo={async (spec) => {
+            await loadGitHubPackageRepo(spec, { autoWear: false, autoSelectCharacter: false, fromPanel: true });
+          }}
           onUnloadRepo={handleUnloadPackageRepo}
           activeCharacterId={targetCharacterId}
-          onSelectCharacter={(id) => setTargetCharacterId(id)}
+          onSelectCharacter={handleSelectCharacter}
           onAddCharacterToStage={(id) => {
+            if (!findCharacterPack(id)) return;
+            if (stageCast.guests.length >= MAX_GUESTS) {
+              showToast(stageCopy.castFull.replace('{n}', String(MAX_GUESTS + 1)));
+              return;
+            }
             setStageCast((prev) => addGuest(prev, id));
+            setAccessoryPanelOpen(false);
             setCastPanelOpen(true);
           }}
           worn={wornAccessories}
@@ -4329,11 +5234,17 @@ export function App() {
             setActiveMotionKey(null);
           }}
           onTriggerDeclarativeExpression={(expr: DeclarativeExpressionPreset) => {
+            pushHistory(t.expressions);
             targetExprRef.current = { ...expr.params };
             setActiveExpressionId(expr.id);
+            setActiveVowelId(null);
           }}
-          activeThemeKey={activeStageTheme?.key ?? null}
-          onApplyStageTheme={setActiveStageTheme}
+          activeThemeKey={visibleStageTheme?.key ?? null}
+          onApplyStageTheme={(theme) => {
+            pendingStageTheme.current = null;
+            handleRestoreBackground();
+            setActiveStageTheme(theme);
+          }}
           runningSandboxKeys={new Set(activeSandboxPlugins.map((i) => i.plugin.key))}
           onRequestRunSandbox={(plugin) => setPendingConsentPlugin(plugin)}
           onStopSandbox={(pluginKey) => {
@@ -4347,18 +5258,18 @@ export function App() {
       <PluginConsentModal
         plugin={pendingConsentPlugin}
         onCancel={() => setPendingConsentPlugin(null)}
-        onApprove={(plugin) => {
+        onApprove={async (plugin, signal) => {
+          const sourceCode = await fetchSandboxPluginSource(plugin, (url, init) => fetch(url, { ...init, signal }));
+          signal.throwIfAborted();
+          if (!loadedPackagesRef.current.some((pkg) => pkg.plugins.includes(plugin))) {
+            setPendingConsentPlugin(null);
+            return;
+          }
+          setActiveSandboxPlugins((prev) => [
+            ...prev.filter((i) => i.plugin.key !== plugin.key),
+            { plugin, sourceCode },
+          ]);
           setPendingConsentPlugin(null);
-          void fetchSandboxPluginSource(plugin)
-            .then((sourceCode) => {
-              setActiveSandboxPlugins((prev) => [
-                ...prev.filter((i) => i.plugin.key !== plugin.key),
-                { plugin, sourceCode },
-              ]);
-            })
-            .catch((err) => {
-              showToast(err instanceof Error ? err.message : String(err));
-            });
         }}
       />
 
@@ -4419,7 +5330,17 @@ export function App() {
         accept="image/*"
         className="hidden"
         onChange={(e) => {
-          handleBackgroundFile(e.target.files?.[0]);
+          void handleBackgroundFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={lookFileRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={(e) => {
+          void handleLookFile(e.target.files?.[0]);
           e.target.value = '';
         }}
       />
@@ -4432,20 +5353,45 @@ export function App() {
             accept="audio/*"
             className="hidden"
             onChange={(e) => {
-              handleMusicFile(e.target.files?.[0]);
+              void handleMusicFile(e.target.files?.[0]);
               e.target.value = '';
             }}
           />
         </>
       )}
 
+      {!isObsMode && contact === 'wechat' && <WeChatContactDialog onClose={() => setContact(null)} />}
+      {!isObsMode && contact === 'qq' && <QQGroupDialog onClose={() => setContact(null)} />}
+      {toolsOpen && !isObsMode && (
+        <StudioTools
+          mobile={isMobile} online={onlineLabel} theme={theme} render={renderOptions} stageThemeLabel={stageThemeLabel}
+          backdrop={md3Backdrop} music={musicChoice} customMusic={Boolean(customMusicUrl)}
+          castCount={stageCast.guests.length + 1} accessoryCount={wornAccessories.length}
+          onRender={handleChangeRenderOptions} onColor={handleSelectMd3Background}
+          onRestore={handleRestoreBackground} onUploadBackground={handlePickBackground}
+          onMusic={handleChangeMusic} onUploadMusic={handlePickMusic}
+          onCast={handleToggleCastPanel} onAccessories={handleToggleAccessoryPanel}
+          onShare={handleCopyShareUrl} onSnapshot={handleSnapshot}
+          onExport={handleExportLook} onImport={handleImportLook}
+          onTheme={handleToggleTheme} onHide={handleToggleChrome}
+          feedbackLabel={REGION_FEEDBACK_COPY[locale].button}
+          onFeedback={canGiveFeedback ? openFeedback : undefined}
+          onSearch={handleOpenCommandPalette} onTour={handleReplayTour}
+          onClose={() => setToolsOpen(false)}
+        />
+      )}
+      {manualShare && <ShareFallback {...manualShare} onClose={() => setManualShare(null)} />}
+
       {/* Command Palette (⌘K / Ctrl+K) */}
-      {!isObsMode && (
+      {!isObsMode && commandPaletteOpen && (
         <CommandPalette
-          open={commandPaletteOpen}
+          capabilities={capabilities}
+          onOpenEditor={handleOpenEditor}
           onClose={handleCloseCommandPalette}
-          activeCharacterId={targetCharacterId}
-          onSelectCharacter={handleSelectCharacter}
+          onOpenGroup={handleOpenQQ}
+          onOpenWeChat={handleOpenWeChat}
+          feedbackLabel={REGION_FEEDBACK_COPY[locale].button}
+          onFeedback={canGiveFeedback ? openFeedback : undefined}
           activeExpressionId={activeExpressionId}
           onSelectExpression={handleSelectExpression}
           characterProps={activePack.props}
@@ -4463,6 +5409,9 @@ export function App() {
           backgroundStyle={renderOptions.backgroundStyle}
           onChangeRenderOptions={handleChangeRenderOptions}
           onUploadBackground={handlePickBackground}
+          md3BackgroundId={md3Backdrop?.id}
+          onSelectMd3Background={handleSelectMd3Background}
+          onRestoreBackground={handleRestoreBackground}
           onToggleCast={handleToggleCastPanel}
           onToggleAccessories={handleToggleAccessoryPanel}
           musicChoice={musicChoice}
@@ -4472,14 +5421,25 @@ export function App() {
           theme={theme}
           onToggleTheme={handleToggleTheme}
           onSnapshot={handleSnapshot}
+          onExportLook={handleExportLook}
+          onImportLook={handleImportLook}
+          onCopyShareUrl={handleCopyShareUrl}
+          onToggleSarCard={handleToggleSarCard}
+          sarCardOpen={sarCardOpen}
+          onCopyObsUrl={handleCopyObsUrl}
+          obsSyncCount={
+            obsBridgeStatus.available && obsBridgeStatus.isPrimary !== false
+              ? obsBridgeStatus.obsCount
+              : 0
+          }
           holoCardOpen={holoCardOpen}
           onToggleHoloCard={handleToggleHoloCard}
           onResetParams={handleResetParams}
           onResetView={handleResetView}
           onResetParts={handleResetParts}
           onResetPhysics={handleResetPhysics}
-          onToggleInspector={handleToggleInspector}
-          inspectorOpen={inspectorOpen}
+          onToggleInspector={isMobile ? () => setMobileSheet((sheet) => sheet === 'params' ? null : 'params') : handleToggleInspector}
+          inspectorOpen={isMobile ? mobileSheet === 'params' : inspectorOpen}
           onExportRigJson={handleExportRigJson}
           onExportCubism={handleExportCubism}
           onUndo={handleUndo}
@@ -4497,14 +5457,12 @@ export function App() {
           type="button"
           onClick={handleToggleChrome}
           aria-label={t.showChrome}
-          title={`${t.showChrome} (H)`}
+          data-tooltip={`${t.showChrome} (H)`}
           className="md3-interactive pointer-events-auto z-[80] w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
           style={{
-            position: safariBleed.active ? 'absolute' : 'fixed',
+            position: 'fixed',
             right: 12,
-            bottom: safariBleed.active
-              ? safariBleed.padBottom + 16
-              : 'max(12px, env(safe-area-inset-bottom, 0px))',
+            bottom: 'max(12px, env(safe-area-inset-bottom, 0px))',
             background: 'var(--md-sys-color-primary)',
             color: 'var(--md-sys-color-on-primary)',
             boxShadow: 'var(--hig-shadow-md)',
@@ -4524,150 +5482,25 @@ export function App() {
           onConfirm={handleConfirmPrivacyOff}
         />
       )}
-      {!isObsMode && !isMobile && (
-        <StudioTour open={tourOpen} isMobile={false} onClose={handleCloseTour} />
+      {!isObsMode && tourOpen && (
+        <StudioTour open={tourOpen} isMobile={isMobile} onClose={handleCloseTour} />
       )}
 
-      {qqSupportOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="qq-support-title"
-          className={`${safariBleed.active ? 'absolute' : 'fixed'} inset-0 z-50 flex items-center justify-center p-4`}
-          style={{ background: 'rgba(10, 15, 28, 0.44)', backdropFilter: 'blur(6px)' }}
-          onClick={(e) => {
-            if (e.target !== e.currentTarget) return;
-            writeQqSupportSeen();
-            setQqSupportOpen(false);
-          }}
-        >
-          <div className="w-full max-w-[360px] rounded-[22px] hig-material-elevated p-4 flex flex-col gap-3 palette-enter">
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 shrink-0 text-[var(--md-sys-color-primary)]">
-                <QQLogoIcon />
-              </span>
-              <div className="min-w-0">
-                <h2 id="qq-support-title" className="text-[14px] font-semibold leading-tight">
-                  {t.qqSupportTitle}
-                </h2>
-                <p className="mt-1 text-[12px] leading-snug text-[var(--md-sys-color-on-surface-variant)]">
-                  {t.qqSupportBody}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  writeQqSupportSeen();
-                  setQqSupportOpen(false);
-                }}
-                className="md3-interactive h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer"
-                style={{
-                  background: 'var(--md-sys-color-surface-container-high)',
-                  color: 'var(--md-sys-color-on-surface)',
-                }}
-              >
-                {t.qqSupportLater}
-              </button>
-              <a
-                href={QQ_GROUP_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  writeQqSupportSeen();
-                  setQqSupportOpen(false);
-                }}
-                className="md3-interactive h-8 px-3 rounded-full text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                style={{
-                  background: 'var(--md-sys-color-primary)',
-                  color: 'var(--md-sys-color-on-primary)',
-                }}
-              >
-                <QQLogoIcon />
-                {t.qqSupportJoin}
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {musicPromptOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="music-prompt-title"
-          className={`${safariBleed.active ? 'absolute' : 'fixed'} inset-0 z-50 flex items-center justify-center p-4`}
-          style={{ background: 'rgba(10, 15, 28, 0.44)', backdropFilter: 'blur(6px)' }}
-          onClick={(e) => {
-            if (e.target !== e.currentTarget) return;
-            writeMusicConsent('off');
-            setMusicPromptOpen(false);
-            setMusicChoice('off');
-            applyMusic('off');
-          }}
-        >
-          <div className="w-full max-w-[360px] rounded-[22px] hig-material-elevated p-4 flex flex-col gap-3 palette-enter">
-            <div className="flex items-start gap-2.5">
-              <Music2 className="w-4 h-4 mt-0.5 shrink-0 text-[var(--md-sys-color-primary)]" />
-              <div className="min-w-0">
-                <h2 id="music-prompt-title" className="text-[14px] font-semibold leading-tight">
-                  {t.musicPromptTitle}
-                </h2>
-                <p className="mt-1 text-[12px] leading-snug text-[var(--md-sys-color-on-surface-variant)]">
-                  {t.musicPromptBody}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  writeMusicConsent('off');
-                  setMusicPromptOpen(false);
-                  setMusicChoice('off');
-                  applyMusic('off');
-                }}
-                className="md3-interactive h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer"
-                style={{
-                  background: 'var(--md-sys-color-surface-container-high)',
-                  color: 'var(--md-sys-color-on-surface)',
-                }}
-              >
-                {t.musicPromptOff}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  writeMusicConsent('on');
-                  setMusicPromptOpen(false);
-                  setMusicChoice('default');
-                  applyMusic('default');
-                }}
-                className="md3-interactive h-8 px-3 rounded-full text-[12px] font-medium cursor-pointer"
-                style={{
-                  background: 'var(--md-sys-color-primary)',
-                  color: 'var(--md-sys-color-on-primary)',
-                }}
-              >
-                {t.musicPromptOn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {!isObsMode && !isInitialLoading && !loadError && !chromeHidden &&
+        !regionFeedbackOpen && !holoCardOpen && !sarCardOpen && !tourOpen && !window.location.search && (
+          <TourInvite onStart={handleReplayTour} />
+        )}
 
       {/* Adaptive Toast Notification with optional Undo button */}
       {toast && (
         <div
-          className={`${safariBleed.active ? 'absolute' : 'fixed'} left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full hig-material-elevated flex items-center gap-2 text-[12px] font-medium whitespace-nowrap`}
+          role="status" aria-live="polite"
+          className="studio-toast fixed left-1/2 -translate-x-1/2 z-[55] px-4 py-2 rounded-[20px] hig-material-elevated flex items-center gap-2 text-[12px] font-medium"
           style={{
             color: 'var(--md-sys-color-on-surface)',
             ...(isMobile
               ? {
-                  top: safariBleed.active
-                    ? safariBleed.padTop + 58
-                    : 'calc(max(8px, env(safe-area-inset-top)) + 58px)',
+                  top: 'calc(max(8px, env(safe-area-inset-top)) + 58px)',
                 }
               : { bottom: '64px' }),
           }}

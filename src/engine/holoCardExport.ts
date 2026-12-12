@@ -17,7 +17,18 @@ function clampFinite(value: number, min: number, max: number, fallback: number):
   return Math.max(min, Math.min(max, value));
 }
 
+const DEFAULT_LABELS = {
+  title: '2.5D Holo Card & 3D Acrylic Brick', flat: '2.5D Flat Card', slab: '3D Acrylic Brick',
+  depth: 'Depth', thickness: 'Thickness', glow: 'Contour glow', flip: 'Flip', recenter: 'Recenter',
+  motion: 'Motion', gyroDenied: 'Allow motion access and try again.', gyroUnsupported: 'No motion sensor detected.',
+  gyroHttps: 'HTTPS required for gyroscope motion', hint: 'Drag 360° to inspect · Click to flip · Arrow keys rotate',
+  immersive: 'Enter immersive mode', exitImmersive: 'Exit immersive mode', renderFailed: 'WebGL2 unavailable',
+  back: 'Card back',
+};
+
 export interface StandaloneHoloCardPayload {
+  locale?: string;
+  labels?: typeof DEFAULT_LABELS;
   name: string;
   aspect: number;
   displayMode?: 'flat' | 'slab';
@@ -52,6 +63,8 @@ function safeJsonInline(obj: unknown): string {
 export function buildStandaloneHoloCardHtml(payload: StandaloneHoloCardPayload): string {
   const rawName = payload.name.trim() || 'Live2D Collectible';
   const safeName = escapeHtml(rawName);
+  const labels = payload.labels ?? DEFAULT_LABELS;
+  const label = (key: keyof typeof DEFAULT_LABELS) => escapeHtml(labels[key]);
   const aspect = Number.isFinite(payload.aspect) ? Math.max(0.75, Math.min(2.0, payload.aspect)) : 1.4;
   const depth = clampFinite(payload.depth, -3, 3, 0);
   const rawThickness = clampFinite(payload.thickness ?? 28, 0, 48, 28);
@@ -84,11 +97,11 @@ export function buildStandaloneHoloCardHtml(payload: StandaloneHoloCardPayload):
   const initialSlabPx = displayMode === 'slab' ? Math.round(thickness) : 0;
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(payload.locale ?? 'en')}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>${safeName} · 2.5D Holo Card & 3D Acrylic Brick</title>
+<title>${safeName} · ${label('title')}</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;background:#101219;color:#dfe6ee;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}
@@ -133,14 +146,30 @@ html,body{margin:0;width:100%;height:100%;background:#101219;color:#dfe6ee;font-
 .immersive .controls{display:none}
 .immersive .stage{height:100%}
 .immersive .card{width:min(84vw,450px,calc(82svh/${aspect.toFixed(4)}))}
+.room{display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-items:center;gap:6px;padding:8px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.stage{height:100%;min-height:0;min-width:0;container-type:size}
+.card{width:min(78cqw,460px,calc(82cqh/${aspect.toFixed(4)}))}
+.controls{position:static;transform:none;max-height:50svh;overflow:auto;overscroll-behavior:contain;grid-template-columns:minmax(0,auto) minmax(60px,1fr) auto;gap:6px 10px;font-size:13px;max-width:100%}
+.controls input{min-width:0;min-height:24px}
+.mode-tabs button,.actions button{height:auto;min-height:40px;line-height:1.25}
+.eye{width:44px;height:44px;display:grid;place-items:center}.eye[hidden]{display:none}
+.hint{font-size:12px;line-height:1.4}
+@media(orientation:landscape) and (min-width:520px){
+  .room{grid-template-columns:minmax(0,1fr) min(46vw,420px);grid-template-rows:minmax(0,1fr);gap:12px}
+  .controls{max-height:100%;width:100%;padding:12px}
+  .eye{right:auto;left:max(10px,env(safe-area-inset-left))}
+}
+.immersive .room{grid-template:1fr/1fr;padding:0}
+.immersive .card{width:min(84cqw,530px,calc(82cqh/${aspect.toFixed(4)}))}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body class="${displayMode === 'slab' ? 'is-slab' : ''}">
 <div class="room">
-  <button id="immersive" class="eye" type="button" aria-pressed="false" title="Toggle immersive mode">👁</button>
+  <button id="immersive" class="eye" type="button" aria-pressed="false" aria-label="${label('immersive')}" title="${label('immersive')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <div class="stage">
-    <div class="card ${displayMode === 'slab' ? 'slab-mode' : ''}" tabindex="0" role="button" aria-label="${safeName} collectible" style="--slab:${initialSlabPx}px">
-      <div class="face back">${payload.backDataUrl ? '<img alt="Card back" />' : `<div class="back-fallback">✦ ${safeName} ✦</div>`}</div>
+    <div class="card ${displayMode === 'slab' ? 'slab-mode' : ''}" tabindex="0" role="button" aria-label="${safeName} ${label('title')}" style="--slab:${initialSlabPx}px">
+      <div class="face back">${payload.backDataUrl ? `<img alt="${label('back')}" />` : `<div class="back-fallback">✦ ${safeName} ✦</div>`}</div>
       <div class="wall wall-r"><span class="wall-label" id="wallLabelR">LIVE2D CRYSTAL · ${Math.round(Math.max(8, thickness || 28))}MM</span></div>
       <div class="wall wall-l"><span class="wall-label" style="transform:rotate(180deg)">${safeName} · ACRYLIC EDITION</span></div>
       <div class="wall wall-t"></div>
@@ -150,31 +179,32 @@ html,body{margin:0;width:100%;height:100%;background:#101219;color:#dfe6ee;font-
     </div>
   </div>
   <div class="controls">
-    <div class="mode-tabs" role="group" aria-label="Display mode">
-      <button type="button" data-mode="flat" aria-pressed="${displayMode === 'flat'}">2.5D Flat Card</button>
-      <button type="button" data-mode="slab" aria-pressed="${displayMode === 'slab'}">3D Acrylic Brick</button>
+    <div class="mode-tabs" role="group" aria-label="${label('title')}">
+      <button type="button" data-mode="flat" aria-pressed="${displayMode === 'flat'}">${label('flat')}</button>
+      <button type="button" data-mode="slab" aria-pressed="${displayMode === 'slab'}">${label('slab')}</button>
     </div>
-    <label for="depth">Depth</label>
+    <label for="depth">${label('depth')}</label>
     <input id="depth" type="range" min="-3" max="3" step="0.05" value="${depth.toFixed(2)}" />
     <output for="depth">${depth > 0 ? '+' : ''}${depth.toFixed(2)}×</output>
-    <label for="thickness" class="slab-only">Thickness</label>
+    <label for="thickness" class="slab-only">${label('thickness')}</label>
     <input id="thickness" class="slab-only" type="range" min="8" max="48" step="2" value="${Math.round(Math.max(8, thickness || 28))}" />
     <output for="thickness" class="slab-only">${Math.round(Math.max(8, thickness || 28))}mm</output>
-    <label for="glow">Contour glow</label>
+    <label for="glow">${label('glow')}</label>
     <input id="glow" type="range" min="0" max="3" step="0.05" value="${contourGlow.toFixed(2)}" />
     <output for="glow">${contourGlow.toFixed(2)}×</output>
     <div class="actions">
-      <button id="flip" type="button">Flip</button>
-      <button id="motion" type="button" aria-pressed="false">Motion</button>
-      <button id="reset" type="button">Recenter</button>
+      <button id="flip" type="button">${label('flip')}</button>
+      <button id="motion" type="button" aria-pressed="false">${label('motion')}</button>
+      <button id="reset" type="button">${label('recenter')}</button>
     </div>
-    <p id="hint" class="hint">Drag 360° to inspect · Click to flip · Arrow keys rotate</p>
+    <p id="hint" class="hint" role="status">${label('hint')}</p>
   </div>
 </div>
 <script>
 // Self-contained Live2D 2.5D Holo Card & 3D Acrylic Brick Viewer
 // MIT attribution: LerSent001/holo-card (@乌托邦的香蕉) & maobao-ai/banana3-25d-parallax (@maobao_ai)
 const MANIFEST = ${manifestJson};
+const labels = ${safeJsonInline(labels)};
 const canvas = document.querySelector('canvas');
 const card = document.querySelector('.card');
 const charPlane = document.querySelector('.char-plane');
@@ -241,11 +271,15 @@ glowInput.addEventListener('input', () => {
 immersiveBtn.addEventListener('click', () => {
   const on = document.body.classList.toggle('immersive');
   immersiveBtn.setAttribute('aria-pressed', String(on));
+  immersiveBtn.title = on ? labels.exitImmersive : labels.immersive;
+  immersiveBtn.setAttribute('aria-label',immersiveBtn.title);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     document.body.classList.remove('immersive');
     immersiveBtn.setAttribute('aria-pressed', 'false');
+    immersiveBtn.title = labels.immersive;
+    immersiveBtn.setAttribute('aria-label',immersiveBtn.title);
   }
 });
 
@@ -365,7 +399,7 @@ applyMode(mode, false);
 
 (async function boot(){
   const gl = canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false});
-  if(!gl){hint.textContent='WebGL2 unavailable';return;}
+  if(!gl) throw new Error('WebGL2 unavailable');
   canvas.width = innerWidth < 640 ? 960 : 1280;
   canvas.height = Math.round(canvas.width * MANIFEST.aspect);
   const comp=(t,s)=>{const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);return sh;};
@@ -415,11 +449,27 @@ applyMode(mode, false);
   document.querySelector('#flip').addEventListener('click',flip);
   document.querySelector('#reset').addEventListener('click',()=>{orig=null;sX=sY=0;m.base=0;m.tx=mode==='slab'?-6:0;m.ty=mode==='slab'?-26:0;});
   const onOrient=(e)=>{if(!motionOn||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;if(!orig)orig={b:e.beta,g:e.gamma};const b=wrap(e.beta-orig.b),g=wrap(e.gamma-orig.g),a=(screen.orientation?.angle||0)*Math.PI/180;sX=clamp(-(b*Math.cos(a)+g*Math.sin(a))*.85);sY=clamp((g*Math.cos(a)-b*Math.sin(a))*.85);};
+  let motionTimer=0;
+  function stopMotion(message){
+    motionOn=false;
+    clearTimeout(motionTimer);
+    removeEventListener('deviceorientation',onOrient);
+    motionBtn.setAttribute('aria-pressed','false');
+    hint.textContent=message;
+  }
   motionBtn.addEventListener('click',async()=>{
-    if(motionOn){motionOn=false;removeEventListener('deviceorientation',onOrient);motionBtn.textContent='Motion';motionBtn.setAttribute('aria-pressed','false');return;}
-    if(!isSecureContext){hint.textContent='HTTPS required for gyroscope motion';return;}
-    if(typeof DeviceOrientationEvent?.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')return;}
-    orig=null;motionOn=true;motionBtn.textContent='Motion on';motionBtn.setAttribute('aria-pressed','true');addEventListener('deviceorientation',onOrient);
+    if(motionOn)return stopMotion(labels.hint);
+    if(!isSecureContext)return stopMotion(labels.gyroHttps);
+    const device=window.DeviceOrientationEvent;
+    if(!device)return stopMotion(labels.gyroUnsupported);
+    try{
+      if(typeof device.requestPermission==='function' && await device.requestPermission()!=='granted')
+        return stopMotion(labels.gyroDenied);
+    }catch{return stopMotion(labels.gyroDenied)}
+    orig=null;motionOn=true;hint.textContent=labels.hint;
+    motionBtn.setAttribute('aria-pressed','true');
+    addEventListener('deviceorientation',onOrient);
+    motionTimer=setTimeout(()=>{if(!orig)stopMotion(labels.gyroUnsupported)},2500);
   });
   card.addEventListener('keydown',(e)=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();flip();}if(e.key==='ArrowLeft')m.ty-=10;if(e.key==='ArrowRight')m.ty+=10;if(e.key==='ArrowUp')m.tx=Math.min(50,m.tx+8);if(e.key==='ArrowDown')m.tx=Math.max(-50,m.tx-8);});
   card.addEventListener('pointerdown',(e)=>{if(m.pid!==null)return;m.pid=e.pointerId;m.down=true;m.px=m.sx=e.clientX;m.py=m.sy=e.clientY;m.moved=false;card.setPointerCapture(e.pointerId);});
@@ -427,9 +477,10 @@ applyMode(mode, false);
   const endDrag=(e)=>{if(m.pid!==e.pointerId)return;m.pid=null;m.down=false;if(!m.moved)flip();else m.base=Math.round(m.ty/180)*180;};
   card.addEventListener('pointerup',endDrag);card.addEventListener('pointercancel',endDrag);
   let lx=999,ly=999;
+  const easing=matchMedia('(prefers-reduced-motion:reduce)').matches?1:.12;
   function loop(){
     if(motionOn&&!m.down){m.tx=sX;m.ty=m.base+sY;}
-    m.x+=(m.tx-m.x)*.12;m.y+=(m.ty-m.y)*.12;
+    m.x+=(m.tx-m.x)*easing;m.y+=(m.ty-m.y)*easing;
     card.style.transform=\`rotateX(\${m.x}deg) rotateY(\${m.y}deg)\`;
     const isSlab=mode==='slab';
     const vis=Math.cos(m.y*Math.PI/180)*Math.cos(m.x*Math.PI/180)>.001;
@@ -439,7 +490,11 @@ applyMode(mode, false);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
-})();
+})().catch(()=>{
+  hint.textContent=labels.renderFailed;
+  document.querySelectorAll('.controls button,.controls input').forEach(el=>el.disabled=true);
+  immersiveBtn.hidden=true;
+});
 </script>
 </body>
 </html>`;

@@ -90,6 +90,14 @@ test('fetchGitHubPackage loads unified langcore.json and falls back to accessori
             ui: { mode: 'widget', width: 260, height: 160 },
             permissions: ['expressions:trigger', 'unknown:perm'],
           },
+          {
+            id: 'widget-ok',
+            kind: 'sandbox',
+            name: 'Widget OK',
+            entry: 'plugins/widget/index.html',
+            ui: { mode: 'widget', width: 260, height: 160 },
+            permissions: ['ui:widget'],
+          },
         ],
       },
     ],
@@ -114,10 +122,17 @@ test('fetchGitHubPackage loads unified langcore.json and falls back to accessori
   const unified = await fetchGitHubPackage('Misakago/unified-demo', mockFetch);
   assert.equal(unified.manifestKind, 'unified');
   assert.equal(unified.accessories.length, 1);
-  assert.equal(unified.plugins.length, 1);
+  assert.equal(unified.plugins.length, 2);
   assert.equal(unified.plugins[0].kind, 'sandbox');
   if (unified.plugins[0].kind === 'sandbox') {
     assert.deepEqual(unified.plugins[0].permissions, ['expressions:trigger']);
+    // Without explicit ui:widget permission, widget mode must downgrade to headless
+    assert.equal(unified.plugins[0].uiMode, 'headless');
+  }
+  assert.equal(unified.plugins[1].kind, 'sandbox');
+  if (unified.plugins[1].kind === 'sandbox') {
+    assert.deepEqual(unified.plugins[1].permissions, ['ui:widget']);
+    assert.equal(unified.plugins[1].uiMode, 'widget');
   }
 
   const legacy = await fetchGitHubPackage('Misakago/legacy-acc', mockFetch);

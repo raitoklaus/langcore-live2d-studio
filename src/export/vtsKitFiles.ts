@@ -7,6 +7,8 @@
  * In the repo the two rule files are named *.export.md so coding agents working on the studio
  * itself do not take them as instructions for this repository.
  */
+import studioLicense from '../../LICENSE?raw';
+
 const sources = import.meta.glob('./vtsKit/**/*', { query: '?raw', import: 'default' }) as Record<
   string,
   () => Promise<string>
@@ -19,10 +21,13 @@ const RENAMED: Record<string, string> = {
 
 export async function loadVtsKitFiles(): Promise<Array<{ path: string; text: string }>> {
   const keys = Object.keys(sources).sort();
-  return Promise.all(
+  const files = await Promise.all(
     keys.map(async (key) => {
       const rel = key.slice('./vtsKit/'.length);
       return { path: RENAMED[rel] ?? rel, text: await sources[key]() };
     })
   );
+  // Keep the full license with the helper source, separate from the creator's model terms.
+  files.push({ path: 'licenses/AGPL-3.0.txt', text: studioLicense });
+  return files;
 }

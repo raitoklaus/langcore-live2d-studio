@@ -5,6 +5,7 @@ import { vtsIphoneBridgePlugin } from '../scripts/vtsIphoneBridgePlugin.mjs';
 import { petBridgePlugin } from '../server/petBridgePlugin';
 import { presenceDevPlugin } from '../server/presenceDevPlugin';
 import { agentDriverPlugin } from '../server/agentDriverPlugin';
+import { obsBridgePlugin } from '../server/obsBridgePlugin';
 
 export default defineConfig({
   base: './',
@@ -13,6 +14,7 @@ export default defineConfig({
     tailwindcss(),
     vtsIphoneBridgePlugin(),
     petBridgePlugin(),
+    obsBridgePlugin(),
     presenceDevPlugin(),
     agentDriverPlugin(),
   ],

@@ -308,8 +308,40 @@ export function parseRigManifest(
     if (typeof entry.clipBy === 'string' && entry.clipBy.length > 0) {
       meta.clipBy = entry.clipBy;
     }
+    if (entry.grip !== undefined) {
+      const grip = entry.grip;
+      if (!isRecord(grip) || !Array.isArray(grip.at) || grip.at.length !== 2) {
+        throw new Error(`Invalid grip on part "${id}"`);
+      }
+      const part = asString(grip.part, `parts[${idx}].grip.part`);
+      const at = asPair(grip.at, `parts[${idx}].grip.at`);
+      if (part === id || Math.hypot(at[0] - pivotPx[0], at[1] - pivotPx[1]) < 1e-3) {
+        throw new Error(`Invalid grip on part "${id}": target and anchor must be distinct from the part and pivot`);
+      }
+      meta.grip = { part, at };
+    }
     return meta;
   });
+
+  // 绑定目标可以排在源部件之后，需在读取全部部件后再检查。
+  for (const source of parts) {
+    const { grip } = source;
+    if (!grip) continue;
+    const targets = parts.filter((p) => p.id === grip.part);
+    if (targets.length !== 1 || targets[0].grip) {
+      throw new Error(`Invalid grip on "${source.id}": expected one unbound target "${grip.part}"`);
+    }
+    const [gx, gy] = grip.at;
+    if (gx < 0 || gy < 0 || gx > canvasWidth || gy > canvasHeight) {
+      throw new Error(`Invalid grip on "${source.id}": point outside canvas`);
+    }
+    for (const part of [source, targets[0]]) {
+      const { x, y, w, h } = part.bounds;
+      if (gx < x || gy < y || gx > x + w || gy > y + h) {
+        throw new Error(`Invalid grip on "${source.id}": point outside "${part.id}" bounds`);
+      }
+    }
+  }
 
   parts.sort((a, b) => a.zIndex - b.zIndex);
 
@@ -332,7 +364,7 @@ export function parseRigManifest(
     headPivot.join(','),
     neckPivot.join(','),
     bust ? `${bust.left.join(',')}|${bust.right.join(',')}|${bust.radius.join(',')}|${bust.amount}` : 'nobust',
-    parts.map((p) => `${p.id}:${p.zIndex}:${p.bounds.x},${p.bounds.y},${p.bounds.w},${p.bounds.h}:${p.pivot[0].toFixed(1)},${p.pivot[1].toFixed(1)}:${p.meshCols}x${p.meshRows}:${p.src}:${p.clipBy ?? ''}`).join('|'),
+    parts.map((p) => `${p.id}:${p.zIndex}:${p.bounds.x},${p.bounds.y},${p.bounds.w},${p.bounds.h}:${p.pivot[0].toFixed(1)},${p.pivot[1].toFixed(1)}:${p.meshCols}x${p.meshRows}:${p.src}:${p.clipBy ?? ''}${p.grip ? `:${p.grip.part}@${p.grip.at.join(',')}` : ''}`).join('|'),
   ].join('#');
 
   return {

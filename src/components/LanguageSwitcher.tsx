@@ -52,7 +52,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ c
             ? 'var(--md-sys-color-on-secondary-container)'
             : 'var(--md-sys-color-on-surface)',
         }}
-        title={t.switchLanguage}
+        data-tooltip={t.switchLanguage}
       >
         <Globe className={compact ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
         {!compact && <span className="text-[11.5px] font-semibold">{currentMeta.shortCode}</span>}

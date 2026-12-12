@@ -1009,7 +1009,7 @@ export function PetApp() {
         onPointerUp={handleResizePointerUp}
         onPointerCancel={handleResizePointerUp}
         onLostPointerCapture={handleResizePointerUp}
-        title={t.petResizeHint}
+        data-tooltip={t.petResizeHint}
         className={`fixed bottom-1.5 right-1.5 z-30 w-4 h-4 rounded flex items-end justify-end p-0.5 cursor-nwse-resize transition-opacity duration-200 ${
           showResizeGrip ? 'opacity-65 hover:opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}

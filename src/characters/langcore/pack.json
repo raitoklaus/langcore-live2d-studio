@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "id": "langcore",
+  "creator": { "name": "Misakago", "url": "https://github.com/Misakago" },
   "order": 0,
   "accent": "#2E7EF7",
   "assetBase": "./model",
   "rig": "rig.json",
   "avatar": {
-    "candidates": ["parts/cat_ear_L.png", "parts/face_base.png"],
-    "badgeStyle": "icon"
+    "candidates": ["avatar.png"],
+    "badgeStyle": "portrait"
   },
   "render": {
     "bangsShadow": {

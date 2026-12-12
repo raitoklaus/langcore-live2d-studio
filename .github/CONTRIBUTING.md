@@ -1,6 +1,6 @@
 # Contributing · 贡献指南
 
-English, 中文, and 한국어 below. PRs that skip an Issue are rejected by CI.
+English, 中文, 한국어, and 日本語 below. PRs that skip an Issue are rejected by CI.
 
 先开 Issue，再用 `Fixes #编号` 开 PR。没有 Issue 的 PR 会被 GitHub Actions 关掉检查。
 
@@ -38,7 +38,34 @@ npm run dev
 npm run check:packs
 ```
 
-Do not commit webcam recordings of other people. Character art you add must match [ASSETS_LICENSE.md](../docs/ASSETS_LICENSE.md) (CC BY-NC-ND 4.0) or live outside `public/model/`.
+Do not commit webcam recordings of other people. For bundled art, include the creator's credit and license. See [asset terms and independent packs](../docs/ASSETS_LICENSE.md#original-characters) and the [capsule application](./ISSUE_TEMPLATE/05-capsule-slot.yml).
+
+### Where should a change go?
+
+Keep a single checkout and build. These are responsibility boundaries within the repo. Extract a shared interface when a second caller needs it. A new package or a file move can be reviewed separately.
+
+| Area | Entry points and responsibility | Focused checks |
+|---|---|---|
+| Studio and controls | [App](../src/App.tsx) coordinates mode, undo and bridge updates. [InspectorPanel](../src/components/InspectorPanel.tsx) and [MobileStudioChrome](../src/components/MobileStudioChrome.tsx) use [shared editors](../src/components/StudioEditors.tsx) and [panel state](../src/components/studioPanelModel.ts). Keep labels in [i18n](../src/i18n/). | `node --test tests/studioLayerView.test.mjs tests/trackingSourceState.test.mjs`. Try keyboard, touch, undo/redo, and switching modes. |
+| Renderer and tracking | [Parameter definitions](../src/types/live2d.ts) and [parsed rigs](../src/characters/parseRig.ts) feed [WebGL2](../src/engine/webglRenderer.ts) and [physics](../src/engine/physics.ts). [Face tracking](../src/engine/faceTracker.ts) and [cast](../src/stage/cast.ts) supply motion. Keep UI, files and character-specific choices out of the deformation math. | `node --test tests/eyeGazeConfig.test.mjs tests/physicsGravity.test.mjs tests/remoteCharacterRig.test.mjs`. Compare neutral and ±30° poses on two rigs. |
+| Character packs and offline tools | [Registry](../src/characters/registry.ts) reads pack metadata. [Rigkit](../scripts/rigkit/index.mjs) writes independent assets. [Batch split](../scripts/nb3-batch-split/README.md) is an optional offline preparation step. Keep its Python dependencies outside the Studio bundle. | `node --test tests/rigkit.test.mjs tests/batchSplit.test.mjs`, `npm run check:packs`. Switch to the pack and back on desktop and mobile. |
+| Exports and cards | [Cubism export](../src/export/cubismExport.ts), [Holo Card](../src/engine/holoCardExport.ts) and [SAR](../src/sarCard/SarCardStage.tsx) own their respective output formats. | `node --test tests/poseChecks.test.mjs tests/holoCard.test.mjs tests/sarCard*.test.mjs`. Open a real export and verify cancel and retry. |
+| Community Workshop | [pieces.json](../src/workshop/pieces.json) drives [Studio](../src/components/WorkshopShelf.tsx) and all four README grids. Keep its order aligned with [discussion #49](https://github.com/Misakago/langcore-live2d-studio/discussions/49). | `npm run workshop:sync`, then `node --test tests/workshop*.test.mjs`. Check the author, source and cover. |
+
+For example, a head-direction button that sets existing X/Y parameters belongs in Studio. Send both values in one undo step. Change the engine only when a parameter's meaning or deformation changes. Before submitting, run `npm run check:packs`, `npm test` and `npm run build` from the root.
+
+### Large media and offline assets
+
+| File | Where it goes |
+|---|---|
+| New walkthrough or large animation | Prefer a release attachment or a stable original post. Link it from a small still in `docs/`. Aim for a poster under 1 MiB. New `.mp4` files are ignored. Avoid force-adding them. |
+| Replacing a tracked demo | Existing files such as `docs/yuhe-city.mp4` are tracked even though new videos are ignored. Update a necessary replacement in place with `git add -- docs/yuhe-city.mp4`, or update the link and poster when moving a frequently revised clip to a release. Note the size change in the PR. |
+| Character or extension | Commit the cropped RGBA layers, portrait, rig and license under `public/characters/<id>/` and metadata under `src/characters/<id>/` in ordinary Git. Keep working PSDs, intermediate sheets and generated ZIPs outside the runtime tree. |
+| MediaPipe | Keep the matching model, WASM and JS files in `public/mediapipe/` in ordinary Git. Document the upstream version, source, license and size changes. Check a production build with external network access blocked so local tracking stays usable. |
+
+Review binary sizes with `git diff --cached --stat` before committing. Explain any large additions in the PR. This is a review guideline. There is no new CI size gate, Git LFS setup or history migration. A fresh checkout needs real runtime files for offline builds.
+
+中文速查：界面控件在 Studio 层处理，参数含义或变形逻辑变化才涉及引擎。离线拆件工具与网页运行时分开。新演示视频优先链接到发布附件或原帖，仓库保留小封面。角色运行素材、MediaPipe 模型与 WASM 保留在普通 Git 中。
 
 ## 4. Review bar
 
@@ -88,7 +115,44 @@ npm run dev
 npm run check:packs
 ```
 
-웹캠으로 찍은 다른 사람의 영상은 커밋하지 마세요. 추가하는 캐릭터 아트는 [ASSETS_LICENSE.md](../docs/ASSETS_LICENSE.md) (CC BY-NC-ND 4.0)와 맞거나 `public/model/` 바깥에 두세요.
+웹캠으로 찍은 다른 사람의 영상은 커밋하지 마세요. 기본 제공 캐릭터의 출처와 라이선스를 명시하고 [독립 팩과 캡슐의 이용 조건](../docs/ASSETS_LICENSE.md#original-characters)을 확인하세요.
+
+## 日本語
+
+Issue を先に作成し、PR では `Fixes #番号` でその Issue を参照してください。Issue のない PR は GitHub Actions のチェックで失敗します。
+
+### まず相談する
+
+| やりたいこと | 使うもの |
+|---|---|
+| バグ報告 | [Bug report](https://github.com/Misakago/langcore-live2d-studio/issues/new?template=01-bug-report.yml) |
+| 機能の提案 | [Feature request](https://github.com/Misakago/langcore-live2d-studio/issues/new?template=02-feature-request.yml) |
+| ドキュメント / Agent Skill の修正 | [Docs](https://github.com/Misakago/langcore-live2d-studio/issues/new?template=03-docs.yml) |
+| キャラクターのリメイク追跡 | [Character remake](https://github.com/Misakago/langcore-live2d-studio/issues/new?template=04-character-remake.yml) |
+| 実行方法の質問 | [Discussions › Q&A](https://github.com/Misakago/langcore-live2d-studio/discussions/categories/q-a) |
+| 完成したリグの共有 | [Discussions › Show and tell](https://github.com/Misakago/langcore-live2d-studio/discussions/categories/show-and-tell) |
+
+既存の Issue を先に検索してください。
+
+### PR の前に Issue
+
+1. Issue を作成し、メンテナーのラベル（`status: confirmed` または短い「go ahead」）を待ちます。
+2. `main` からブランチを作成します。
+3. PR 本文に、**その Issue** を指す GitHub の closing keyword を **1 つ**だけ書きます。例:
+
+   ```text
+   Fixes #42
+   ```
+
+   `Closes` と `Resolves` も使えます。別の PR を指すリンクは認められません。
+
+### ローカルでの確認
+
+```bash
+npm install
+npm run dev
+npm run check:packs
+```
 
 ## 行为守则
 

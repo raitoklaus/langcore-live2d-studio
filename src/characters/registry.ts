@@ -1,3 +1,4 @@
+import { parseCreator } from './creator';
 import type {
   CharacterId,
   CharacterPack,
@@ -80,6 +81,13 @@ function parseCharacterPack(raw: unknown, sourcePath: string): CharacterPack {
   const assetBase = asNonEmptyString(raw.assetBase, `${sourcePath}.assetBase`).replace(/\/+$/, '');
   const rigFile = typeof raw.rig === 'string' && raw.rig.length > 0 ? raw.rig : 'rig.json';
   const license = typeof raw.license === 'string' ? raw.license : 'All Rights Reserved';
+  let collection: string | undefined;
+  if (raw.collection !== undefined) {
+    if (typeof raw.collection !== 'string' || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(raw.collection)) {
+      throw new Error(`Invalid collection in ${sourcePath}`);
+    }
+    collection = raw.collection;
+  }
 
   if (!isRecord(raw.avatar) || !Array.isArray(raw.avatar.candidates) || raw.avatar.candidates.length === 0) {
     throw new Error(`Invalid avatar config in ${sourcePath}`);
@@ -139,8 +147,11 @@ function parseCharacterPack(raw: unknown, sourcePath: string): CharacterPack {
 
   return {
     schema: 1,
+    creator: parseCreator(raw.creator),
     id,
     order,
+    disabled: raw.disabled === true,
+    collection,
     accent,
     assetBase,
     rigUrl: `${assetBase}/${rigFile}`,
@@ -171,6 +182,7 @@ function envFlagEnabled(value: string | boolean | undefined): boolean {
 }
 
 function isPackEnabled(pack: CharacterPack): boolean {
+  if (pack.disabled) return false;
   if (pack.id === 'dafeiyu') {
     return envFlagEnabled(import.meta.env.VITE_SHOW_DAFEIYU);
   }

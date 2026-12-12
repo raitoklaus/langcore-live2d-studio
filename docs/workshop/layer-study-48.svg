@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360" role="img" aria-label="48 layers">
+  <defs>
+    <linearGradient id="sea" x2="1" y2="1">
+      <stop stop-color="#e9efff"/>
+      <stop offset=".6" stop-color="#c1e9f7"/>
+      <stop offset="1" stop-color="#bcbafa"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".75" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#e0e2ff"/>
+    </linearGradient>
+    <path id="sheet" d="M65 130 Q55 124 65 118 L179 55 Q190 49 201 55 L315 118 Q325 124 315 130 L201 193 Q190 199 179 193Z"/>
+  </defs>
+  <rect width="640" height="360" fill="url(#sea)"/>
+  <path d="M0 315 Q110 272 260 316 T640 280 V360 H0" fill="#fff" opacity=".36"/>
+  <use href="#sheet" y="112" fill="#3f4e9d"/>
+  <use href="#sheet" y="84" fill="#7570d5"/>
+  <use href="#sheet" y="56" fill="#9994f6"/>
+  <use href="#sheet" y="28" fill="#b2acfa"/>
+  <use href="#sheet" fill="url(#paper)"/>
+  <path d="m185 82 14 27 48 9-40 11-4 27-27-20-47 4 31-21-14-24 38 11Z" fill="#796ce0"/>
+  <g fill="#273672" font-family="system-ui, sans-serif" font-weight="700" text-anchor="middle">
+    <text x="456" y="208" font-size="156" letter-spacing="-6">48</text>
+    <text x="459" y="259" font-size="31" letter-spacing="8">LAYERS</text>
+  </g>
+</svg>

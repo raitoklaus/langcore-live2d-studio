@@ -10,13 +10,23 @@ Ensure the built `dist/` folder works on any static host or subpath with zero ex
 ## 2. Playwright Visual QA Protocol
 Never ship without inspecting rendered WebGL screenshots on both desktop and mobile viewports.
 
-Launch Playwright Chromium with hardware/ANGLE WebGL flags:
+Launch Playwright Chromium with hardware/ANGLE WebGL flags (use `channel: 'chrome'` if the bundled headless shell binary is missing or mismatched):
 ```js
 const browser = await chromium.launch({
   headless: true,
   args: ['--use-gl=angle', '--use-angle=metal', '--enable-webgl', '--ignore-gpu-blocklist'],
 });
 ```
+
+### Headless QA Setup Notes (Current Studio)
+1. **Target character URL**: Open `/?char=<id>` for built-in packs (or `/?pkg=<owner>/<repo>` for decentralized GitHub packages).
+2. **Suppress first-visit modals**: Pre-populate `localStorage` via `context.addInitScript` before `page.goto()` so onboarding dialogs (`music-prompt-title`, `qq-support-title`, `studio-tour-title`) do not intercept Playwright clicks:
+   ```js
+   localStorage.setItem('live2d-studio-tour-done', '1');
+   localStorage.setItem('live2d-studio-bgm-consent', 'off');
+   localStorage.setItem('live2d-studio-qq-support-seen', '1');
+   ```
+3. **Optional runtime API routes on static `dist/`**: When serving `dist/` from a bare static HTTP server (without Cloudflare Worker / Vite dev bridge), stub `/api/presence` (`200 {"online":1}`) and `/api/iphone/status` + `/api/iphone/stream` (or exclude those optional endpoints from the static asset failure check) so business-asset errors (`status >= 400`) remain strictly `0`.
 
 ### Mandatory Verification Matrix
 1. **Desktop `1440×900` (`deviceScaleFactor: 1`)**:
@@ -83,3 +93,14 @@ Always use **Cloudflare Workers Static Assets** with current `compatibility_date
    done
    ```
 4. Confirm every critical asset returns `HTTP 200` and the live HTML references the latest Vite asset hash.
+
+## 5. Zero-Deploy Decentralized GitHub Package (`?pkg=owner/repo`)
+For sharing a new character without forking the Studio or deploying a Cloudflare Worker, publish a **public** GitHub repository based on `Misakago/langcore-live2d-package-template`:
+1. **Layout**:
+   - `langcore.json` (`schema: 1`) declaring `characters: [{ id: "<id>", pack: "characters/<id>/pack.json" }]` (remove template sample accessories/plugins if unused, since `?pkg=` auto-wears declared accessories).
+   - `characters/<id>/pack.json` with `"assetBase": "."`, `"rig": "rig.json"`, and `"order": 100`.
+   - `characters/<id>/rig.json` (`schema: 2`, `parts[].src` normalized to `"parts/<partId>.png"`), `avatar.png`, `LICENSE.md`, and `parts/*.png` (all ASCII filenames, `<= 128` parts, canvas `<= 4096×4096`).
+2. **Live share URL**:
+   - Track `main` automatically (recommended for ongoing updates): `https://langcore-live2d-studio.togetherconsider.workers.dev/?pkg=<owner>/<repo>` (manifests fetch from `raw.githubusercontent.com`, PNGs from `cdn.jsdelivr.net`).
+   - Pin an immutable release tag: append `@v1.0.0` (both manifests and PNGs serve from jsDelivr immutable cache).
+3. **Smoke test**: Verify `HTTP 200` on `langcore.json`, `characters/<id>/pack.json`, `characters/<id>/rig.json`, `avatar.png`, and a part PNG via GitHub Raw / jsDelivr before sharing.

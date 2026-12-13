@@ -334,9 +334,8 @@ const frontHairAll = normalizeSheetTo2x(fhairRaw, 'sheet_front_hair.png');
 const cleanBody = normalizeSheetTo2x(bodyRaw, 'sheet_body_nohair.png');
 const happySheet = normalizeSheetTo2x(happyRaw, 'sheet_expr_happy_open.png');
 const poutSheet = normalizeSheetTo2x(poutRaw, 'sheet_expr_pout_starry.png');
-const alignedFullBodyRef = loadAndAlignFullBodyRef(REF_PNG_PATH);
 
-// Optional 2x RGBA extras (expression FX overlays & swappable arm poses)
+// Optional 2x RGBA extras (expression FX overlays, swappable arm poses, & dedicated NB3 clothing/hair layers)
 const EXTRAS_DIR = path.join(SRC_DIR, 'extras');
 function loadOptionalExtra(filename) {
   const full = path.join(EXTRAS_DIR, filename);
@@ -344,6 +343,65 @@ function loadOptionalExtra(filename) {
   const raw = PNG.sync.read(fs.readFileSync(full));
   return normalizeSheetTo2x(raw, `extras/${filename}`);
 }
+function loadAndAlignNativeFullBody(fullPath) {
+  const raw = PNG.sync.read(fs.readFileSync(fullPath));
+  const rgba = extractLayerAlpha(raw, { mode: 'native', label: 'extras/body_full_nohair.png' });
+  const RW = rgba.width;
+  const RH = rgba.height;
+  // Exact fit to sheet_body_nohair.png thighs (bCuff2x=2099.8, fCuffY=1489, scale=1.542, cx=875.5->864.0)
+  const REF_SCALE = 1.542;
+  const REF_CX = 875.5;
+  const TARGET_CX = 864.0;
+  const REF_DY = -196.2;
+
+  const aligned = createEmpty(W, H);
+  const yStart = 1960;
+  const yEnd = Math.min(H - 1, Math.ceil(REF_DY + RH * REF_SCALE));
+  const xStart = 440;
+  const xEnd = 1288;
+
+  for (let dy = yStart; dy <= yEnd; dy++) {
+    const fy = (dy - REF_DY) / REF_SCALE;
+    if (fy < 1 || fy >= RH - 2) continue;
+    const iy = Math.floor(fy);
+    const wy = [cubicW(fy - (iy - 1)), cubicW(fy - iy), cubicW(fy - (iy + 1)), cubicW(fy - (iy + 2))];
+    for (let dx = xStart; dx <= xEnd; dx++) {
+      const fx = REF_CX + (dx - TARGET_CX) / REF_SCALE;
+      if (fx < 1 || fx >= RW - 2) continue;
+      const ix = Math.floor(fx);
+      let pr = 0, pg = 0, pb = 0, pa = 0;
+      for (let j = 0; j < 4; j++) {
+        const sy = clamp(iy - 1 + j, 0, RH - 1);
+        const wj = wy[j];
+        for (let k = 0; k < 4; k++) {
+          const sx = clamp(ix - 1 + k, 0, RW - 1);
+          const w = wj * cubicW(fx - (ix - 1 + k));
+          const si = (sy * RW + sx) * 4;
+          const sa = rgba.data[si + 3] / 255;
+          pa += sa * w;
+          pr += rgba.data[si] * sa * w;
+          pg += rgba.data[si + 1] * sa * w;
+          pb += rgba.data[si + 2] * sa * w;
+        }
+      }
+      const a = clamp(pa, 0, 1);
+      if (a > 0.008) {
+        const oi = (dy * W + dx) * 4;
+        aligned.data[oi] = clamp(Math.round(pr / a), 0, 255);
+        aligned.data[oi + 1] = clamp(Math.round(pg / a), 0, 255);
+        aligned.data[oi + 2] = clamp(Math.round(pb / a), 0, 255);
+        aligned.data[oi + 3] = clamp(Math.round(a * 255), 0, 255);
+      }
+    }
+  }
+  return aligned;
+}
+
+const bodyFullExtraPath = path.join(EXTRAS_DIR, 'body_full_nohair.png');
+const alignedFullBodyRef = fs.existsSync(bodyFullExtraPath)
+  ? loadAndAlignNativeFullBody(bodyFullExtraPath)
+  : loadAndAlignFullBodyRef(REF_PNG_PATH);
+
 const fxBlush = loadOptionalExtra('fx_blush.png');
 const fxShock = loadOptionalExtra('fx_shock.png');
 const fxSparkle = loadOptionalExtra('fx_sparkle.png');
@@ -351,9 +409,16 @@ const fxAnger = loadOptionalExtra('fx_anger.png');
 const poseCheer = loadOptionalExtra('pose_cheer.png');
 const poseMic = loadOptionalExtra('pose_mic.png');
 const poseThink = loadOptionalExtra('pose_think.png');
+const collarFrontExtra = loadOptionalExtra('collar_front.png');
+const blouseCleanExtra = loadOptionalExtra('blouse_clean.png');
+const skirtCleanExtra = loadOptionalExtra('skirt_clean.png');
+const neckChestCleanExtra = loadOptionalExtra('neck_chest_clean.png');
+const armsCleanExtra = loadOptionalExtra('arms_clean.png');
+const hairBangsOnlyExtra = loadOptionalExtra('hair_bangs_only.png');
+const hairSidesOnlyExtra = loadOptionalExtra('hair_sides_only.png');
 
 console.log(
-  `Validated & normalized 7 native-RGBA 2x NB3 sheets + full-body ref (${REF_PNG_PATH}) -> ${W}x${H} (nativeAlpha=${hasNativeAlpha(bodyRaw)}).`
+  `Validated & normalized 7 native-RGBA 2x NB3 sheets + dedicated extras (collar=${Boolean(collarFrontExtra)}, blouse=${Boolean(blouseCleanExtra)}, skirt=${Boolean(skirtCleanExtra)}, neck=${Boolean(neckChestCleanExtra)}, arms=${Boolean(armsCleanExtra)}, bangs=${Boolean(hairBangsOnlyExtra)}, sides=${Boolean(hairSidesOnlyExtra)}, fullBodyNative=${fs.existsSync(bodyFullExtraPath)}) -> ${W}x${H}.`
 );
 
 // ---------- Pixel Helpers (in 2x 1728x3456 space) ----------
@@ -662,52 +727,67 @@ function extractHairLayers() {
     }
   }
 
-  // C. Split frontHairClean into:
-  //    - 3 overlapping zero-seam bangs strands: hair_bangs_R, hair_bangs (center+crown), hair_bangs_L
-  //    - 2-segment side bob hair + tips: hair_side_R + hair_side_R_tip, hair_side_L + hair_side_L_tip
-  for (let y = 58 * SCALE; y <= 406 * SCALE; y++) {
-    const ly = y / SCALE;
-    const splitL = interpPiecewise(ly, [
-      [152, 344], [176, 360], [205, 368], [236, 376], [252, 420],
-    ]);
-    const splitR = LOGICAL_W - splitL;
-
-    for (let x = 285 * SCALE; x <= 585 * SCALE; x++) {
-      const i = (y * W + x) * 4;
-      const a = frontHairClean.data[i + 3];
-      if (a === 0) continue;
-      const lx = x / SCALE;
-      const r = frontHairClean.data[i], g = frontHairClean.data[i + 1], b = frontHairClean.data[i + 2];
-
-      // Total bangs weight bw
-      let bw = 0;
-      if (ly <= 156) {
-        bw = 1;
-      } else if (ly <= 248 && lx >= splitL - 8 && lx <= splitR + 8) {
-        const feL = smoothstep(splitL - 8, splitL + 4, lx);
-        const feR = 1 - smoothstep(splitR - 4, splitR + 8, lx);
-        const yMix = smoothstep(156, 178, ly);
-        bw = 1 * (1 - yMix) + feL * feR * yMix;
+  // C. Front Bangs & Side Bob Hair:
+  //    Prefer dedicated native NB3 layers (hair_bangs_only.png & hair_sides_only.png) when present for
+  //    true zero-seam independent bangs vs side-bob sway!
+  if (hairBangsOnlyExtra && hairSidesOnlyExtra) {
+    cleanHairWhitePockets(hairBangsOnlyExtra);
+    cleanHairWhitePockets(hairSidesOnlyExtra);
+    hairBangsOnlyExtra.data.copy(bangsC.data);
+    for (let y = 0; y < SRC_H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const a = hairSidesOnlyExtra.data[i + 3];
+        if (a === 0) continue;
+        const dst = x < 432 * SCALE ? sideR : sideL;
+        dst.data[i] = hairSidesOnlyExtra.data[i];
+        dst.data[i + 1] = hairSidesOnlyExtra.data[i + 1];
+        dst.data[i + 2] = hairSidesOnlyExtra.data[i + 2];
+        dst.data[i + 3] = a;
       }
+    }
+  } else {
+    for (let y = 58 * SCALE; y <= 406 * SCALE; y++) {
+      const ly = y / SCALE;
+      const splitL = interpPiecewise(ly, [
+        [152, 344], [176, 360], [205, 368], [236, 376], [252, 420],
+      ]);
+      const splitR = LOGICAL_W - splitL;
 
-      if (bw > 0.01) {
-        // Unified continuous bangs mesh (zero mid-bangs split seams when swaying at any angle!)
-        setPx(bangsC, x, y, r, g, b, a * bw);
-      }
+      for (let x = 285 * SCALE; x <= 585 * SCALE; x++) {
+        const i = (y * W + x) * 4;
+        const a = frontHairClean.data[i + 3];
+        if (a === 0) continue;
+        const lx = x / SCALE;
+        const r = frontHairClean.data[i], g = frontHairClean.data[i + 1], b = frontHairClean.data[i + 2];
 
-      // Unified continuous side bob hair (zero mid-bob horizontal shear seams when swaying!)
-      if (lx < 432 && ly >= 132) {
-        const rootFade = smoothstep(132, 162, ly);
-        const sideWeight = ly >= 242 ? 1.0 : 1 - smoothstep(splitL - 2, splitL + 10, lx);
-        const sw = rootFade * sideWeight;
-        if (sw > 0.01) setPx(sideR, x, y, r, g, b, a * sw);
-      }
+        let bw = 0;
+        if (ly <= 156) {
+          bw = 1;
+        } else if (ly <= 248 && lx >= splitL - 8 && lx <= splitR + 8) {
+          const feL = smoothstep(splitL - 8, splitL + 4, lx);
+          const feR = 1 - smoothstep(splitR - 4, splitR + 8, lx);
+          const yMix = smoothstep(156, 178, ly);
+          bw = 1 * (1 - yMix) + feL * feR * yMix;
+        }
 
-      if (lx >= 432 && ly >= 132) {
-        const rootFade = smoothstep(132, 162, ly);
-        const sideWeight = ly >= 242 ? 1.0 : smoothstep(splitR - 10, splitR + 2, lx);
-        const sw = rootFade * sideWeight;
-        if (sw > 0.01) setPx(sideL, x, y, r, g, b, a * sw);
+        if (bw > 0.01) {
+          setPx(bangsC, x, y, r, g, b, a * bw);
+        }
+
+        if (lx < 432 && ly >= 132) {
+          const rootFade = smoothstep(132, 162, ly);
+          const sideWeight = ly >= 242 ? 1.0 : 1 - smoothstep(splitL - 2, splitL + 10, lx);
+          const sw = rootFade * sideWeight;
+          if (sw > 0.01) setPx(sideR, x, y, r, g, b, a * sw);
+        }
+
+        if (lx >= 432 && ly >= 132) {
+          const rootFade = smoothstep(132, 162, ly);
+          const sideWeight = ly >= 242 ? 1.0 : smoothstep(splitR - 10, splitR + 2, lx);
+          const sw = rootFade * sideWeight;
+          if (sw > 0.01) setPx(sideL, x, y, r, g, b, a * sw);
+        }
       }
     }
   }
@@ -764,15 +844,19 @@ function extractBodyLayers() {
   const jacketTorso = createEmpty(W, H);
   const collarFront = createEmpty(W, H);
 
-  // A. body_inner: Native NB3 extended neck + bare collarbones + seamless torso backing (zero y=368..375 notch!)
-  for (let y = 310 * SCALE; y <= 710 * SCALE; y++) {
-    const ly = y / SCALE;
-    const lxMin = ly < 360 ? 365 : interpPiecewise(ly, BODICE_LEFT_PTS) + 4;
-    const lxMax = ly < 360 ? 499 : interpPiecewise(ly, BODICE_RIGHT_PTS) - 4;
-    for (let x = Math.floor(lxMin * SCALE); x <= Math.ceil(lxMax * SCALE); x++) {
-      const [r, g, b, a] = getPx(cleanBody, x, y);
-      if (a < 8) continue;
-      setPx(bodyInner, x, y, r, g, b, a);
+  // A. body_inner: Prefer dedicated native NB3 neck_chest_clean.png for seamless neck/collarbones!
+  if (neckChestCleanExtra) {
+    neckChestCleanExtra.data.copy(bodyInner.data);
+  } else {
+    for (let y = 310 * SCALE; y <= 710 * SCALE; y++) {
+      const ly = y / SCALE;
+      const lxMin = ly < 360 ? 365 : interpPiecewise(ly, BODICE_LEFT_PTS) + 4;
+      const lxMax = ly < 360 ? 499 : interpPiecewise(ly, BODICE_RIGHT_PTS) - 4;
+      for (let x = Math.floor(lxMin * SCALE); x <= Math.ceil(lxMax * SCALE); x++) {
+        const [r, g, b, a] = getPx(cleanBody, x, y);
+        if (a < 8) continue;
+        setPx(bodyInner, x, y, r, g, b, a);
+      }
     }
   }
 
@@ -974,149 +1058,182 @@ function extractBodyLayers() {
     }
   }
 
-  // B. Independent arms & cold-shoulder sleeves (arm_R = viewer left, arm_L = viewer right)
-  // No gap at y=638..684: keep full inner sleeve cuff + generous overlap tucked behind jacket_torso!
-  for (let y = 376 * SCALE; y <= 944 * SCALE; y++) {
-    const ly = y / SCALE;
-    const bodyL = (ly <= 684 ? interpPiecewise(ly, BODICE_LEFT_PTS) + 4 : interpPiecewise(ly, SKIRT_LEFT_GAP_PTS) - 2) * SCALE;
-    const bodyR = (ly <= 684 ? interpPiecewise(ly, BODICE_RIGHT_PTS) - 4 : interpPiecewise(ly, SKIRT_RIGHT_GAP_PTS) + 2) * SCALE;
-
-    for (let x = 70 * SCALE; x <= Math.ceil(bodyL + 2 * SCALE); x++) {
-      const [r, g, b, a] = getPx(cleanBody, x, y);
-      if (a < 8) continue;
-      const w = x <= bodyL - SCALE ? 1 : clamp(1 - (x - (bodyL - SCALE)) / (3 * SCALE), 0, 1);
-      if (w > 0.01) setPx(armR, x, y, r, g, b, a * w);
-    }
-
-    for (let x = Math.floor(bodyR - 2 * SCALE); x <= 794 * SCALE; x++) {
-      const [r, g, b, a] = getPx(cleanBody, x, y);
-      if (a < 8) continue;
-      const w = x >= bodyR + SCALE ? 1 : clamp(1 - (bodyR + SCALE - x) / (3 * SCALE), 0, 1);
-      if (w > 0.01) setPx(armL, x, y, r, g, b, a * w);
-    }
-  }
-
-  // +16px (logical) shoulder/sleeve underlap tucked behind jacket_torso so arm swing never shows a gap!
-  for (let y = 398 * SCALE; y <= 665 * SCALE; y++) {
-    const ly = y / SCALE;
-    const bodyL = Math.floor(interpPiecewise(ly, BODICE_LEFT_PTS) * SCALE);
-    const bodyR = Math.ceil(interpPiecewise(ly, BODICE_RIGHT_PTS) * SCALE);
-    const [lr, lg, lb, la] = getPx(armR, bodyL - 6 * SCALE, y);
-    if (la > 180) {
-      for (let dx = 0; dx <= 16 * SCALE; dx++) {
-        const x = bodyL - 2 * SCALE + dx;
-        const fade = clamp(1 - (dx / SCALE - 10) / 7, 0, 1);
-        if (armR.data[(y * W + x) * 4 + 3] < 200) setPx(armR, x, y, lr, lg, lb, 255 * fade);
+  // B. Independent arms & cold-shoulder sleeves: prefer dedicated native NB3 arms_clean.png!
+  if (armsCleanExtra) {
+    for (let y = 0; y < SRC_H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4;
+        const a = armsCleanExtra.data[i + 3];
+        if (a === 0) continue;
+        const dst = x < 432 * SCALE ? armR : armL;
+        dst.data[i] = armsCleanExtra.data[i];
+        dst.data[i + 1] = armsCleanExtra.data[i + 1];
+        dst.data[i + 2] = armsCleanExtra.data[i + 2];
+        dst.data[i + 3] = a;
       }
     }
-    const [rr, rg, rb, ra] = getPx(armL, bodyR + 6 * SCALE, y);
-    if (ra > 180) {
-      for (let dx = 0; dx <= 16 * SCALE; dx++) {
-        const x = bodyR + 2 * SCALE - dx;
-        const fade = clamp(1 - (dx / SCALE - 10) / 7, 0, 1);
-        if (armL.data[(y * W + x) * 4 + 3] < 200) setPx(armL, x, y, rr, rg, rb, 255 * fade);
+  } else {
+    for (let y = 376 * SCALE; y <= 944 * SCALE; y++) {
+      const ly = y / SCALE;
+      const bodyL = (ly <= 684 ? interpPiecewise(ly, BODICE_LEFT_PTS) + 4 : interpPiecewise(ly, SKIRT_LEFT_GAP_PTS) - 2) * SCALE;
+      const bodyR = (ly <= 684 ? interpPiecewise(ly, BODICE_RIGHT_PTS) - 4 : interpPiecewise(ly, SKIRT_RIGHT_GAP_PTS) + 2) * SCALE;
+
+      for (let x = 70 * SCALE; x <= Math.ceil(bodyL + 2 * SCALE); x++) {
+        const [r, g, b, a] = getPx(cleanBody, x, y);
+        if (a < 8) continue;
+        const w = x <= bodyL - SCALE ? 1 : clamp(1 - (x - (bodyL - SCALE)) / (3 * SCALE), 0, 1);
+        if (w > 0.01) setPx(armR, x, y, r, g, b, a * w);
+      }
+
+      for (let x = Math.floor(bodyR - 2 * SCALE); x <= 794 * SCALE; x++) {
+        const [r, g, b, a] = getPx(cleanBody, x, y);
+        if (a < 8) continue;
+        const w = x >= bodyR + SCALE ? 1 : clamp(1 - (bodyR + SCALE - x) / (3 * SCALE), 0, 1);
+        if (w > 0.01) setPx(armL, x, y, r, g, b, a * w);
       }
     }
-  }
-
-  // C. Independent pleated skirt (skirt_pleated) clipped EXACTLY to skirtHemClean[x] — ZERO thigh ticks!
-  for (let y = 668 * SCALE; y <= 1020 * SCALE; y++) {
-    const ly = y / SCALE;
-    const limL = (ly <= 684 ? interpPiecewise(ly, BODICE_LEFT_PTS) - 2 : interpPiecewise(ly, SKIRT_LEFT_GAP_PTS)) * SCALE;
-    const limR = (ly <= 684 ? interpPiecewise(ly, BODICE_RIGHT_PTS) + 2 : interpPiecewise(ly, SKIRT_RIGHT_GAP_PTS)) * SCALE;
-    for (let x = Math.floor(limL); x <= Math.ceil(limR); x++) {
-      const lx = x / SCALE;
-      const wy = waistYLogical(lx);
-      if (ly < wy - 12) continue;
-      if (y > 900 * SCALE && (skirtHemClean[x] === 0 || y > skirtHemClean[x] + 1)) continue;
-      const [r, g, b, a] = getPx(cleanBody, x, y);
-      if (a < 8) continue;
-      if (ly > 960) {
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        if (lum > 140 && r > 165) continue;
+    for (let y = 398 * SCALE; y <= 665 * SCALE; y++) {
+      const ly = y / SCALE;
+      const bodyL = Math.floor(interpPiecewise(ly, BODICE_LEFT_PTS) * SCALE);
+      const bodyR = Math.ceil(interpPiecewise(ly, BODICE_RIGHT_PTS) * SCALE);
+      const [lr, lg, lb, la] = getPx(armR, bodyL - 6 * SCALE, y);
+      if (la > 180) {
+        for (let dx = 0; dx <= 16 * SCALE; dx++) {
+          const x = bodyL - 2 * SCALE + dx;
+          const fade = clamp(1 - (dx / SCALE - 10) / 7, 0, 1);
+          if (armR.data[(y * W + x) * 4 + 3] < 200) setPx(armR, x, y, lr, lg, lb, 255 * fade);
+        }
       }
-      if (ly >= wy + 4) {
-        setPx(skirtPleated, x, y, r, g, b, a);
-      } else {
-        const [sr, sg, sb, sa] = getPx(cleanBody, x, Math.round((wy + 14) * SCALE));
-        if (sa > 150) {
-          const fade = smoothstep(wy - 12, wy - 5, ly);
-          setPx(skirtPleated, x, y, sr, sg, sb, 255 * fade);
+      const [rr, rg, rb, ra] = getPx(armL, bodyR + 6 * SCALE, y);
+      if (ra > 180) {
+        for (let dx = 0; dx <= 16 * SCALE; dx++) {
+          const x = bodyR + 2 * SCALE - dx;
+          const fade = clamp(1 - (dx / SCALE - 10) / 7, 0, 1);
+          if (armL.data[(y * W + x) * 4 + 3] < 200) setPx(armL, x, y, rr, rg, rb, 255 * fade);
         }
       }
     }
   }
 
-  // D. Sailor cold-shoulder blouse (jacket_torso) + separated sailor collar V-flap (collar_front)
-  const bodiceFull = createEmpty(W, H);
-  for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
-    const ly = y / SCALE;
-    const lxMin = interpPiecewise(ly, BODICE_LEFT_PTS);
-    const lxMax = interpPiecewise(ly, BODICE_RIGHT_PTS);
-    for (let x = Math.floor((lxMin - 4) * SCALE); x <= Math.ceil((lxMax + 4) * SCALE); x++) {
-      const lx = x / SCALE;
-      const wy = waistYLogical(lx) + 12;
-      if (ly > wy + 2) continue;
-      const [r, g, b, a] = getPx(cleanBody, x, y);
-      if (a < 8) continue;
-      if (ly < 448) {
-        const vHalfW = ly < 372 ? 32 : Math.max(0, (446 - ly) * 0.66);
-        if (Math.abs(lx - 432) < vHalfW) {
+  // C. Independent pleated skirt: prefer dedicated native NB3 skirt_clean.png!
+  if (skirtCleanExtra) {
+    skirtCleanExtra.data.copy(skirtPleated.data);
+  } else {
+    for (let y = 668 * SCALE; y <= 1020 * SCALE; y++) {
+      const ly = y / SCALE;
+      const limL = (ly <= 684 ? interpPiecewise(ly, BODICE_LEFT_PTS) - 2 : interpPiecewise(ly, SKIRT_LEFT_GAP_PTS)) * SCALE;
+      const limR = (ly <= 684 ? interpPiecewise(ly, BODICE_RIGHT_PTS) + 2 : interpPiecewise(ly, SKIRT_RIGHT_GAP_PTS)) * SCALE;
+      for (let x = Math.floor(limL); x <= Math.ceil(limR); x++) {
+        const lx = x / SCALE;
+        const wy = waistYLogical(lx);
+        if (ly < wy - 12) continue;
+        if (y > 900 * SCALE && (skirtHemClean[x] === 0 || y > skirtHemClean[x] + 1)) continue;
+        const [r, g, b, a] = getPx(cleanBody, x, y);
+        if (a < 8) continue;
+        if (ly > 960) {
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-          if (lum > 115 && r > b) continue;
+          if (lum > 140 && r > 165) continue;
         }
-        if (ly < 366 && Math.abs(lx - 432) < 34) continue;
-      }
-      const edgeL = smoothstep(lxMin - 4, lxMin + 1, lx);
-      const edgeR = 1 - smoothstep(lxMax - 1, lxMax + 4, lx);
-      const edgeB = 1 - smoothstep(wy - 1, wy + 2, ly);
-      const w = edgeL * edgeR * edgeB;
-      if (w > 0.01) setPx(bodiceFull, x, y, r, g, b, a * w);
-    }
-  }
-
-  // Extract collar_front (dark navy sailor collar + cyan stripe) via connected component in y=358..485,
-  // excluding the center vertical button placket below the V-notch (|lx-432|<=15, ly>462)!
-  const collarMask = new Uint8Array(W * H);
-  const colX0 = 310 * SCALE, colX1 = 554 * SCALE, colY0 = 358 * SCALE, colY1 = 486 * SCALE;
-  for (let y = colY0; y <= colY1; y++) {
-    const ly = y / SCALE;
-    for (let x = colX0; x <= colX1; x++) {
-      const lx = x / SCALE;
-      // Exclude center vertical placket below V-point
-      if (Math.abs(lx - 432) <= 15 && ly > 463) continue;
-      // Smoothly feather outer cold-shoulder strap wings below collar hem (zero hard 1px notch!)
-      const absDx = Math.abs(lx - 432);
-      const outerCutY = 448 + clamp((absDx - 82) * 0.45, 0, 26);
-      if (absDx > 98 && ly > outerCutY + 4) continue;
-      const wingFeather =
-        absDx > 88 && ly > outerCutY - 6
-          ? 1 - smoothstep(88, 98, absDx) * smoothstep(outerCutY - 6, outerCutY + 4, ly)
-          : 1;
-      const i = (y * W + x) * 4;
-      const r = bodiceFull.data[i], g = bodiceFull.data[i + 1], b = bodiceFull.data[i + 2], a = bodiceFull.data[i + 3];
-      if (a < 25) continue;
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const isBlue = b - r > 24 && b > 95;
-      const isDarkCollar = lum < 135 && !(r > b + 28 && lum > 95);
-      if ((isBlue || isDarkCollar) && wingFeather > 0.02) {
-        collarMask[y * W + x] = 1;
-        setPx(collarFront, x, y, r, g, b, a * wingFeather);
+        if (ly >= wy + 4) {
+          setPx(skirtPleated, x, y, r, g, b, a);
+        } else {
+          const [sr, sg, sb, sa] = getPx(cleanBody, x, Math.round((wy + 14) * SCALE));
+          if (sa > 150) {
+            const fade = smoothstep(wy - 12, wy - 5, ly);
+            setPx(skirtPleated, x, y, sr, sg, sb, 255 * fade);
+          }
+        }
       }
     }
   }
-  keepLargestComponent(collarFront, colX0, colY0, colX1, colY1, 30);
 
-  // Build jacketTorso = bodiceFull intact along all outer collar & shoulder-strap boundaries (0.00px seam!),
-  // only softly transitioning deep interior V-flap backing where collar_front sits solidly above it.
-  for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
-    const ly = y / SCALE;
-    for (let x = 290 * SCALE; x <= 574 * SCALE; x++) {
-      const lx = x / SCALE;
-      const i = (y * W + x) * 4;
-      const a = bodiceFull.data[i + 3];
-      if (a === 0) continue;
-      setPx(jacketTorso, x, y, bodiceFull.data[i], bodiceFull.data[i + 1], bodiceFull.data[i + 2], a);
+  // D. Sailor cold-shoulder blouse (jacket_torso) + dedicated sailor collar V-flap (collar_front):
+  //    Prefer native NB3 blouse_clean.png & collar_front.png when present!
+  const bodiceFull = createEmpty(W, H);
+  if (blouseCleanExtra && collarFrontExtra) {
+    blouseCleanExtra.data.copy(jacketTorso.data);
+    // Open the upper sailor collar V-notch (y=360..448) so bare collarbones from neck_chest_clean.png
+    // show cleanly inside the V-opening (matching Axia Aoi.png), while keeping 100% of the blouse under the collar flaps!
+    for (let y = 360 * SCALE; y <= 452 * SCALE; y++) {
+      const ly = y / SCALE;
+      const vHalfW = ly < 372 ? 42 : Math.max(0, (448 - ly) * 0.68);
+      if (vHalfW <= 0.5) continue;
+      for (let x = Math.floor((432 - vHalfW - 4) * SCALE); x <= Math.ceil((432 + vHalfW + 4) * SCALE); x++) {
+        const lx = x / SCALE;
+        const dist = Math.abs(lx - 432);
+        const keep = smoothstep(vHalfW - 2, vHalfW + 3, dist);
+        if (keep < 0.999) {
+          const i = (y * W + x) * 4;
+          const na = Math.round(jacketTorso.data[i + 3] * keep);
+          jacketTorso.data[i + 3] = na;
+          if (na === 0) {
+            jacketTorso.data[i] = 0; jacketTorso.data[i + 1] = 0; jacketTorso.data[i + 2] = 0;
+          }
+        }
+      }
+    }
+    collarFrontExtra.data.copy(collarFront.data);
+    jacketTorso.data.copy(bodiceFull.data);
+  } else {
+    for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
+      const ly = y / SCALE;
+      const lxMin = interpPiecewise(ly, BODICE_LEFT_PTS);
+      const lxMax = interpPiecewise(ly, BODICE_RIGHT_PTS);
+      for (let x = Math.floor((lxMin - 4) * SCALE); x <= Math.ceil((lxMax + 4) * SCALE); x++) {
+        const lx = x / SCALE;
+        const wy = waistYLogical(lx) + 12;
+        if (ly > wy + 2) continue;
+        const [r, g, b, a] = getPx(cleanBody, x, y);
+        if (a < 8) continue;
+        if (ly < 448) {
+          const vHalfW = ly < 372 ? 32 : Math.max(0, (446 - ly) * 0.66);
+          if (Math.abs(lx - 432) < vHalfW) {
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            if (lum > 115 && r > b) continue;
+          }
+          if (ly < 366 && Math.abs(lx - 432) < 34) continue;
+        }
+        const edgeL = smoothstep(lxMin - 4, lxMin + 1, lx);
+        const edgeR = 1 - smoothstep(lxMax - 1, lxMax + 4, lx);
+        const edgeB = 1 - smoothstep(wy - 1, wy + 2, ly);
+        const w = edgeL * edgeR * edgeB;
+        if (w > 0.01) setPx(bodiceFull, x, y, r, g, b, a * w);
+      }
+    }
+    const collarMask = new Uint8Array(W * H);
+    const colX0 = 310 * SCALE, colX1 = 554 * SCALE, colY0 = 358 * SCALE, colY1 = 486 * SCALE;
+    for (let y = colY0; y <= colY1; y++) {
+      const ly = y / SCALE;
+      for (let x = colX0; x <= colX1; x++) {
+        const lx = x / SCALE;
+        if (Math.abs(lx - 432) <= 15 && ly > 463) continue;
+        const absDx = Math.abs(lx - 432);
+        const outerCutY = 448 + clamp((absDx - 82) * 0.45, 0, 26);
+        if (absDx > 98 && ly > outerCutY + 4) continue;
+        const wingFeather =
+          absDx > 88 && ly > outerCutY - 6
+            ? 1 - smoothstep(88, 98, absDx) * smoothstep(outerCutY - 6, outerCutY + 4, ly)
+            : 1;
+        const i = (y * W + x) * 4;
+        const r = bodiceFull.data[i], g = bodiceFull.data[i + 1], b = bodiceFull.data[i + 2], a = bodiceFull.data[i + 3];
+        if (a < 25) continue;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const isBlue = b - r > 24 && b > 95;
+        const isDarkCollar = lum < 135 && !(r > b + 28 && lum > 95);
+        if ((isBlue || isDarkCollar) && wingFeather > 0.02) {
+          collarMask[y * W + x] = 1;
+          setPx(collarFront, x, y, r, g, b, a * wingFeather);
+        }
+      }
+    }
+    keepLargestComponent(collarFront, colX0, colY0, colX1, colY1, 30);
+    for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
+      for (let x = 290 * SCALE; x <= 574 * SCALE; x++) {
+        const i = (y * W + x) * 4;
+        const a = bodiceFull.data[i + 3];
+        if (a === 0) continue;
+        setPx(jacketTorso, x, y, bodiceFull.data[i], bodiceFull.data[i + 1], bodiceFull.data[i + 2], a);
+      }
     }
   }
 

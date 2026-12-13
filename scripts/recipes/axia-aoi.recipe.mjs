@@ -1058,7 +1058,8 @@ function extractBodyLayers() {
     }
   }
 
-  // B. Independent arms & cold-shoulder sleeves: prefer dedicated native NB3 arms_clean.png!
+  // B. Independent arms & cold-shoulder sleeves: prefer dedicated native NB3 arms_clean.png
+  //    PLUS +24px inward sleeve/shoulder underlap tucked behind jacket_torso so ParamArmL/R = ±1.0 NEVER shows a gap!
   if (armsCleanExtra) {
     for (let y = 0; y < SRC_H; y++) {
       for (let x = 0; x < W; x++) {
@@ -1070,6 +1071,43 @@ function extractBodyLayers() {
         dst.data[i + 1] = armsCleanExtra.data[i + 1];
         dst.data[i + 2] = armsCleanExtra.data[i + 2];
         dst.data[i + 3] = a;
+      }
+    }
+    // Extend inner puff-sleeve & shoulder backing +26 logical px inward behind jacket_torso (stopping cleanly above dark cuff at y=608!)
+    for (let y = 390 * SCALE; y <= 608 * SCALE; y++) {
+      // Right arm (viewer left): find rightmost opaque pixel of armR on this row
+      let maxRx = -1;
+      for (let x = 420 * SCALE; x >= 240 * SCALE; x--) {
+        if (armR.data[(y * W + x) * 4 + 3] > 210) { maxRx = x; break; }
+      }
+      if (maxRx > 0) {
+        const sampleX = Math.max(0, maxRx - 6 * SCALE);
+        const [lr, lg, lb, la] = getPx(armR, sampleX, y);
+        if (la > 200) {
+          for (let dx = 1; dx <= 28 * SCALE; dx++) {
+            const tx = maxRx + dx;
+            if (tx >= 430 * SCALE) break;
+            const fade = clamp(1 - (dx / SCALE - 20) / 8, 0, 1);
+            if (armR.data[(y * W + tx) * 4 + 3] < 220) setPx(armR, tx, y, lr, lg, lb, 255 * fade);
+          }
+        }
+      }
+      // Left arm (viewer right): find leftmost opaque pixel of armL on this row
+      let minLx = -1;
+      for (let x = 444 * SCALE; x <= 624 * SCALE; x++) {
+        if (armL.data[(y * W + x) * 4 + 3] > 210) { minLx = x; break; }
+      }
+      if (minLx > 0) {
+        const sampleX = Math.min(W - 1, minLx + 6 * SCALE);
+        const [rr, rg, rb, ra] = getPx(armL, sampleX, y);
+        if (ra > 200) {
+          for (let dx = 1; dx <= 28 * SCALE; dx++) {
+            const tx = minLx - dx;
+            if (tx <= 434 * SCALE) break;
+            const fade = clamp(1 - (dx / SCALE - 20) / 8, 0, 1);
+            if (armL.data[(y * W + tx) * 4 + 3] < 220) setPx(armL, tx, y, rr, rg, rb, 255 * fade);
+          }
+        }
       }
     }
   } else {
@@ -1152,11 +1190,11 @@ function extractBodyLayers() {
   const bodiceFull = createEmpty(W, H);
   if (blouseCleanExtra && collarFrontExtra) {
     blouseCleanExtra.data.copy(jacketTorso.data);
-    // Open the upper sailor collar V-notch (y=360..448) so bare collarbones from neck_chest_clean.png
-    // show cleanly inside the V-opening (matching Axia Aoi.png), while keeping 100% of the blouse under the collar flaps!
-    for (let y = 360 * SCALE; y <= 452 * SCALE; y++) {
+    // Fully open the sailor collar V-notch (y=360..460) wide enough that the blouse neckline sits
+    // cleanly behind the dark-navy sailor collar flaps — leaving ONLY bare neck/collarbone skin visible inside the V!
+    for (let y = 360 * SCALE; y <= 464 * SCALE; y++) {
       const ly = y / SCALE;
-      const vHalfW = ly < 372 ? 42 : Math.max(0, (448 - ly) * 0.68);
+      const vHalfW = ly < 372 ? 58 : Math.max(0, (460 - ly) * 0.88);
       if (vHalfW <= 0.5) continue;
       for (let x = Math.floor((432 - vHalfW - 4) * SCALE); x <= Math.ceil((432 + vHalfW + 4) * SCALE); x++) {
         const lx = x / SCALE;
@@ -2124,14 +2162,19 @@ try {
         let keep = false;
         if (kind === 'mic') {
           // Keep ONLY foreground mic head, mic shaft, left hand, and raised right hand/forearm!
-          // Completely exclude bare shoulders & shoulder straps (handled by pose_mic_back behind collar_front!).
+          // Strictly exclude dark shoulder straps & bare upper shoulders (pose_mic_back renders them behind collar_front!).
           const leftBound = interpPiecewise(ly, [
-            [340, 362], [405, 358], [418, 344], [435, 326], [465, 300], [520, 275],
+            [340, 362], [405, 358], [420, 348], [442, 336], [468, 306], [520, 275],
           ]);
           const rightBound = interpPiecewise(ly, [
-            [340, 498], [405, 504], [418, 514], [435, 526], [465, 550], [520, 575],
+            [340, 498], [405, 502], [420, 508], [442, 518], [468, 546], [520, 575],
           ]);
-          keep = lx >= leftBound && lx <= rightBound;
+          const pr = srcPng.data[idx], pg = srcPng.data[idx + 1], pb = srcPng.data[idx + 2];
+          const pLum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+          // In the outer collar-wing overlap band (y=375..452), exclude dark shoulder-strap pixels completely
+          const inOuterWing = ly >= 375 && ly <= 452 && (lx < 362 || lx > 500);
+          const isDarkStrap = inOuterWing && pLum < 125 && pb - pr < 24;
+          keep = !isDarkStrap && lx >= leftBound && lx <= rightBound;
         } else if (kind === 'think') {
           // Keep ONLY foreground raised thinking hand & forearm (lx=342..446)!
           const leftBound = interpPiecewise(ly, [

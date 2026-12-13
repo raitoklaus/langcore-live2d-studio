@@ -180,7 +180,8 @@ export function evalMouthCavityVertexInto(
   const centerBell = evalBezierPath1D(u, 0.0, 1.0, 1.0, 0.0);
   const ovalRound = Math.sin(clamp01(v) * Math.PI);
 
-  const baseScaleX = computeMouthBaseScaleX(mouthForm, mouthFunnel, mouthPucker);
+  const lowOpenWidthTaper = 0.60 + 0.40 * smoothstep01(0.04, 0.34, clamp01(mouthOpen));
+  const baseScaleX = computeMouthBaseScaleX(mouthForm, mouthFunnel, mouthPucker) * lowOpenWidthTaper;
   const cornerPinchX = (mouthFunnel * 0.18 + mouthPucker * 0.16) * (1 - 0.45 * ovalRound);
   const trapezoidTaper = smileAmt * (0.08 * (1 - v) - 0.06 * v);
   const localScaleX = Math.max(
@@ -236,7 +237,8 @@ export function evalMouthTeethVertexInto(
   mouthShiftX: number,
   out: Float32Array
 ): void {
-  const baseScaleX = computeMouthBaseScaleX(mouthForm, mouthFunnel, mouthPucker);
+  const lowOpenWidthTaper = 0.60 + 0.40 * smoothstep01(0.04, 0.34, clamp01(mouthOpen));
+  const baseScaleX = computeMouthBaseScaleX(mouthForm, mouthFunnel, mouthPucker) * lowOpenWidthTaper;
   const smileAmt = Math.max(0, mouthForm);
   const edgeBell = evalBezierPath1D(u, 1.0, 0.0, 0.0, 1.0);
   const scaleX = Math.max(0.46, baseScaleX * 0.94 + smileAmt * 0.06);
@@ -267,7 +269,8 @@ export function evalMouthTongueVertexInto(
   mouthShiftX: number,
   out: Float32Array
 ): void {
-  const baseScaleX = computeMouthBaseScaleX(mouthForm, mouthFunnel, mouthPucker);
+  const lowOpenWidthTaper = 0.60 + 0.40 * smoothstep01(0.04, 0.34, clamp01(mouthOpen));
+  const baseScaleX = computeMouthBaseScaleX(mouthForm, mouthFunnel, mouthPucker) * lowOpenWidthTaper;
   const scaleX = Math.max(0.42, baseScaleX * 0.92);
   const scaleY = clampRange(0.28 + mouthOpen * 0.84 + mouthFunnel * 0.14 - mouthPucker * 0.16, 0.22, 1.18);
 

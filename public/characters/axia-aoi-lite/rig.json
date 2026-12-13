@@ -83,7 +83,7 @@
       "bounds": {
         "x": 82,
         "y": 378,
-        "w": 293,
+        "w": 317,
         "h": 564
       },
       "visible": true,
@@ -103,9 +103,9 @@
       "meshRows": 7,
       "src": "./characters/axia-aoi-lite/parts/arm_L.png",
       "bounds": {
-        "x": 489,
+        "x": 465,
         "y": 378,
-        "w": 294,
+        "w": 318,
         "h": 564
       },
       "visible": true,
@@ -347,9 +347,9 @@
       "src": "./characters/axia-aoi-lite/parts/jacket_torso.png",
       "bounds": {
         "x": 303,
-        "y": 377,
+        "y": 380,
         "w": 258,
-        "h": 331
+        "h": 328
       },
       "visible": true,
       "opacity": 1

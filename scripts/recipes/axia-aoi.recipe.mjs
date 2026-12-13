@@ -537,7 +537,9 @@ function extractHairLayers() {
       if (ly < crownY + 4 && lx < 368) {
         const rootFade = lx > 355 ? clamp(1 - (lx - 355) / 13, 0, 1) : 1;
         setPx(ahoge, x, y, frontHairAll.data[i], frontHairAll.data[i + 1], frontHairAll.data[i + 2], a * rootFade);
-        if (rootFade > 0.35) ahogeMask[y * W + x] = 1;
+        // Only erase underlying crown strictly OUTSIDE the crown contour (rootFade == 1, lx <= 355)
+        // so hair_bangs & back_hair stay 100% solid opaque under the ahoge root (zero grey notch!).
+        if (lx <= 355) ahogeMask[y * W + x] = 1;
       }
     }
   }
@@ -689,53 +691,28 @@ function extractHairLayers() {
       }
 
       if (bw > 0.01) {
-        // Porter-Duff zero-bleed 3-strand bangs split:
-        // Front strands (hair_bangs_R / hair_bangs_L) fade in cleanly over ly=138..162, while
-        // the backing layer (hair_bangs) stays 100% OPAQUE (wC=1) until ly>=166 where R/L are already 100% opaque!
-        // Result: a_front + a_back*(1 - a_front) == 1.000 everywhere -> ZERO forehead skin bleed-through!
-        const frontActive = smoothstep(138, 162, ly);
-        const backCutActive = smoothstep(166, 186, ly);
-        const wR = frontActive * (1 - smoothstep(396, 414, lx));
-        const wL = frontActive * smoothstep(450, 468, lx);
-        const cLeft = 1 - backCutActive * (1 - smoothstep(384, 396, lx));
-        const cRight = 1 - backCutActive * smoothstep(468, 480, lx);
-        const wC = Math.min(cLeft, cRight);
-
-        if (wC > 0.01) setPx(bangsC, x, y, r, g, b, a * bw * wC);
-        if (wR > 0.01) setPx(bangsR, x, y, r, g, b, a * bw * wR);
-        if (wL > 0.01) setPx(bangsL, x, y, r, g, b, a * bw * wL);
+        // Unified continuous bangs mesh (zero mid-bangs split seams when swaying at any angle!)
+        setPx(bangsC, x, y, r, g, b, a * bw);
       }
 
-      // Side hair (upper + lower tip split at ly=276..304 with +12px overlap for zero seam)
+      // Unified continuous side bob hair (zero mid-bob horizontal shear seams when swaying!)
       if (lx < 432 && ly >= 132) {
         const rootFade = smoothstep(132, 162, ly);
         const sideWeight = ly >= 242 ? 1.0 : 1 - smoothstep(splitL - 2, splitL + 10, lx);
         const sw = rootFade * sideWeight;
-        if (sw > 0.01) {
-          const upperW = 1 - smoothstep(288, 310, ly);
-          const tipW = smoothstep(274, 298, ly);
-          if (upperW > 0.01) setPx(sideR, x, y, r, g, b, a * sw * upperW);
-          if (tipW > 0.01) setPx(sideRTip, x, y, r, g, b, a * sw * tipW);
-        }
+        if (sw > 0.01) setPx(sideR, x, y, r, g, b, a * sw);
       }
 
       if (lx >= 432 && ly >= 132) {
         const rootFade = smoothstep(132, 162, ly);
         const sideWeight = ly >= 242 ? 1.0 : smoothstep(splitR - 10, splitR + 2, lx);
         const sw = rootFade * sideWeight;
-        if (sw > 0.01) {
-          const upperW = 1 - smoothstep(288, 310, ly);
-          const tipW = smoothstep(274, 298, ly);
-          if (upperW > 0.01) setPx(sideL, x, y, r, g, b, a * sw * upperW);
-          if (tipW > 0.01) setPx(sideLTip, x, y, r, g, b, a * sw * tipW);
-        }
+        if (sw > 0.01) setPx(sideL, x, y, r, g, b, a * sw);
       }
     }
   }
 
-  // D. Layered back hair (hair_back_core + hair_back_R + hair_back_L + hair_back_sheen)
-  //    All 4 use PartRole.HAIR_BACK_STRAND with unified global gv -> zero seam + lush strand lag!
-  //    Also erase ahogeMask cleanly from back hair so ahoge never double-draws!
+  // D. Unified continuous back hair (zero mid-hair split seams when swaying!)
   for (let y = 58 * SCALE; y <= 410 * SCALE; y++) {
     const ly = y / SCALE;
     for (let x = 285 * SCALE; x <= 585 * SCALE; x++) {
@@ -749,28 +726,7 @@ function extractHairLayers() {
       const r = backHairSrc.data[i] * (1 - neckAO);
       const g = backHairSrc.data[i + 1] * (1 - neckAO * 1.05);
       const b = backHairSrc.data[i + 2] * (1 - neckAO * 0.92);
-
-      // Core back hair (full interior behind head + gentle overlap into outer bob curls)
-      const strandActive = smoothstep(185, 225, ly);
-      const outerR = strandActive * (1 - smoothstep(336, 356, lx));
-      const outerL = strandActive * smoothstep(508, 528, lx);
-      const coreLeft = 1 - strandActive * (1 - smoothstep(324, 344, lx));
-      const coreRight = 1 - strandActive * smoothstep(520, 540, lx);
-      const coreW = Math.min(coreLeft, coreRight);
-
-      if (coreW > 0.01) setPx(backCore, x, y, r, g, b, a * coreW);
-      if (outerR > 0.01) setPx(backR, x, y, r, g, b, a * outerR);
-      if (outerL > 0.01) setPx(backL, x, y, r, g, b, a * outerL);
-
-      // Keep hair_back_sheen clean (no artificial specular band inside Region 1 y=114..175)
-      if (ly > 230 && ly < 365) {
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const lowerSheen = Math.exp(-Math.pow((ly - 295) / 28, 2)) * (1 - smoothstep(95, 128, Math.abs(lx - 432)));
-        if (lowerSheen > 0.18 && lum > 88 && a > 180) {
-          const sa = clamp(lowerSheen * smoothstep(88, 130, lum) * 24, 0, 24);
-          if (sa > 3) setPx(backSheen, x, y, Math.min(255, r + 18), Math.min(255, g + 14), Math.min(255, b + 12), sa);
-        }
-      }
+      setPx(backCore, x, y, r, g, b, a);
     }
   }
 
@@ -808,29 +764,15 @@ function extractBodyLayers() {
   const jacketTorso = createEmpty(W, H);
   const collarFront = createEmpty(W, H);
 
-  // A. body_inner: Native NB3 extended neck + bare collarbones + torso backing (trimmed cleanly at hip!)
-  // 1) Entire NB3 extended neck & upper chest skin directly from sheet_body_nohair (y=310..450 logical)
-  for (let y = 310 * SCALE; y <= 450 * SCALE; y++) {
+  // A. body_inner: Native NB3 extended neck + bare collarbones + seamless torso backing (zero y=368..375 notch!)
+  for (let y = 310 * SCALE; y <= 710 * SCALE; y++) {
     const ly = y / SCALE;
-    for (let x = 365 * SCALE; x <= 499 * SCALE; x++) {
+    const lxMin = ly < 360 ? 365 : interpPiecewise(ly, BODICE_LEFT_PTS) + 4;
+    const lxMax = ly < 360 ? 499 : interpPiecewise(ly, BODICE_RIGHT_PTS) - 4;
+    for (let x = Math.floor(lxMin * SCALE); x <= Math.ceil(lxMax * SCALE); x++) {
       const [r, g, b, a] = getPx(cleanBody, x, y);
       if (a < 8) continue;
-      if (ly < 368 || (r > 170 && g > 130)) {
-        setPx(bodyInner, x, y, r, g, b, a);
-      } else {
-        const lx = x / SCALE;
-        if (Math.abs(lx - 432) < 34 && ly < 386) setPx(bodyInner, x, y, r, g, b, a);
-      }
-    }
-  }
-  // 2) Central torso backing behind blouse & waistband (y=375..720 logical, plus hip backing to y=948)
-  for (let y = 375 * SCALE; y <= 710 * SCALE; y++) {
-    const ly = y / SCALE;
-    const lxMin = (interpPiecewise(ly, BODICE_LEFT_PTS) + 4) * SCALE;
-    const lxMax = (interpPiecewise(ly, BODICE_RIGHT_PTS) - 4) * SCALE;
-    for (let x = Math.floor(lxMin); x <= Math.ceil(lxMax); x++) {
-      const [r, g, b, a] = getPx(cleanBody, x, y);
-      if (a > 10) blendOver(bodyInner, x, y, r, g, b, a);
+      setPx(bodyInner, x, y, r, g, b, a);
     }
   }
 
@@ -1033,10 +975,11 @@ function extractBodyLayers() {
   }
 
   // B. Independent arms & cold-shoulder sleeves (arm_R = viewer left, arm_L = viewer right)
+  // No gap at y=638..684: keep full inner sleeve cuff + generous overlap tucked behind jacket_torso!
   for (let y = 376 * SCALE; y <= 944 * SCALE; y++) {
     const ly = y / SCALE;
-    const bodyL = (ly <= 684 ? interpPiecewise(ly, BODICE_LEFT_PTS) - (ly >= 638 ? 10 : 0) : interpPiecewise(ly, SKIRT_LEFT_GAP_PTS) - 2) * SCALE;
-    const bodyR = (ly <= 684 ? interpPiecewise(ly, BODICE_RIGHT_PTS) + (ly >= 638 ? 10 : 0) : interpPiecewise(ly, SKIRT_RIGHT_GAP_PTS) + 2) * SCALE;
+    const bodyL = (ly <= 684 ? interpPiecewise(ly, BODICE_LEFT_PTS) + 4 : interpPiecewise(ly, SKIRT_LEFT_GAP_PTS) - 2) * SCALE;
+    const bodyR = (ly <= 684 ? interpPiecewise(ly, BODICE_RIGHT_PTS) - 4 : interpPiecewise(ly, SKIRT_RIGHT_GAP_PTS) + 2) * SCALE;
 
     for (let x = 70 * SCALE; x <= Math.ceil(bodyL + 2 * SCALE); x++) {
       const [r, g, b, a] = getPx(cleanBody, x, y);
@@ -1054,7 +997,7 @@ function extractBodyLayers() {
   }
 
   // +16px (logical) shoulder/sleeve underlap tucked behind jacket_torso so arm swing never shows a gap!
-  for (let y = 398 * SCALE; y <= 638 * SCALE; y++) {
+  for (let y = 398 * SCALE; y <= 665 * SCALE; y++) {
     const ly = y / SCALE;
     const bodyL = Math.floor(interpPiecewise(ly, BODICE_LEFT_PTS) * SCALE);
     const bodyR = Math.ceil(interpPiecewise(ly, BODICE_RIGHT_PTS) * SCALE);
@@ -1975,15 +1918,21 @@ const liteStageDir = path.join(os.tmpdir(), `axia-aoi-lite-${process.pid}-${Date
 const writer = createDualPackWriter(hdStageDir, liteStageDir, PACK_ID, LITE_PACK_ID);
 
 try {
-  // Layered Back Hair (all PartRole.HAIR_BACK_STRAND -> unified gv, zero seam!)
-  writer.registerPart({ id: 'hair_back_core', name: 'Back Hair Core', nameZh: '后发主干', group: 'hair', png: hair.backCore, pivotPx: [432, 160], meshCols: 14, meshRows: 14 });
-  writer.registerPart({ id: 'hair_back_R', name: 'Back Hair Right Bob Curl', nameZh: '后发右侧外缕', group: 'hair', png: hair.backR, pivotPx: [338, 195], meshCols: 8, meshRows: 12 });
-  writer.registerPart({ id: 'hair_back_L', name: 'Back Hair Left Bob Curl', nameZh: '后发左侧外缕', group: 'hair', png: hair.backL, pivotPx: [526, 195], meshCols: 8, meshRows: 12 });
-  writer.registerPart({ id: 'hair_back_sheen', name: 'Back Hair Specular Sheen', nameZh: '后发光泽带', group: 'hair', png: hair.backSheen, pivotPx: [432, 145], meshCols: 10, meshRows: 6 });
+  // Unified Continuous Back Hair (zero split seams when swaying!)
+  writer.registerPart({ id: 'back_hair', name: 'Back Hair (Bob S-Wave)', nameZh: '后发（栗色短发摆锤）', group: 'hair', png: hair.backCore, pivotPx: [432, 160], meshCols: 16, meshRows: 16 });
 
-  // Arms (behind torso/skirt)
+  // Arms & Back-Layer Swappable Poses (BEHIND torso & sailor collar -> 0% collar cropping!)
   writer.registerPart({ id: 'arm_R', name: 'Right Arm & Cold-Shoulder Sleeve', nameZh: '右臂与露肩泡泡袖', group: 'body', png: body.armR, pivotPx: [316, 444], meshCols: 10, meshRows: 14 });
   writer.registerPart({ id: 'arm_L', name: 'Left Arm & Cold-Shoulder Sleeve', nameZh: '左臂与露肩泡泡袖', group: 'body', png: body.armL, pivotPx: [548, 444], meshCols: 10, meshRows: 14 });
+  if (poseCheer) {
+    writer.registerPart({ id: 'pose_cheer', name: 'Cheer Arm Pose', nameZh: '元气应援手势', group: 'body', png: poseCheer, pivotPx: [432, 460], meshCols: 14, meshRows: 12, visible: false, includeInSanity: false });
+  }
+  if (poseMic) {
+    writer.registerPart({ id: 'pose_mic_back', name: 'Welcome Pose Shoulders (Back)', nameZh: '舞台麦克风肩袖底模', group: 'body', png: poseMic, pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+  }
+  if (poseThink) {
+    writer.registerPart({ id: 'pose_think_back', name: 'Thinking Pose Shoulders (Back)', nameZh: '托腮思考肩袖底模', group: 'body', png: poseThink, pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+  }
 
   // Full-Body Lower Limbs (separated thighs/stockings + Mary-Jane shoes!)
   writer.registerPart({ id: 'leg_R', name: 'Right Thigh & Stocking', nameZh: '右腿与过膝袜', group: 'body', png: body.legR, pivotPx: [364, 920], meshCols: 10, meshRows: 24 });
@@ -2044,77 +1993,58 @@ try {
     writer.registerPart({ id: 'fx_shock', name: 'Shocked Gloom & Sweat Overlay', nameZh: '惊吓阴影与冷汗特效', group: 'face', png: fxShock, pivotPx: [432, 232], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
   }
 
-  // Mask out ONLY upper shoulder-strap pixels on pose_* strictly inside body.collarFront (0px dilation!)
-  // so ZERO shoulder skin outside the collar is ever cut, ZERO collar edge is cropped, and 100% of mic/hands stay intact!
-  function maskPoseUnderSailorCollar(srcPng, kind) {
-    const out = new PNG({ width: W, height: H });
-    out.data.set(srcPng.data);
-    for (let y = 352 * SCALE; y <= 496 * SCALE; y++) {
+  // Extract ONLY foreground hands/mic for front-layer pose_* (since pose_*_back renders 100% of shoulders & straps behind collar_front!)
+  function extractPoseForeground(srcPng, kind) {
+    const out = createEmpty(W, H);
+    for (let y = 330 * SCALE; y <= 760 * SCALE; y++) {
       const ly = y / SCALE;
-      for (let x = 295 * SCALE; x <= 570 * SCALE; x++) {
+      for (let x = 260 * SCALE; x <= 600 * SCALE; x++) {
         const lx = x / SCALE;
         const idx = (y * W + x) * 4;
-        const pa = out.data[idx + 3];
+        const pa = srcPng.data[idx + 3];
         if (pa === 0) continue;
-        const ca = body.collarFront.data[idx + 3];
-        if (ca < 80) continue;
 
-        let erase = false;
-        if (kind === 'cheer') {
-          erase = true;
-        } else if (kind === 'mic') {
-          // Preserve 100% of mic head, mic shaft, left hand, and raised right hand!
-          // Above y=412, erase shoulder straps outside the mic gap; below y=412, ONLY erase dark strap pixels (never skin hands!).
-          const leftStrapMax = interpPiecewise(ly, [
-            [360, 360], [390, 359], [405, 356], [420, 344], [440, 330], [460, 322],
+        let keep = false;
+        if (kind === 'mic') {
+          // Keep ONLY foreground mic head, mic shaft, left hand, and raised right hand/forearm!
+          // Completely exclude bare shoulders & shoulder straps (handled by pose_mic_back behind collar_front!).
+          const leftBound = interpPiecewise(ly, [
+            [340, 362], [405, 358], [418, 344], [435, 326], [465, 300], [520, 275],
           ]);
-          const rightStrapMin = interpPiecewise(ly, [
-            [360, 502], [390, 503], [405, 507], [420, 518], [440, 526], [460, 534],
+          const rightBound = interpPiecewise(ly, [
+            [340, 498], [405, 504], [418, 514], [435, 526], [465, 550], [520, 575],
           ]);
-          const pr = out.data[idx], pg = out.data[idx + 1], pb = out.data[idx + 2];
-          const pLum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
-          const isSkinHand = ly >= 410 && pLum > 145 && pr > pb - 8;
-          erase = !isSkinHand && (lx <= leftStrapMax || lx >= rightStrapMin);
+          keep = lx >= leftBound && lx <= rightBound;
         } else if (kind === 'think') {
-          // Preserve 100% of raised thinking hand & fingers!
-          const leftStrapMax = interpPiecewise(ly, [
-            [360, 362], [395, 362], [415, 357], [435, 351], [455, 340],
+          // Keep ONLY foreground raised thinking hand & forearm (lx=342..446)!
+          const leftBound = interpPiecewise(ly, [
+            [340, 366], [410, 360], [435, 348], [465, 336], [540, 310],
           ]);
-          erase = lx <= leftStrapMax || lx >= 500;
+          keep = lx >= leftBound && lx <= 452;
         }
-        if (erase) {
-          const keepFactor = 1 - smoothstep(80, 200, ca);
-          out.data[idx + 3] = Math.round(pa * keepFactor);
-          if (out.data[idx + 3] === 0) {
-            out.data[idx] = 0; out.data[idx + 1] = 0; out.data[idx + 2] = 0;
-          }
+        if (keep) {
+          out.data[idx] = srcPng.data[idx];
+          out.data[idx + 1] = srcPng.data[idx + 1];
+          out.data[idx + 2] = srcPng.data[idx + 2];
+          out.data[idx + 3] = pa;
         }
       }
     }
     return out;
   }
 
-  // Swappable Arm Poses
-  if (poseCheer) {
-    writer.registerPart({ id: 'pose_cheer', name: 'Cheer Arm Pose', nameZh: '元气应援手势', group: 'body', png: maskPoseUnderSailorCollar(poseCheer, 'cheer'), pivotPx: [432, 460], meshCols: 14, meshRows: 12, visible: false, includeInSanity: false });
-  }
+  // Foreground Swappable Arm Poses (hands & mic IN FRONT of sailor collar; shoulders/straps are on pose_*_back BEHIND collar!)
   if (poseMic) {
-    writer.registerPart({ id: 'pose_mic', name: 'Welcome Mic Arm Pose', nameZh: '舞台麦克风手势', group: 'body', png: maskPoseUnderSailorCollar(poseMic, 'mic'), pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+    writer.registerPart({ id: 'pose_mic', name: 'Welcome Mic Hands (Front)', nameZh: '舞台麦克风双手（前景）', group: 'body', png: extractPoseForeground(poseMic, 'mic'), pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
   }
   if (poseThink) {
-    writer.registerPart({ id: 'pose_think', name: 'Thinking Arm Pose', nameZh: '托腮思考手势', group: 'body', png: maskPoseUnderSailorCollar(poseThink, 'think'), pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+    writer.registerPart({ id: 'pose_think', name: 'Thinking Hand (Front)', nameZh: '托腮思考手势（前景）', group: 'body', png: extractPoseForeground(poseThink, 'think'), pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
   }
 
-  // Multi-Segment Side Bob Hair & Tips (shared parent root + continuous gv -> zero seam!)
-  writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair (Upper)', nameZh: '右侧鬓发上段', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 10, meshRows: 10 });
-  writer.registerPart({ id: 'hair_side_R_tip', name: 'Right Side Bob Tip', nameZh: '右侧鬓发发梢', group: 'hair', png: hair.sideRTip, pivotPx: [336, 286], meshCols: 10, meshRows: 10 });
-  writer.registerPart({ id: 'hair_side_L', name: 'Left Side Bob Hair (Upper)', nameZh: '左侧鬓发上段', group: 'hair', png: hair.sideL, pivotPx: [524, 172], meshCols: 10, meshRows: 10 });
-  writer.registerPart({ id: 'hair_side_L_tip', name: 'Left Side Bob Tip', nameZh: '左侧鬓发发梢', group: 'hair', png: hair.sideLTip, pivotPx: [528, 286], meshCols: 10, meshRows: 10 });
-
-  // 3-Strand Zero-Seam Feathered Bangs + Independent Twin Blue Hairclips + Ahoge
-  writer.registerPart({ id: 'hair_bangs', name: 'Front Bangs Center & Crown', nameZh: '前刘海中缕与顶发', group: 'hair', png: hair.bangsC, pivotPx: [432, 128], meshCols: 14, meshRows: 12 });
-  writer.registerPart({ id: 'hair_bangs_R', name: 'Front Bangs Right Strand', nameZh: '前刘海右缕（独立相位）', group: 'hair', png: hair.bangsR, pivotPx: [384, 148], meshCols: 8, meshRows: 10 });
-  writer.registerPart({ id: 'hair_bangs_L', name: 'Front Bangs Left Strand', nameZh: '前刘海左缕（独立相位）', group: 'hair', png: hair.bangsL, pivotPx: [480, 148], meshCols: 8, meshRows: 10 });
+  // Unified Continuous High-Density Side Bob Hair & Bangs (zero split seams when swaying!) + Independent Clips & Ahoge
+  writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair', nameZh: '右侧鬓发（连体网格）', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 12, meshRows: 18 });
+  writer.registerPart({ id: 'hair_side_L', name: 'Left Side Bob Hair', nameZh: '左侧鬓发（连体网格）', group: 'hair', png: hair.sideL, pivotPx: [524, 172], meshCols: 12, meshRows: 18 });
+  writer.registerPart({ id: 'hair_bangs', name: 'Front Bangs & Crown', nameZh: '前刘海与顶发（连体网格）', group: 'hair', png: hair.bangsC, pivotPx: [432, 128], meshCols: 18, meshRows: 14 });
   writer.registerPart({ id: 'hairclip_top', name: 'Upper Blue Hair Clip', nameZh: '上枚蔚蓝发卡', group: 'accessory', png: hair.clipTop, pivotPx: [362, 170], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'hairclip_bot', name: 'Lower Blue Hair Clip', nameZh: '下枚蔚蓝发卡', group: 'accessory', png: hair.clipBot, pivotPx: [360, 185], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'ahoge', name: 'Top-Left Stray Ahoge', nameZh: '呆毛（高弹物理）', group: 'hair', png: hair.ahoge, pivotPx: [360, 88], meshCols: 6, meshRows: 6 });

@@ -46,89 +46,23 @@
   "canvasHeight": 1728,
   "parts": [
     {
-      "id": "hair_back_core",
-      "name": "Back Hair Core",
-      "nameZh": "后发主干",
+      "id": "back_hair",
+      "name": "Back Hair (Bob S-Wave)",
+      "nameZh": "后发（栗色短发摆锤）",
       "group": "hair",
       "zIndex": 0,
       "pivot": [
         432,
         160
       ],
-      "meshCols": 14,
-      "meshRows": 14,
-      "src": "./characters/axia-aoi/parts/hair_back_core.png",
-      "bounds": {
-        "x": 300,
-        "y": 60,
-        "w": 268,
-        "h": 343
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "hair_back_R",
-      "name": "Back Hair Right Bob Curl",
-      "nameZh": "后发右侧外缕",
-      "group": "hair",
-      "zIndex": 1,
-      "pivot": [
-        338,
-        195
-      ],
-      "meshCols": 8,
-      "meshRows": 12,
-      "src": "./characters/axia-aoi/parts/hair_back_R.png",
+      "meshCols": 16,
+      "meshRows": 16,
+      "src": "./characters/axia-aoi/parts/back_hair.png",
       "bounds": {
         "x": 292,
-        "y": 187,
-        "w": 65,
-        "h": 199
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "hair_back_L",
-      "name": "Back Hair Left Bob Curl",
-      "nameZh": "后发左侧外缕",
-      "group": "hair",
-      "zIndex": 2,
-      "pivot": [
-        526,
-        195
-      ],
-      "meshCols": 8,
-      "meshRows": 12,
-      "src": "./characters/axia-aoi/parts/hair_back_L.png",
-      "bounds": {
-        "x": 508,
-        "y": 187,
-        "w": 67,
-        "h": 204
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "hair_back_sheen",
-      "name": "Back Hair Specular Sheen",
-      "nameZh": "后发光泽带",
-      "group": "hair",
-      "zIndex": 3,
-      "pivot": [
-        432,
-        145
-      ],
-      "meshCols": 10,
-      "meshRows": 6,
-      "src": "./characters/axia-aoi/parts/hair_back_sheen.png",
-      "bounds": {
-        "x": 429,
-        "y": 429,
-        "w": 7,
-        "h": 7
+        "y": 60,
+        "w": 283,
+        "h": 343
       },
       "visible": true,
       "opacity": 1
@@ -138,7 +72,7 @@
       "name": "Right Arm & Cold-Shoulder Sleeve",
       "nameZh": "右臂与露肩泡泡袖",
       "group": "body",
-      "zIndex": 4,
+      "zIndex": 1,
       "pivot": [
         316,
         444
@@ -148,9 +82,9 @@
       "src": "./characters/axia-aoi/parts/arm_R.png",
       "bounds": {
         "x": 82,
-        "y": 383,
+        "y": 381,
         "w": 279,
-        "h": 559
+        "h": 561
       },
       "visible": true,
       "opacity": 1
@@ -160,7 +94,7 @@
       "name": "Left Arm & Cold-Shoulder Sleeve",
       "nameZh": "左臂与露肩泡泡袖",
       "group": "body",
-      "zIndex": 5,
+      "zIndex": 2,
       "pivot": [
         548,
         444
@@ -170,11 +104,77 @@
       "src": "./characters/axia-aoi/parts/arm_L.png",
       "bounds": {
         "x": 504,
-        "y": 383,
+        "y": 382,
         "w": 279,
-        "h": 559
+        "h": 560
       },
       "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "pose_cheer",
+      "name": "Cheer Arm Pose",
+      "nameZh": "元气应援手势",
+      "group": "body",
+      "zIndex": 3,
+      "pivot": [
+        432,
+        460
+      ],
+      "meshCols": 14,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/pose_cheer.png",
+      "bounds": {
+        "x": 106,
+        "y": 295,
+        "w": 614,
+        "h": 486
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
+      "id": "pose_mic_back",
+      "name": "Welcome Pose Shoulders (Back)",
+      "nameZh": "舞台麦克风肩袖底模",
+      "group": "body",
+      "zIndex": 4,
+      "pivot": [
+        432,
+        460
+      ],
+      "meshCols": 12,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/pose_mic_back.png",
+      "bounds": {
+        "x": 213,
+        "y": 349,
+        "w": 438,
+        "h": 349
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
+      "id": "pose_think_back",
+      "name": "Thinking Pose Shoulders (Back)",
+      "nameZh": "托腮思考肩袖底模",
+      "group": "body",
+      "zIndex": 5,
+      "pivot": [
+        432,
+        460
+      ],
+      "meshCols": 12,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/pose_think_back.png",
+      "bounds": {
+        "x": 221,
+        "y": 336,
+        "w": 562,
+        "h": 606
+      },
+      "visible": false,
       "opacity": 1
     },
     {
@@ -1137,33 +1137,11 @@
       "opacity": 1
     },
     {
-      "id": "pose_cheer",
-      "name": "Cheer Arm Pose",
-      "nameZh": "元气应援手势",
+      "id": "pose_mic",
+      "name": "Welcome Mic Hands (Front)",
+      "nameZh": "舞台麦克风双手（前景）",
       "group": "body",
       "zIndex": 49,
-      "pivot": [
-        432,
-        460
-      ],
-      "meshCols": 14,
-      "meshRows": 12,
-      "src": "./characters/axia-aoi/parts/pose_cheer.png",
-      "bounds": {
-        "x": 106,
-        "y": 295,
-        "w": 614,
-        "h": 486
-      },
-      "visible": false,
-      "opacity": 1
-    },
-    {
-      "id": "pose_mic",
-      "name": "Welcome Mic Arm Pose",
-      "nameZh": "舞台麦克风手势",
-      "group": "body",
-      "zIndex": 50,
       "pivot": [
         432,
         460
@@ -1172,20 +1150,20 @@
       "meshRows": 12,
       "src": "./characters/axia-aoi/parts/pose_mic.png",
       "bounds": {
-        "x": 213,
+        "x": 273,
         "y": 349,
-        "w": 438,
-        "h": 349
+        "w": 305,
+        "h": 334
       },
       "visible": false,
       "opacity": 1
     },
     {
       "id": "pose_think",
-      "name": "Thinking Arm Pose",
-      "nameZh": "托腮思考手势",
+      "name": "Thinking Hand (Front)",
+      "nameZh": "托腮思考手势（前景）",
       "group": "body",
-      "zIndex": 51,
+      "zIndex": 50,
       "pivot": [
         432,
         460
@@ -1194,114 +1172,70 @@
       "meshRows": 12,
       "src": "./characters/axia-aoi/parts/pose_think.png",
       "bounds": {
-        "x": 221,
+        "x": 308,
         "y": 336,
-        "w": 562,
-        "h": 606
+        "w": 139,
+        "h": 319
       },
       "visible": false,
       "opacity": 1
     },
     {
       "id": "hair_side_R",
-      "name": "Right Side Bob Hair (Upper)",
-      "nameZh": "右侧鬓发上段",
+      "name": "Right Side Bob Hair",
+      "nameZh": "右侧鬓发（连体网格）",
       "group": "hair",
-      "zIndex": 52,
+      "zIndex": 51,
       "pivot": [
         340,
         172
       ],
-      "meshCols": 10,
-      "meshRows": 10,
+      "meshCols": 12,
+      "meshRows": 18,
       "src": "./characters/axia-aoi/parts/hair_side_R.png",
       "bounds": {
         "x": 287,
         "y": 133,
         "w": 90,
-        "h": 177
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "hair_side_R_tip",
-      "name": "Right Side Bob Tip",
-      "nameZh": "右侧鬓发发梢",
-      "group": "hair",
-      "zIndex": 53,
-      "pivot": [
-        336,
-        286
-      ],
-      "meshCols": 10,
-      "meshRows": 10,
-      "src": "./characters/axia-aoi/parts/hair_side_R_tip.png",
-      "bounds": {
-        "x": 290,
-        "y": 274,
-        "w": 87,
-        "h": 114
+        "h": 255
       },
       "visible": true,
       "opacity": 1
     },
     {
       "id": "hair_side_L",
-      "name": "Left Side Bob Hair (Upper)",
-      "nameZh": "左侧鬓发上段",
+      "name": "Left Side Bob Hair",
+      "nameZh": "左侧鬓发（连体网格）",
       "group": "hair",
-      "zIndex": 54,
+      "zIndex": 52,
       "pivot": [
         524,
         172
       ],
-      "meshCols": 10,
-      "meshRows": 10,
+      "meshCols": 12,
+      "meshRows": 18,
       "src": "./characters/axia-aoi/parts/hair_side_L.png",
       "bounds": {
-        "x": 474,
-        "y": 133,
-        "w": 111,
-        "h": 177
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "hair_side_L_tip",
-      "name": "Left Side Bob Tip",
-      "nameZh": "左侧鬓发发梢",
-      "group": "hair",
-      "zIndex": 55,
-      "pivot": [
-        528,
-        286
-      ],
-      "meshCols": 10,
-      "meshRows": 10,
-      "src": "./characters/axia-aoi/parts/hair_side_L_tip.png",
-      "bounds": {
         "x": 457,
-        "y": 274,
-        "w": 126,
-        "h": 129
+        "y": 133,
+        "w": 128,
+        "h": 270
       },
       "visible": true,
       "opacity": 1
     },
     {
       "id": "hair_bangs",
-      "name": "Front Bangs Center & Crown",
-      "nameZh": "前刘海中缕与顶发",
+      "name": "Front Bangs & Crown",
+      "nameZh": "前刘海与顶发（连体网格）",
       "group": "hair",
-      "zIndex": 56,
+      "zIndex": 53,
       "pivot": [
         432,
         128
       ],
-      "meshCols": 14,
-      "meshRows": 12,
+      "meshCols": 18,
+      "meshRows": 14,
       "src": "./characters/axia-aoi/parts/hair_bangs.png",
       "bounds": {
         "x": 309,
@@ -1313,55 +1247,11 @@
       "opacity": 1
     },
     {
-      "id": "hair_bangs_R",
-      "name": "Front Bangs Right Strand",
-      "nameZh": "前刘海右缕（独立相位）",
-      "group": "hair",
-      "zIndex": 57,
-      "pivot": [
-        384,
-        148
-      ],
-      "meshCols": 8,
-      "meshRows": 10,
-      "src": "./characters/axia-aoi/parts/hair_bangs_R.png",
-      "bounds": {
-        "x": 309,
-        "y": 138,
-        "w": 106,
-        "h": 102
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "hair_bangs_L",
-      "name": "Front Bangs Left Strand",
-      "nameZh": "前刘海左缕（独立相位）",
-      "group": "hair",
-      "zIndex": 58,
-      "pivot": [
-        480,
-        148
-      ],
-      "meshCols": 8,
-      "meshRows": 10,
-      "src": "./characters/axia-aoi/parts/hair_bangs_L.png",
-      "bounds": {
-        "x": 450,
-        "y": 138,
-        "w": 110,
-        "h": 103
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
       "id": "hairclip_top",
       "name": "Upper Blue Hair Clip",
       "nameZh": "上枚蔚蓝发卡",
       "group": "accessory",
-      "zIndex": 59,
+      "zIndex": 54,
       "pivot": [
         362,
         170
@@ -1383,7 +1273,7 @@
       "name": "Lower Blue Hair Clip",
       "nameZh": "下枚蔚蓝发卡",
       "group": "accessory",
-      "zIndex": 60,
+      "zIndex": 55,
       "pivot": [
         360,
         185
@@ -1405,7 +1295,7 @@
       "name": "Top-Left Stray Ahoge",
       "nameZh": "呆毛（高弹物理）",
       "group": "hair",
-      "zIndex": 61,
+      "zIndex": 56,
       "pivot": [
         360,
         88
@@ -1427,7 +1317,7 @@
       "name": "Hype Cyan Sparkles Overlay",
       "nameZh": "高能星光闪耀特效",
       "group": "face",
-      "zIndex": 62,
+      "zIndex": 57,
       "pivot": [
         432,
         240
@@ -1449,7 +1339,7 @@
       "name": "Teasing Anger Vein Overlay",
       "nameZh": "挑逗青筋特效",
       "group": "face",
-      "zIndex": 63,
+      "zIndex": 58,
       "pivot": [
         512,
         150

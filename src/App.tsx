@@ -3101,6 +3101,11 @@ export function App() {
           const shouldShow = spec.partId === posePartId;
           next[posePartId] = { ...(prev[posePartId] ?? { visible: false, opacity: 1 }), visible: shouldShow };
           visPatch[posePartId] = shouldShow;
+          const backPartId = `${posePartId}_back`;
+          if (backPartId in prev || manifestRef.current?.parts.some((p) => p.id === backPartId)) {
+            next[backPartId] = { ...(prev[backPartId] ?? { visible: false, opacity: 1 }), visible: shouldShow };
+            visPatch[backPartId] = shouldShow;
+          }
         }
         const hideForThisPose = new Set(spec.partId ? (spec.hideParts ?? []) : []);
         for (const defaultArmId of allHideParts) {

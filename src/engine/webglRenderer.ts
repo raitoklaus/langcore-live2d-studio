@@ -2306,8 +2306,8 @@ export class Live2DWebGLRenderer {
           break;
         }
         case PartRole.CHEST_ACCESSORY: {
-          x += (u - 0.5) * breath * 2.8;
-          const depthScale = part.isBackLayer ? 0.94 : 1.04;
+          x += (u - 0.5) * breath * 2.2;
+          const depthScale = part.isBackLayer ? 0.94 : 1.1;
           this.evalBodyPointInPlace(x, y, depthScale, true);
           x = this.tmpX;
           y = this.tmpY;

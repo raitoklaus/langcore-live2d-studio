@@ -90,9 +90,11 @@ export function computeMouthBaseScaleX(
 ): number {
   const smileAmt = Math.max(0, mouthForm);
   const frownAmt = Math.max(0, -mouthForm);
+  const roundMax = Math.max(mouthFunnel, mouthPucker);
+  const roundMin = Math.min(mouthFunnel, mouthPucker);
   return clampRange(
-    0.88 + smileAmt * 0.30 - frownAmt * 0.14 - mouthFunnel * 0.34 - mouthPucker * 0.36,
-    0.36,
+    0.88 + smileAmt * 0.30 - frownAmt * 0.10 - roundMax * 0.32 - roundMin * 0.08,
+    0.54,
     1.28
   );
 }

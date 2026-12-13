@@ -15,12 +15,12 @@
       "offsetY": 8
     },
     "eyeGaze": {
-      "irisX": 6.2,
-      "irisUpY": 3.6,
-      "irisDownY": 3.8,
-      "pupilX": 6.2,
-      "pupilUpY": 3.6,
-      "pupilDownY": 3.8,
+      "irisX": 5.8,
+      "irisUpY": 3.4,
+      "irisDownY": 3.6,
+      "pupilX": 7.0,
+      "pupilUpY": 4.1,
+      "pupilDownY": 4.3,
       "highlightMainX": 6.8,
       "highlightMainY": 4.0,
       "highlightSubX": 5.8,
@@ -217,37 +217,37 @@
     "zh-CN": {
       "name": "阿克西亚·葵",
       "studioTitle": "Axia Aoi Studio",
-      "tagline": "蔚蓝水手露肩 · 42 件原生 RGBA 精模",
-      "featureHint": "双蓝发卡、星芒蔚蓝果冻眼与百褶裙物理摆动",
-      "keywords": "阿克西亚 葵 axia aoi 水手服 露肩 发卡 短发 蓝眼 换角色 switch character"
+      "tagline": "全身 2x HD 精模 · 64 部件商业级 Live2D",
+      "featureHint": "全身过膝袜与蓝带玛丽珍鞋、多层瞳核果冻眼、三缕刘海与独立水手领",
+      "keywords": "阿克西亚 葵 axia aoi 全身 水手服 露肩 发卡 短发 蓝眼 2x hd 换角色 switch character"
     },
     "zh-TW": {
       "name": "阿克西亞·葵",
       "studioTitle": "Axia Aoi Studio",
-      "tagline": "蔚藍水手露肩 · 42 件原生 RGBA 精模",
-      "featureHint": "雙藍髮夾、星芒蔚藍果凍眼與百褶裙物理擺動",
-      "keywords": "阿克西亞 葵 axia aoi 水手服 露肩 髮夾 短髮 藍眼 換角色 switch character"
+      "tagline": "全身 2x HD 精模 · 64 部件商業級 Live2D",
+      "featureHint": "全身過膝襪與藍帶瑪麗珍鞋、多層瞳核果凍眼、三縷瀏海與獨立水手領",
+      "keywords": "阿克西亞 葵 axia aoi 全身 水手服 露肩 髮夾 短髮 藍眼 2x hd 換角色 switch character"
     },
     "en": {
       "name": "Axia Aoi",
       "studioTitle": "Axia Aoi Studio",
-      "tagline": "Azure Sailor Cold-Shoulder · 42 Parts",
-      "featureHint": "Twin blue hair clips, glowing cyan jelly eyes & pleated skirt physics",
-      "keywords": "axia aoi sailor cold-shoulder bob hair clips cyan eyes pleated skirt switch character"
+      "tagline": "Full-Body 2x Retina HD · 64-Part Live2D",
+      "featureHint": "Full-body stockings & Mary-Jane shoes, multi-plane jelly eyes, 3-strand bangs & independent sailor collar",
+      "keywords": "axia aoi full body hd 2x sailor cold-shoulder bob hair clips cyan eyes pleated skirt switch character"
     },
     "ja": {
       "name": "アクシア・アオイ",
       "studioTitle": "Axia Aoi Studio",
-      "tagline": "蒼色セーラー肩出し · 42パーツ",
-      "featureHint": "青いヘアピン・蒼いゼリー瞳・プリーツスカート物理連動",
-      "keywords": "アクシア アオイ axia aoi セーラー服 肩出し ヘアピン ボブ キャラ切替"
+      "tagline": "全身 2x HD 精細モデル · 64パーツ",
+      "featureHint": "全身ニーソ＆メリージェーン靴・多層ゼリー瞳・3段前髪＆独立セーラー襟",
+      "keywords": "アクシア アオイ axia aoi 全身 hd 2x セーラー服 肩出し ヘアピン ボブ キャラ切替"
     },
     "ko": {
       "name": "악시아 아오이",
       "studioTitle": "Axia Aoi Studio",
-      "tagline": "아쿠아 세일러 오프숄더 · 42파츠",
-      "featureHint": "파란 헤어핀·아쿠아 젤리 눈동자·플리츠 스커트 물리 연동",
-      "keywords": "악시아 아오이 axia aoi 세일러 오프숄더 헤어핀 단발 캐릭터 전환"
+      "tagline": "전신 2x HD 정밀 모델 · 64파츠",
+      "featureHint": "전신 니삭스·메리제인 슈즈·다층 젤리 눈동자·3분할 앞머리·독립 세일러 칼라",
+      "keywords": "악시아 아오이 axia aoi 전신 hd 2x 세일러 오프숄더 헤어핀 단발 캐릭터 전환"
     }
   }
 }

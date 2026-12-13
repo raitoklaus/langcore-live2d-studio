@@ -17,18 +17,36 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
+const DEFAULT_MAIN_REPO = 'C:\\Users\\ThinkPad\\Documents\\Antigravity\\langcore-live2d-studio';
 
-// Logical canvas stays 864x1152 so all WebGL2 physics/parallax/gaze amplitudes remain 100% native,
-// while every cropped part PNG is emitted at exact 2x Retina resolution (1728x2304)!
+// Full-body logical canvas 864x1728 (extending downward from 864x1152 while keeping ALL top
+// 864x1152 coordinates 100% identical!). Every HD part PNG is emitted at exact 2x Retina (1728x3456),
+// and a companion 1x Mobile Lite pack (axia-aoi-lite) is emitted automatically in the same run.
 const LOGICAL_W = 864;
-const LOGICAL_H = 1152;
+const LOGICAL_H = 1728;
+const SRC_LOGICAL_H = 1152;
 const SCALE = 2;
 const W = LOGICAL_W * SCALE; // 1728
-const H = LOGICAL_H * SCALE; // 2304
+const H = LOGICAL_H * SCALE; // 3456
+const SRC_H = SRC_LOGICAL_H * SCALE; // 2304
 
 const PACK_ID = 'axia-aoi';
-const SRC_DIR = process.env.AXIA_AOI_SRC_DIR || path.join(REPO_ROOT, 'assets-src', 'axia-aoi-2x');
+const LITE_PACK_ID = 'axia-aoi-lite';
+
+const SRC_DIR =
+  process.env.AXIA_AOI_SRC_DIR ||
+  (fs.existsSync(path.join(REPO_ROOT, 'assets-src', 'axia-aoi-2x'))
+    ? path.join(REPO_ROOT, 'assets-src', 'axia-aoi-2x')
+    : path.join(DEFAULT_MAIN_REPO, 'assets-src', 'axia-aoi-2x'));
+
+const REF_PNG_PATH =
+  process.env.AXIA_AOI_REF_PNG ||
+  (fs.existsSync(path.join(REPO_ROOT, 'Axia Aoi.png'))
+    ? path.join(REPO_ROOT, 'Axia Aoi.png')
+    : path.join(DEFAULT_MAIN_REPO, 'Axia Aoi.png'));
+
 const TARGET_DIR = path.join(REPO_ROOT, 'public', 'characters', PACK_ID);
+const LITE_TARGET_DIR = path.join(REPO_ROOT, 'public', 'characters', LITE_PACK_ID);
 const SANITY_PATH = path.join(SRC_DIR, 'sanity_composite_2x.png');
 
 const REQUIRED_SHEETS = [
@@ -42,6 +60,9 @@ const REQUIRED_SHEETS = [
 ];
 
 assertSourcesExist(SRC_DIR, REQUIRED_SHEETS);
+if (!fs.existsSync(REF_PNG_PATH)) {
+  throw new Error(`Missing full-body reference PNG: ${REF_PNG_PATH} (set AXIA_AOI_REF_PNG to override)`);
+}
 
 // ---------- Resampling & Alpha Hygiene Helpers ----------
 
@@ -54,8 +75,8 @@ function cubicW(t) {
 }
 
 /**
- * Resamples any 3:4 NB3 sheet (e.g. 1752x2336) cleanly to exact 1728x2304 using premultiplied-alpha
- * Catmull-Rom bicubic filtering, and zeroes RGB on fully transparent pixels for crisp edges & tiny PNGs.
+ * Resamples any 3:4 NB3 sheet (e.g. 1752x2336) cleanly into the top 1728x2304 region of our
+ * full-body 1728x3456 2x canvas using premultiplied-alpha Catmull-Rom bicubic filtering.
  */
 function normalizeSheetTo2x(rawPng, label) {
   const rgba = extractLayerAlpha(rawPng, { mode: 'native', label });
@@ -63,16 +84,15 @@ function normalizeSheetTo2x(rawPng, label) {
   if (Math.abs(ratio - 0.75) > 0.01) {
     throw new Error(`${label}: expected 3:4 aspect ratio, got ${rgba.width}x${rgba.height}`);
   }
-  let out;
-  if (rgba.width === W && rgba.height === H) {
-    out = rgba;
+  const out = createEmpty(W, H);
+  if (rgba.width === W && rgba.height === SRC_H) {
+    rgba.data.copy(out.data, 0, 0, W * SRC_H * 4);
   } else {
     const SW = rgba.width;
     const SH = rgba.height;
-    out = createEmpty(W, H);
     const scaleX = SW / W;
-    const scaleY = SH / H;
-    for (let dy = 0; dy < H; dy++) {
+    const scaleY = SH / SRC_H;
+    for (let dy = 0; dy < SRC_H; dy++) {
       const fy = (dy + 0.5) * scaleY - 0.5;
       const iy = Math.floor(fy);
       const wy = [cubicW(fy - (iy - 1)), cubicW(fy - iy), cubicW(fy - (iy + 1)), cubicW(fy - (iy + 2))];
@@ -105,7 +125,6 @@ function normalizeSheetTo2x(rawPng, label) {
       }
     }
   }
-  // Zero hidden RGB garbage on alpha==0 pixels
   for (let i = 0; i < out.data.length; i += 4) {
     if (out.data[i + 3] === 0) {
       out.data[i] = 0;
@@ -114,6 +133,190 @@ function normalizeSheetTo2x(rawPng, label) {
     }
   }
   return out;
+}
+
+/**
+ * Un-premultiplies white-background anti-aliasing on Axia Aoi.png (RGB on pure white 255,255,255)
+ * via exterior flood-fill + dark-ink edge un-premultiplication so there is ZERO white halo on dark
+ * studio backgrounds, then bicubic-resamples into 2x 1728x3456 space aligned to sheet_body_nohair.png.
+ */
+function loadAndAlignFullBodyRef(refPath) {
+  const raw = PNG.sync.read(fs.readFileSync(refPath));
+  const RW = raw.width;
+  const RH = raw.height;
+  const unmatte = new PNG({ width: RW, height: RH });
+  raw.data.copy(unmatte.data);
+
+  // 1) Flood-fill exterior pure/near-white background from all 4 image edges (never touches interior highlights!)
+  const isBg = new Uint8Array(RW * RH);
+  const queue = new Int32Array(RW * RH);
+  let qh = 0, qt = 0;
+  function trySeed(x, y) {
+    const idx = y * RW + x;
+    if (isBg[idx]) return;
+    const i = idx * 4;
+    if (raw.data[i] >= 246 && raw.data[i + 1] >= 246 && raw.data[i + 2] >= 246) {
+      isBg[idx] = 1;
+      queue[qt++] = idx;
+    }
+  }
+  for (let x = 0; x < RW; x++) { trySeed(x, 0); trySeed(x, RH - 1); }
+  for (let y = 0; y < RH; y++) { trySeed(0, y); trySeed(RW - 1, y); }
+  while (qh < qt) {
+    const cur = queue[qh++];
+    const cx = cur % RW, cy = (cur - cx) / RW;
+    if (cx > 0) trySeed(cx - 1, cy);
+    if (cx + 1 < RW) trySeed(cx + 1, cy);
+    if (cy > 0) trySeed(cx, cy - 1);
+    if (cy + 1 < RH) trySeed(cx, cy + 1);
+  }
+
+  // Zero out exterior white pixels
+  for (let idx = 0; idx < RW * RH; idx++) {
+    if (isBg[idx]) {
+      const i = idx * 4;
+      unmatte.data[i] = 0;
+      unmatte.data[i + 1] = 0;
+      unmatte.data[i + 2] = 0;
+      unmatte.data[i + 3] = 0;
+    }
+  }
+
+  // 2) Compute exterior border band (within 3px of isBg) and un-premultiply white AA against (255,255,255)
+  const borderDist = new Uint8Array(RW * RH).fill(255);
+  let bqh = 0, bqt = 0;
+  for (let idx = 0; idx < RW * RH; idx++) {
+    if (isBg[idx]) {
+      borderDist[idx] = 0;
+      queue[bqt++] = idx;
+    }
+  }
+  while (bqh < bqt) {
+    const cur = queue[bqh++];
+    const d = borderDist[cur];
+    if (d >= 3) continue;
+    const cx = cur % RW, cy = (cur - cx) / RW;
+    const neighbors = [
+      cx > 0 ? cur - 1 : -1,
+      cx + 1 < RW ? cur + 1 : -1,
+      cy > 0 ? cur - RW : -1,
+      cy + 1 < RH ? cur + RW : -1,
+    ];
+    for (const ni of neighbors) {
+      if (ni >= 0 && borderDist[ni] > d + 1) {
+        borderDist[ni] = d + 1;
+        queue[bqt++] = ni;
+      }
+    }
+  }
+
+  for (let y = 1; y < RH - 1; y++) {
+    for (let x = 1; x < RW - 1; x++) {
+      const idx = y * RW + x;
+      const d = borderDist[idx];
+      if (d === 0 || d > 3) continue;
+      const i = idx * 4;
+      const r = raw.data[i], g = raw.data[i + 1], b = raw.data[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      // Only un-matte pixels that are blended toward white (lum > 48 on the dark-ink exterior silhouette)
+      if (lum <= 48) continue;
+
+      // Sample nearest deep interior pixel (borderDist >= 3 & darkest) to estimate true foreground ink color F
+      let fr = 14, fg = 7, fb = 14, bestLum = 999;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= RW || ny < 0 || ny >= RH) continue;
+          const nidx = ny * RW + nx;
+          if (borderDist[nidx] < 3) continue;
+          const ni = nidx * 4;
+          const nl = 0.299 * raw.data[ni] + 0.587 * raw.data[ni + 1] + 0.114 * raw.data[ni + 2];
+          if (nl < bestLum) {
+            bestLum = nl;
+            fr = raw.data[ni];
+            fg = raw.data[ni + 1];
+            fb = raw.data[ni + 2];
+          }
+        }
+      }
+      const fLum = 0.299 * fr + 0.587 * fg + 0.114 * fb;
+      if (fLum < 120) {
+        // C = a * F + (1 - a) * 255  =>  a = (255 - lum(C)) / (255 - lum(F))
+        const a = clamp((255 - lum) / Math.max(1, 255 - fLum), 0, 1);
+        if (a < 0.03) {
+          unmatte.data[i] = 0; unmatte.data[i + 1] = 0; unmatte.data[i + 2] = 0; unmatte.data[i + 3] = 0;
+        } else {
+          // Un-premultiply RGB cleanly back to true ink/foreground color (eliminates 100% of white fringe!)
+          const ur = clamp(Math.round((r - (1 - a) * 255) / a), 0, 255);
+          const ug = clamp(Math.round((g - (1 - a) * 255) / a), 0, 255);
+          const ub = clamp(Math.round((b - (1 - a) * 255) / a), 0, 255);
+          unmatte.data[i] = Math.round(ur * 0.5 + fr * 0.5);
+          unmatte.data[i + 1] = Math.round(ug * 0.5 + fg * 0.5);
+          unmatte.data[i + 2] = Math.round(ub * 0.5 + fb * 0.5);
+          unmatte.data[i + 3] = clamp(Math.round(a * 255), 0, 255);
+        }
+      }
+    }
+  }
+
+  // 3) Resample lower body region (y2x = 1960..3455) into exact 2x 1728x3456 space using measured fit:
+  //    s = 1.438, cxRef = 830.5 -> cx2x = 864.25, dy = -189 (RMSE = 0.79px in 2x = 0.39 logical px!)
+  const REF_SCALE = 1.438;
+  const REF_CX = 830.5;
+  const TARGET_CX = 864.25;
+  const REF_DY = -189.0;
+
+  const aligned = createEmpty(W, H);
+  const yStart = 1960;
+  const yEnd = Math.min(H - 1, Math.ceil(REF_DY + RH * REF_SCALE));
+  const xStart = 440;
+  const xEnd = 1288;
+
+  for (let dy = yStart; dy <= yEnd; dy++) {
+    const fy = (dy - REF_DY) / REF_SCALE;
+    if (fy < 1 || fy >= RH - 2) continue;
+    const iy = Math.floor(fy);
+    const wy = [cubicW(fy - (iy - 1)), cubicW(fy - iy), cubicW(fy - (iy + 1)), cubicW(fy - (iy + 2))];
+    for (let dx = xStart; dx <= xEnd; dx++) {
+      const fx = REF_CX + (dx - TARGET_CX) / REF_SCALE;
+      if (fx < 1 || fx >= RW - 2) continue;
+      const ix = Math.floor(fx);
+      let pr = 0, pg = 0, pb = 0, pa = 0;
+      for (let j = 0; j < 4; j++) {
+        const sy = clamp(iy - 1 + j, 0, RH - 1);
+        const wj = wy[j];
+        for (let k = 0; k < 4; k++) {
+          const sx = clamp(ix - 1 + k, 0, RW - 1);
+          const w = wj * cubicW(fx - (ix - 1 + k));
+          const si = (sy * RW + sx) * 4;
+          const sa = unmatte.data[si + 3] / 255;
+          pa += sa * w;
+          pr += unmatte.data[si] * sa * w;
+          pg += unmatte.data[si + 1] * sa * w;
+          pb += unmatte.data[si + 2] * sa * w;
+        }
+      }
+      const a = clamp(pa, 0, 1);
+      if (a > 0.008) {
+        const oi = (dy * W + dx) * 4;
+        let rr = clamp(Math.round(pr / a), 0, 255);
+        let rg = clamp(Math.round(pg / a), 0, 255);
+        let rb = clamp(Math.round(pb / a), 0, 255);
+        // Subtle 3-unit stocking tone match so ref (69,56,74) matches sheet_body_nohair (66,53,69) seamlessly!
+        const lum = 0.299 * rr + 0.587 * rg + 0.114 * rb;
+        if (lum > 35 && lum < 95 && rb - rr < 25) {
+          rr = clamp(rr - 3, 0, 255);
+          rg = clamp(rg - 3, 0, 255);
+          rb = clamp(rb - 5, 0, 255);
+        }
+        aligned.data[oi] = rr;
+        aligned.data[oi + 1] = rg;
+        aligned.data[oi + 2] = rb;
+        aligned.data[oi + 3] = clamp(Math.round(a * 255), 0, 255);
+      }
+    }
+  }
+  return aligned;
 }
 
 const masterRaw = loadRequiredPng(SRC_DIR, 'master_front.png');
@@ -131,6 +334,7 @@ const frontHairAll = normalizeSheetTo2x(fhairRaw, 'sheet_front_hair.png');
 const cleanBody = normalizeSheetTo2x(bodyRaw, 'sheet_body_nohair.png');
 const happySheet = normalizeSheetTo2x(happyRaw, 'sheet_expr_happy_open.png');
 const poutSheet = normalizeSheetTo2x(poutRaw, 'sheet_expr_pout_starry.png');
+const alignedFullBodyRef = loadAndAlignFullBodyRef(REF_PNG_PATH);
 
 // Optional 2x RGBA extras (expression FX overlays & swappable arm poses)
 const EXTRAS_DIR = path.join(SRC_DIR, 'extras');
@@ -149,10 +353,10 @@ const poseMic = loadOptionalExtra('pose_mic.png');
 const poseThink = loadOptionalExtra('pose_think.png');
 
 console.log(
-  `Validated & normalized all 7 native-RGBA 2x NB3 sheets in ${SRC_DIR} -> ${W}x${H} (nativeAlpha=${hasNativeAlpha(bodyRaw)}).`
+  `Validated & normalized 7 native-RGBA 2x NB3 sheets + full-body ref (${REF_PNG_PATH}) -> ${W}x${H} (nativeAlpha=${hasNativeAlpha(bodyRaw)}).`
 );
 
-// ---------- Pixel Helpers (in 2x 1728x2304 space) ----------
+// ---------- Pixel Helpers (in 2x 1728x3456 space) ----------
 
 function getPx(png, x, y) {
   const cx = clamp(Math.round(x), 0, W - 1);
@@ -211,15 +415,16 @@ function cleanHairWhitePockets(png) {
 cleanHairWhitePockets(master);
 cleanHairWhitePockets(frontHairAll);
 
-// ---------- Key Anatomical Landmarks (Logical 864x1152 units) ----------
+// ---------- Key Anatomical Landmarks (Logical 864x1728 units — top 864x1152 100% preserved!) ----------
 const HEAD_PIVOT = [432.0, 336.0];
 const NECK_PIVOT = [432.0, 376.0];
+const HIP_PIVOT = [432.0, 920.0];
 const EYE_R_CENTER = [386.1, 250.4];
 const EYE_L_CENTER = [475.6, 251.0];
 const MOUTH_Y_SHIFT = 8; // Logical px downward offset for balanced nose-to-mouth-to-chin spacing
 const MOUTH_CENTER = [432.0, 304.0 + MOUTH_Y_SHIFT];
 
-// Contours in logical 864x1152 coordinates (multiplied by SCALE when querying in 2x space)
+// Contours in logical coordinates (multiplied by SCALE when querying in 2x space)
 const BODICE_LEFT_PTS = [
   [360, 330], [380, 326], [396, 316], [412, 328], [428, 338], [444, 344],
   [460, 332], [476, 324], [492, 318], [508, 314], [524, 312], [540, 312],
@@ -240,7 +445,7 @@ function waistYLogical(lx) {
   return 685 - dx * dx * 13;
 }
 
-/** Keep only connected components touching or near (seedX, seedY), or the largest component in bbox */
+/** Keep only the largest connected component in bbox */
 function keepLargestComponent(png, x0, y0, x1, y1, minAlpha = 20) {
   const bw = x1 - x0 + 1;
   const bh = y1 - y0 + 1;
@@ -295,18 +500,31 @@ function keepLargestComponent(png, x0, y0, x1, y1, minAlpha = 20) {
 }
 
 // ============================================================
-// 1. HAIR DECOMPOSITION (Native NB3 back_hair + front_hair)
+// 1. MULTI-STRAND HAIR DECOMPOSITION (Native NB3 back_hair + front_hair)
+//    - Independent ahoge (erased cleanly from front & back hair)
+//    - Independent twin blue hairclips (hair_bangs_clip_top & hair_bangs_clip_bot)
+//    - 3-strand zero-seam feathered bangs (hair_bangs_R, hair_bangs, hair_bangs_L)
+//    - Multi-segment side bob hair + tips (hair_side_R/L + hair_side_R_tip/L_tip)
+//    - Layered back hair (hair_back_core, hair_back_R, hair_back_L, hair_back_sheen)
 // ============================================================
 
 function extractHairLayers() {
   const ahoge = createEmpty(W, H);
-  const clips = createEmpty(W, H);
-  const bangs = createEmpty(W, H);
+  const clipTop = createEmpty(W, H);
+  const clipBot = createEmpty(W, H);
+  const bangsR = createEmpty(W, H);
+  const bangsC = createEmpty(W, H);
+  const bangsL = createEmpty(W, H);
   const sideR = createEmpty(W, H);
+  const sideRTip = createEmpty(W, H);
   const sideL = createEmpty(W, H);
-  const backHair = createEmpty(W, H);
+  const sideLTip = createEmpty(W, H);
+  const backCore = createEmpty(W, H);
+  const backR = createEmpty(W, H);
+  const backL = createEmpty(W, H);
+  const backSheen = createEmpty(W, H);
 
-  // A. Peel ahoge (tiny top-left stray hair tuft)
+  // A. Peel ahoge (top-left wispy crown curl) and record ahogeMask for clean erasure behind it
   const ahogeMask = new Uint8Array(W * H);
   for (let y = 58 * SCALE; y <= 104 * SCALE; y++) {
     const ly = y / SCALE;
@@ -319,31 +537,82 @@ function extractHairLayers() {
       if (ly < crownY + 4 && lx < 368) {
         const rootFade = lx > 355 ? clamp(1 - (lx - 355) / 13, 0, 1) : 1;
         setPx(ahoge, x, y, frontHairAll.data[i], frontHairAll.data[i + 1], frontHairAll.data[i + 2], a * rootFade);
-        if (rootFade > 0.5) ahogeMask[y * W + x] = 1;
+        if (rootFade > 0.35) ahogeMask[y * W + x] = 1;
       }
     }
   }
 
-  // B. Peel the two iconic bright blue rectangular hair clips
-  const blueCore = new Uint8Array(W * H);
-  for (let y = 156 * SCALE; y <= 200 * SCALE; y++) {
-    for (let x = 338 * SCALE; x <= 385 * SCALE; x++) {
+  // B. Peel the two iconic bright blue rectangular hair clips into 2 independent connected components!
+  const cx0 = 336 * SCALE, cx1 = 387 * SCALE, cy0 = 154 * SCALE, cy1 = 202 * SCALE;
+  const cw = cx1 - cx0 + 1, ch = cy1 - cy0 + 1;
+  const blueCore = new Uint8Array(cw * ch);
+  for (let y = cy0; y <= cy1; y++) {
+    for (let x = cx0; x <= cx1; x++) {
       const i = (y * W + x) * 4;
-      const [r, g, b, a] = [frontHairAll.data[i], frontHairAll.data[i + 1], frontHairAll.data[i + 2], frontHairAll.data[i + 3]];
-      if (a > 120 && b - r > 32 && b > 120) blueCore[y * W + x] = 1;
+      const r = frontHairAll.data[i], b = frontHairAll.data[i + 2], a = frontHairAll.data[i + 3];
+      if (a > 120 && b - r > 32 && b > 120) {
+        blueCore[(y - cy0) * cw + (x - cx0)] = 1;
+      }
     }
   }
+
+  // Connected-component labeling on blueCore to cleanly separate top clip vs bottom clip
+  const compLabel = new Int32Array(cw * ch);
+  const compStats = [];
+  const q = new Int32Array(cw * ch);
+  let nextLabel = 0;
+  for (let ly = 0; ly < ch; ly++) {
+    for (let lx = 0; lx < cw; lx++) {
+      const idx = ly * cw + lx;
+      if (!blueCore[idx] || compLabel[idx]) continue;
+      const lbl = ++nextLabel;
+      let qh = 0, qt = 0, sumY = 0;
+      compLabel[idx] = lbl;
+      q[qt++] = idx;
+      while (qh < qt) {
+        const cur = q[qh++];
+        const px = cur % cw, py = (cur - px) / cw;
+        sumY += py;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = py + dy;
+          if (ny < 0 || ny >= ch) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = px + dx;
+            if (nx < 0 || nx >= cw) continue;
+            const nidx = ny * cw + nx;
+            if (blueCore[nidx] && !compLabel[nidx]) {
+              compLabel[nidx] = lbl;
+              q[qt++] = nidx;
+            }
+          }
+        }
+      }
+      if (qt >= 20) compStats.push({ lbl, count: qt, meanY: sumY / qt });
+    }
+  }
+  compStats.sort((a, b) => a.meanY - b.meanY);
+  const topLbl = compStats[0]?.lbl ?? 1;
+  const botLbl = compStats[1]?.lbl ?? topLbl;
+
   const clipMask = new Uint8Array(W * H);
   const wideR = 4 * SCALE;
   const tightR = 3 * SCALE;
-  for (let y = 154 * SCALE; y <= 202 * SCALE; y++) {
-    for (let x = 336 * SCALE; x <= 387 * SCALE; x++) {
+  for (let y = cy0; y <= cy1; y++) {
+    for (let x = cx0; x <= cx1; x++) {
       let minD2 = 9999;
+      let nearestLbl = 0;
       for (let dy = -wideR; dy <= wideR; dy++) {
+        const ny = y + dy - cy0;
+        if (ny < 0 || ny >= ch) continue;
         for (let dx = -wideR; dx <= wideR; dx++) {
+          const nx = x + dx - cx0;
+          if (nx < 0 || nx >= cw) continue;
+          const lbl = compLabel[ny * cw + nx];
+          if (!lbl) continue;
           const d2 = dx * dx + dy * dy;
-          if (d2 < minD2 && d2 <= wideR * wideR && blueCore[(y + dy) * W + (x + dx)]) {
+          if (d2 < minD2 && d2 <= wideR * wideR) {
             minD2 = d2;
+            nearestLbl = lbl;
           }
         }
       }
@@ -356,7 +625,8 @@ function extractHairLayers() {
       if (!isBrownHair) {
         clipMask[y * W + x] = 1;
         if (minD2 <= tightR * tightR) {
-          setPx(clips, x, y, r, g, b, a);
+          const dst = nearestLbl === topLbl ? clipTop : (nearestLbl === botLbl ? clipBot : clipTop);
+          setPx(dst, x, y, r, g, b, a);
         }
       }
     }
@@ -369,8 +639,8 @@ function extractHairLayers() {
       if (ahogeMask[y * W + x]) setPx(frontHairClean, x, y, 0, 0, 0, 0);
     }
   }
-  for (let y = 154 * SCALE; y <= 202 * SCALE; y++) {
-    for (let x = 336 * SCALE; x <= 387 * SCALE; x++) {
+  for (let y = cy0; y <= cy1; y++) {
+    for (let x = cx0; x <= cx1; x++) {
       if (!clipMask[y * W + x]) continue;
       let sr = 0, sg = 0, sb = 0, sn = 0;
       for (let dy = -16 * SCALE; dy <= 16 * SCALE; dy += 4) {
@@ -390,7 +660,9 @@ function extractHairLayers() {
     }
   }
 
-  // C. Split frontHairClean cleanly into hair_bangs + hair_side_R + hair_side_L
+  // C. Split frontHairClean into:
+  //    - 3 overlapping zero-seam feather-masked bangs strands: hair_bangs_R, hair_bangs (center+crown), hair_bangs_L
+  //    - 2-segment side bob hair + tips: hair_side_R + hair_side_R_tip, hair_side_L + hair_side_L_tip
   for (let y = 58 * SCALE; y <= 406 * SCALE; y++) {
     const ly = y / SCALE;
     const splitL = interpPiecewise(ly, [
@@ -405,38 +677,69 @@ function extractHairLayers() {
       const lx = x / SCALE;
       const r = frontHairClean.data[i], g = frontHairClean.data[i + 1], b = frontHairClean.data[i + 2];
 
+      // Total bangs weight bw
+      let bw = 0;
       if (ly <= 156) {
-        setPx(bangs, x, y, r, g, b, a);
+        bw = 1;
       } else if (ly <= 248 && lx >= splitL - 8 && lx <= splitR + 8) {
         const feL = smoothstep(splitL - 8, splitL + 4, lx);
         const feR = 1 - smoothstep(splitR - 4, splitR + 8, lx);
         const yMix = smoothstep(156, 178, ly);
-        const bw = 1 * (1 - yMix) + feL * feR * yMix;
-        if (bw > 0.01) setPx(bangs, x, y, r, g, b, a * bw);
+        bw = 1 * (1 - yMix) + feL * feR * yMix;
       }
 
+      if (bw > 0.01) {
+        // Partition bangs below crown (ly > 142) into 3 overlapping zero-seam strands!
+        // Center bangs (hair_bangs) owns crown + center (lx=392..472) with generous 16px overlap under R/L
+        const strandActive = smoothstep(138, 162, ly);
+        // Viewer-left strand (hair_bangs_R): lx <= 410, feathered 396..414
+        const wR = strandActive * (1 - smoothstep(396, 414, lx));
+        // Viewer-right strand (hair_bangs_L): lx >= 454, feathered 450..468
+        const wL = strandActive * smoothstep(450, 468, lx);
+        // Center + crown (hair_bangs): covers full crown & center, overlapping +10px behind R/L so alpha-over has ZERO gap
+        const cLeft = 1 - strandActive * (1 - smoothstep(386, 404, lx));
+        const cRight = 1 - strandActive * smoothstep(460, 478, lx);
+        const wC = Math.min(cLeft, cRight);
+
+        if (wC > 0.01) setPx(bangsC, x, y, r, g, b, a * bw * wC);
+        if (wR > 0.01) setPx(bangsR, x, y, r, g, b, a * bw * wR);
+        if (wL > 0.01) setPx(bangsL, x, y, r, g, b, a * bw * wL);
+      }
+
+      // Side hair (upper + lower tip split at ly=276..304 with +12px overlap for zero seam)
       if (lx < 432 && ly >= 132) {
         const rootFade = smoothstep(132, 162, ly);
         const sideWeight = ly >= 242 ? 1.0 : 1 - smoothstep(splitL - 2, splitL + 10, lx);
         const sw = rootFade * sideWeight;
-        if (sw > 0.01) setPx(sideR, x, y, r, g, b, a * sw);
+        if (sw > 0.01) {
+          const upperW = 1 - smoothstep(288, 310, ly);
+          const tipW = smoothstep(274, 298, ly);
+          if (upperW > 0.01) setPx(sideR, x, y, r, g, b, a * sw * upperW);
+          if (tipW > 0.01) setPx(sideRTip, x, y, r, g, b, a * sw * tipW);
+        }
       }
 
       if (lx >= 432 && ly >= 132) {
         const rootFade = smoothstep(132, 162, ly);
         const sideWeight = ly >= 242 ? 1.0 : smoothstep(splitR - 10, splitR + 2, lx);
         const sw = rootFade * sideWeight;
-        if (sw > 0.01) setPx(sideL, x, y, r, g, b, a * sw);
+        if (sw > 0.01) {
+          const upperW = 1 - smoothstep(288, 310, ly);
+          const tipW = smoothstep(274, 298, ly);
+          if (upperW > 0.01) setPx(sideL, x, y, r, g, b, a * sw * upperW);
+          if (tipW > 0.01) setPx(sideLTip, x, y, r, g, b, a * sw * tipW);
+        }
       }
     }
   }
 
-  // D. Use native NB3 sheet_back_hair.png directly!
-  // Gently shade the lower interior behind the neck slightly darker (ambient occlusion) so it gives lush 2.5D depth
-  // while preserving 100% of NB3's crisp bob tips and hair strands!
+  // D. Layered back hair (hair_back_core + hair_back_R + hair_back_L + hair_back_sheen)
+  //    All 4 use PartRole.HAIR_BACK_STRAND with unified global gv -> zero seam + lush strand lag!
+  //    Also erase ahogeMask cleanly from back hair so ahoge never double-draws!
   for (let y = 58 * SCALE; y <= 410 * SCALE; y++) {
     const ly = y / SCALE;
     for (let x = 285 * SCALE; x <= 585 * SCALE; x++) {
+      if (ahogeMask[y * W + x]) continue;
       const i = (y * W + x) * 4;
       const a = backHairSrc.data[i + 3];
       if (a === 0) continue;
@@ -446,25 +749,64 @@ function extractHairLayers() {
       const r = backHairSrc.data[i] * (1 - neckAO);
       const g = backHairSrc.data[i + 1] * (1 - neckAO * 1.05);
       const b = backHairSrc.data[i + 2] * (1 - neckAO * 0.92);
-      setPx(backHair, x, y, r, g, b, a);
+
+      // Core back hair (full interior behind head + gentle overlap into outer bob curls)
+      const strandActive = smoothstep(185, 225, ly);
+      const outerR = strandActive * (1 - smoothstep(336, 356, lx));
+      const outerL = strandActive * smoothstep(508, 528, lx);
+      const coreLeft = 1 - strandActive * (1 - smoothstep(324, 344, lx));
+      const coreRight = 1 - strandActive * smoothstep(520, 540, lx);
+      const coreW = Math.min(coreLeft, coreRight);
+
+      if (coreW > 0.01) setPx(backCore, x, y, r, g, b, a * coreW);
+      if (outerR > 0.01) setPx(backR, x, y, r, g, b, a * outerR);
+      if (outerL > 0.01) setPx(backL, x, y, r, g, b, a * outerL);
+
+      // Glossy chestnut crown/bob sheen highlight band (subtle translucent specular overlay on back hair)
+      const sheenBand = Math.exp(-Math.pow((ly - 142) / 22, 2)) * (1 - smoothstep(115, 145, Math.abs(lx - 432)));
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (sheenBand > 0.08 && lum > 78 && a > 180) {
+        const sa = clamp(sheenBand * smoothstep(78, 128, lum) * 76, 0, 76);
+        if (sa > 3) setPx(backSheen, x, y, Math.min(255, r + 42), Math.min(255, g + 34), Math.min(255, b + 30), sa);
+      }
     }
   }
 
-  return { ahoge, clips, bangs, sideR, sideL, backHair };
+  return {
+    ahoge,
+    clipTop,
+    clipBot,
+    bangsR,
+    bangsC,
+    bangsL,
+    sideR,
+    sideRTip,
+    sideL,
+    sideLTip,
+    backCore,
+    backR,
+    backL,
+    backSheen,
+  };
 }
 
 // ============================================================
-// 2. BODY, ARMS, PLEATED SKIRT & SAILOR BLOUSE (Native NB3 sheet_body_nohair!)
+// 2. FULL-BODY TORSO, SAILOR COLLAR, ARMS, SKIRT, LEGS & SHOES
 // ============================================================
 
 function extractBodyLayers() {
   const armR = createEmpty(W, H);
   const armL = createEmpty(W, H);
   const bodyInner = createEmpty(W, H);
+  const legR = createEmpty(W, H);
+  const legL = createEmpty(W, H);
+  const shoeR = createEmpty(W, H);
+  const shoeL = createEmpty(W, H);
   const skirtPleated = createEmpty(W, H);
   const jacketTorso = createEmpty(W, H);
+  const collarFront = createEmpty(W, H);
 
-  // A. body_inner: Native NB3 extended neck + bare collarbones + torso backing + thighs/stockings!
+  // A. body_inner: Native NB3 extended neck + bare collarbones + torso backing (trimmed cleanly at hip!)
   // 1) Entire NB3 extended neck & upper chest skin directly from sheet_body_nohair (y=310..450 logical)
   for (let y = 310 * SCALE; y <= 450 * SCALE; y++) {
     const ly = y / SCALE;
@@ -474,13 +816,12 @@ function extractBodyLayers() {
       if (ly < 368 || (r > 170 && g > 130)) {
         setPx(bodyInner, x, y, r, g, b, a);
       } else {
-        // Keep dark neck outline pixels cleanly connected down into collarbone
         const lx = x / SCALE;
         if (Math.abs(lx - 432) < 34 && ly < 386) setPx(bodyInner, x, y, r, g, b, a);
       }
     }
   }
-  // 2) Central torso backing behind blouse & waistband (y=375..710 logical)
+  // 2) Central torso backing behind blouse & waistband (y=375..720 logical, plus hip backing to y=948)
   for (let y = 375 * SCALE; y <= 710 * SCALE; y++) {
     const ly = y / SCALE;
     const lxMin = (interpPiecewise(ly, BODICE_LEFT_PTS) + 4) * SCALE;
@@ -490,9 +831,8 @@ function extractBodyLayers() {
       if (a > 10) blendOver(bodyInner, x, y, r, g, b, a);
     }
   }
+
   // 3) Measure EXACT per-column pleated skirt bottom hem directly from cleanBody!
-  // At each column x, scan down through the skirt (y=900..1024 logical) and find the lowest y
-  // where a horizontal band [x-10..x+10] is predominantly dark skirt / blue stripe (ignores narrow 4px thigh outlines!).
   const skirtHemY = new Int32Array(W).fill(0);
   const bandHalf = 9 * SCALE;
   for (let x = 195 * SCALE; x <= 669 * SCALE; x++) {
@@ -502,7 +842,6 @@ function extractBodyLayers() {
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const isDarkOrBlue = a > 90 && (lum < 120 || (b - r > 35 && b > 120));
       if (!isDarkOrBlue) continue;
-      // Check horizontal support in [x-bandHalf..x+bandHalf] so narrow vertical thigh outlines never count as skirt!
       let darkCount = 0, total = 0;
       for (let dx = -bandHalf; dx <= bandHalf; dx += 2) {
         const [nr, ng, nb, na] = getPx(cleanBody, x + dx, y);
@@ -516,7 +855,6 @@ function extractBodyLayers() {
     }
     skirtHemY[x] = lastSkirtY;
   }
-  // Fill any 1-3px corner gaps in skirtHemY by tiny 3px dilation so every pleat tip corner is 100% included
   const skirtHemClean = new Int32Array(skirtHemY);
   for (let x = 200 * SCALE; x <= 664 * SCALE; x++) {
     let best = skirtHemY[x];
@@ -527,40 +865,38 @@ function extractBodyLayers() {
     skirtHemClean[x] = best;
   }
 
-  // 4) Real thighs & over-the-knee socks strictly below skirtHemClean[x] (ZERO skirt hem dashes on thighs!)
+  // 4) Build separated leg_R & leg_L (upper thighs from cleanBody + seamless cross-fade to aligned full-body ref!)
+  const legMidX = Math.round(432 * SCALE);
   for (let x = 275 * SCALE; x <= 589 * SCALE; x++) {
     const hemY = skirtHemClean[x];
     const startY = hemY > 0 ? hemY + 2 : 980 * SCALE;
-    for (let y = startY; y < H; y++) {
-      // Skip tiny center gap between thighs right below the skirt hem
+    const dstLeg = x < legMidX ? legR : legL;
+    for (let y = startY; y < SRC_H; y++) {
       const lx = x / SCALE;
       if (y < 1020 * SCALE && lx >= 418 && lx <= 446) continue;
       const [r, g, b, a] = getPx(cleanBody, x, y);
-      if (a > 10) setPx(bodyInner, x, y, r, g, b, a);
+      if (a > 10) setPx(dstLeg, x, y, r, g, b, a);
     }
   }
 
-  // 5) Seamlessly extrude real thighs UPWARD behind the skirt (y = 910 .. hemY + 6)
-  // Measure actual outer/inner edges of each thigh at real upper-thigh rows (y1=1002, y2=1022 logical)
-  // and match the EXACT real outline thickness (6.5 logical px) & deep ink color (14, 7, 14) with 0.00px step!
-  function measureThighEdges(yLog) {
+  // Seamlessly extrude upper thighs UPWARD behind skirt_pleated (y = 910 .. hemY + 6) on leg_R / leg_L!
+  function measureLegEdges(yLog) {
     const y = Math.round(yLog * SCALE);
     let l0 = W, l1 = 0, r0 = W, r1 = 0;
     for (let x = 275 * SCALE; x <= 430 * SCALE; x++) {
-      if (bodyInner.data[(y * W + x) * 4 + 3] > 180) { if (x < l0) l0 = x; if (x > l1) l1 = x; }
+      if (legR.data[(y * W + x) * 4 + 3] > 180) { if (x < l0) l0 = x; if (x > l1) l1 = x; }
     }
     for (let x = 434 * SCALE; x <= 589 * SCALE; x++) {
-      if (bodyInner.data[(y * W + x) * 4 + 3] > 180) { if (x < r0) r0 = x; if (x > r1) r1 = x; }
+      if (legL.data[(y * W + x) * 4 + 3] > 180) { if (x < r0) r0 = x; if (x > r1) r1 = x; }
     }
     return { l0, l1, r0, r1 };
   }
-  // Measure outer edges at y=1004..1024 (below outer skirt hem) and inner edges at y=1018..1038 (below center pleat)
   const yOutTop = 1004, yOutBot = 1024;
   const yInTop = 1018, yInBot = 1038;
-  const eOutTop = measureThighEdges(yOutTop);
-  const eOutBot = measureThighEdges(yOutBot);
-  const eInTop = measureThighEdges(yInTop);
-  const eInBot = measureThighEdges(yInBot);
+  const eOutTop = measureLegEdges(yOutTop);
+  const eOutBot = measureLegEdges(yOutBot);
+  const eInTop = measureLegEdges(yInTop);
+  const eInBot = measureLegEdges(yInBot);
   const dyOut = (yOutBot - yOutTop) * SCALE;
   const dyIn = (yInBot - yInTop) * SCALE;
   const slopeL0 = clamp((eOutTop.l0 - eOutBot.l0) / dyOut, -0.22, -0.05);
@@ -568,20 +904,19 @@ function extractBodyLayers() {
   const slopeR0 = clamp((eInTop.r0 - eInBot.r0) / dyIn, -0.16, -0.04);
   const slopeR1 = clamp((eOutTop.r1 - eOutBot.r1) / dyOut, 0.05, 0.22);
 
-  // Match the exact real thigh outline color & warm under-skirt skin shadow from cleanBody
   const shR = 245, shG = 198, shB = 206;
   const lineR = 14, lineG = 7, lineB = 14;
   const outlineThickLog = 6.4;
 
-  // Pre-sample clean skin color per column right below skirtHemClean[x] and smooth horizontally
   const colSkinR = new Float32Array(W);
   const colSkinG = new Float32Array(W);
   const colSkinB = new Float32Array(W);
   const colHasSkin = new Uint8Array(W);
   for (let x = 275 * SCALE; x <= 589 * SCALE; x++) {
     const hemY = skirtHemClean[x];
-    const refY = clamp((hemY > 0 ? hemY + 6 : 1014 * SCALE), 0, H - 1);
-    const [rr, rg, rb, ra] = getPx(bodyInner, x, refY);
+    const refY = clamp((hemY > 0 ? hemY + 6 : 1014 * SCALE), 0, SRC_H - 1);
+    const srcLeg = x < legMidX ? legR : legL;
+    const [rr, rg, rb, ra] = getPx(srcLeg, x, refY);
     if (ra > 200 && rr > 195 && rg > 155) {
       colSkinR[x] = rr; colSkinG[x] = rg; colSkinB[x] = rb; colHasSkin[x] = 1;
     } else {
@@ -604,7 +939,6 @@ function extractBodyLayers() {
     smoothSkinB[x] = cnt > 0 ? sb / cnt : shB;
   }
 
-  // Extrude seamlessly from y=910*SCALE down to each column's exact real thigh top (hemY + 6)
   for (let y = 910 * SCALE; y <= yInTop * SCALE; y++) {
     const upOut = yOutTop * SCALE - y;
     const upIn = yInTop * SCALE - y;
@@ -613,32 +947,86 @@ function extractBodyLayers() {
     const r0 = eInTop.r0 + slopeR0 * upIn;
     const r1 = eOutTop.r1 + slopeR1 * upOut;
 
-    for (const [xa, xb] of [[l0, l1], [r0, r1]]) {
+    const specs = [
+      { xa: l0, xb: l1, dst: legR },
+      { xa: r0, xb: r1, dst: legL },
+    ];
+    for (const { xa, xb, dst } of specs) {
       const xStart = Math.floor(xa) - 1;
       const xEnd = Math.ceil(xb) + 1;
       for (let x = xStart; x <= xEnd; x++) {
         const hemY = skirtHemClean[x];
-        // Only fill pixels that are missing above the real thigh pixels (tucked under skirt)
-        if (bodyInner.data[(y * W + x) * 4 + 3] > 210) continue;
+        if (dst.data[(y * W + x) * 4 + 3] > 210) continue;
         if (hemY > 0 && y > hemY + 6) continue;
-
         const distFromOuter = Math.min(x - xa, xb - x);
         if (distFromOuter < -1.0) continue;
         const outerAlpha = clamp((distFromOuter + 1.0) / 1.5, 0, 1);
         const edgeLog = distFromOuter / SCALE;
-
-        // Smooth inner transition from 6.4px deep ink outline into warm shaded thigh skin
         const skinMix = smoothstep(outlineThickLog - 0.9, outlineThickLog + 0.5, edgeLog);
         const blendUp = hemY > 0 ? smoothstep(hemY + 4, hemY - 28, y) : 1;
         const skinR = smoothSkinR[x] * (1 - blendUp) + shR * blendUp;
         const skinG = smoothSkinG[x] * (1 - blendUp) + shG * blendUp;
         const skinB = smoothSkinB[x] * (1 - blendUp) + shB * blendUp;
-
         const fr = lineR * (1 - skinMix) + skinR * skinMix;
         const fg = lineG * (1 - skinMix) + skinG * skinMix;
         const fb = lineB * (1 - skinMix) + skinB * skinMix;
-        setPx(bodyInner, x, y, fr, fg, fb, Math.round(outerAlpha * 255));
+        setPx(dst, x, y, fr, fg, fb, Math.round(outerAlpha * 255));
       }
+    }
+  }
+
+  // 5) Extend leg_R & leg_L seamlessly downward from alignedFullBodyRef (knees, calves, ankles)
+  //    Cross-fade y2x = 2160..2260 (100px blend in stocking body), run down to y2x = 3136 (tucked behind shoe_R/L!)
+  const LEG_BLEND_Y0 = 2160;
+  const LEG_BLEND_Y1 = 2260;
+  const SHOE_SPLIT_Y = 3030; // Logical y = 1515 (right above Mary-Jane blue ankle strap!)
+  const LEG_FADE_Y0 = 3032;
+  const LEG_FADE_Y1 = 3054;
+
+  for (let y = LEG_BLEND_Y0; y <= LEG_FADE_Y1; y++) {
+    const tRef = smoothstep(LEG_BLEND_Y0, LEG_BLEND_Y1, y);
+    const botFade = 1 - smoothstep(LEG_FADE_Y0, LEG_FADE_Y1, y);
+    if (botFade <= 0.005) continue;
+    for (let x = 520; x <= 1208; x++) {
+      const dstLeg = x < legMidX ? legR : legL;
+      const [rr, rg, rb, ra] = getPx(alignedFullBodyRef, x, y);
+      // Exclude Mary-Jane blue ankle strap / buckle pixels from leg_R / leg_L (shoe_* owns them 100%)
+      if (y >= 3022 && rb - rr > 22 && rb > 85) continue;
+      if (y < SRC_H) {
+        const [br, bg, bb, ba] = getPx(dstLeg, x, y);
+        const ma = ba * (1 - tRef) + ra * tRef;
+        if (ma < 6) {
+          setPx(dstLeg, x, y, 0, 0, 0, 0);
+        } else {
+          const wB = ba * (1 - tRef);
+          const wR = ra * tRef;
+          const denom = Math.max(1, wB + wR);
+          setPx(
+            dstLeg,
+            x,
+            y,
+            (br * wB + rr * wR) / denom,
+            (bg * wB + rg * wR) / denom,
+            (bb * wB + rb * wR) / denom,
+            ma * botFade
+          );
+        }
+      } else if (ra > 6) {
+        setPx(dstLeg, x, y, rr, rg, rb, ra * botFade);
+      }
+    }
+  }
+
+  // 6) Extract separated shoe_R (viewer left) & shoe_L (viewer right) from alignedFullBodyRef
+  //    Captures the Mary-Jane blue ankle strap + buckle + dark shoe vamp + blue toe cap + sole!
+  for (let y = SHOE_SPLIT_Y - 12; y < H; y++) {
+    const topFade = smoothstep(SHOE_SPLIT_Y - 10, SHOE_SPLIT_Y + 6, y);
+    if (topFade <= 0.005) continue;
+    for (let x = 540; x <= 1188; x++) {
+      const [rr, rg, rb, ra] = getPx(alignedFullBodyRef, x, y);
+      if (ra <= 6) continue;
+      const dstShoe = x < legMidX ? shoeR : shoeL;
+      setPx(dstShoe, x, y, rr, rg, rb, ra * topFade);
     }
   }
 
@@ -714,7 +1102,8 @@ function extractBodyLayers() {
     }
   }
 
-  // D. Sailor cold-shoulder blouse + spotless NB3 sailor collar & blue trim (jacket_torso)
+  // D. Sailor cold-shoulder blouse (jacket_torso) + separated sailor collar V-flap (collar_front)
+  const bodiceFull = createEmpty(W, H);
   for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
     const ly = y / SCALE;
     const lxMin = interpPiecewise(ly, BODICE_LEFT_PTS);
@@ -725,25 +1114,73 @@ function extractBodyLayers() {
       if (ly > wy + 2) continue;
       const [r, g, b, a] = getPx(cleanBody, x, y);
       if (a < 8) continue;
-      // Keep neck & bare chest skin strictly on body_inner!
       if (ly < 448) {
         const vHalfW = ly < 372 ? 32 : Math.max(0, (446 - ly) * 0.66);
         if (Math.abs(lx - 432) < vHalfW) {
           const lum = 0.299 * r + 0.587 * g + 0.114 * b;
           if (lum > 115 && r > b) continue;
         }
-        // Also exclude the upper neck stump outline above collar (y < 368, center)
         if (ly < 366 && Math.abs(lx - 432) < 34) continue;
       }
       const edgeL = smoothstep(lxMin - 4, lxMin + 1, lx);
       const edgeR = 1 - smoothstep(lxMax - 1, lxMax + 4, lx);
       const edgeB = 1 - smoothstep(wy - 1, wy + 2, ly);
       const w = edgeL * edgeR * edgeB;
-      if (w > 0.01) setPx(jacketTorso, x, y, r, g, b, a * w);
+      if (w > 0.01) setPx(bodiceFull, x, y, r, g, b, a * w);
     }
   }
 
-  return { armR, armL, bodyInner, skirtPleated, jacketTorso };
+  // Extract collar_front (dark navy sailor collar + cyan stripe) via connected component in y=358..485,
+  // excluding the center vertical button placket below the V-notch (|lx-432|<=15, ly>462)!
+  const collarMask = new Uint8Array(W * H);
+  const colX0 = 310 * SCALE, colX1 = 554 * SCALE, colY0 = 358 * SCALE, colY1 = 486 * SCALE;
+  for (let y = colY0; y <= colY1; y++) {
+    const ly = y / SCALE;
+    for (let x = colX0; x <= colX1; x++) {
+      const lx = x / SCALE;
+      // Exclude center vertical placket below V-point
+      if (Math.abs(lx - 432) <= 15 && ly > 463) continue;
+      // Exclude lower cold-shoulder outer strap wings below the collar hem
+      const outerCutY = 448 + clamp((Math.abs(lx - 432) - 82) * 0.45, 0, 26);
+      if (Math.abs(lx - 432) > 96 && ly > outerCutY) continue;
+      const i = (y * W + x) * 4;
+      const r = bodiceFull.data[i], g = bodiceFull.data[i + 1], b = bodiceFull.data[i + 2], a = bodiceFull.data[i + 3];
+      if (a < 25) continue;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const isBlue = b - r > 24 && b > 95;
+      const isDarkCollar = lum < 135 && !(r > b + 28 && lum > 95);
+      if (isBlue || isDarkCollar) {
+        collarMask[y * W + x] = 1;
+        setPx(collarFront, x, y, r, g, b, a);
+      }
+    }
+  }
+  keepLargestComponent(collarFront, colX0, colY0, colX1, colY1, 30);
+
+  // Build jacketTorso = bodiceFull with collar_front region smoothly inpainted as clean white blouse + center placket
+  for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
+    const ly = y / SCALE;
+    for (let x = 290 * SCALE; x <= 574 * SCALE; x++) {
+      const lx = x / SCALE;
+      const i = (y * W + x) * 4;
+      const a = bodiceFull.data[i + 3];
+      if (a === 0) continue;
+      const ca = collarFront.data[i + 3];
+      if (ca < 40) {
+        setPx(jacketTorso, x, y, bodiceFull.data[i], bodiceFull.data[i + 1], bodiceFull.data[i + 2], a);
+      } else if (ly >= 412) {
+        // Under the collar V-flap (ly=412..482): inpaint clean white blouse + vertical placket so RIGID collar never exposes a hole!
+        const blouseFade = smoothstep(412, 434, ly);
+        if (Math.abs(lx - 432) <= 13 && ly >= 450) {
+          setPx(jacketTorso, x, y, 54, 52, 60, a * blouseFade);
+        } else {
+          setPx(jacketTorso, x, y, 246, 247, 252, a * blouseFade);
+        }
+      }
+    }
+  }
+
+  return { armR, armL, bodyInner, legR, legL, shoeR, shoeL, skirtPleated, jacketTorso, collarFront, bodiceFull };
 }
 
 // ============================================================
@@ -802,7 +1239,7 @@ function buildEar(isLeft) {
 }
 
 // ============================================================
-// 4. COMMERCIAL 7-LAYER JELLY EYES (2x Retina + Native NB3 Starry & Closed!)
+// 4. COMMERCIAL 8-LAYER JELLY EYES (with Independent Pupil/Iris Parallax!)
 // ============================================================
 
 function extractCommercialEye(cxL, cyL, isLeft) {
@@ -815,6 +1252,7 @@ function extractCommercialEye(cxL, cyL, isLeft) {
 
   const sclera = createEmpty(W, H);
   const iris = createEmpty(W, H);
+  const pupil = createEmpty(W, H);
   const hlMain = createEmpty(W, H);
   const hlSub = createEmpty(W, H);
   const starry = createEmpty(W, H);
@@ -839,7 +1277,6 @@ function extractCommercialEye(cxL, cyL, isLeft) {
   const rx = Math.max(11.5 * SCALE, (iMaxX - iMinX) * 0.54);
   const ry = Math.max(13.5 * SCALE, (iMaxY - iMinY) * 0.54);
 
-  // Build dilated hair-exclusion mask around bangs/side-hair so ZERO bangs edge pixels leak into lashes!
   function nearFrontHair(x, y, rad = 3) {
     for (let dy = -rad; dy <= rad; dy += 1) {
       for (let dx = -rad; dx <= rad; dx += 1) {
@@ -851,8 +1288,6 @@ function extractCommercialEye(cxL, cyL, isLeft) {
 
   const sideDir = isLeft ? 1 : -1;
 
-  // Shared parametric upper & lower lid curves (in 2x native pixels, symmetric via sideDir)
-  // s < 0 = inner corner (toward nose), s > 0 = outer corner (toward temple)
   const upperLidY = (s) => {
     if (s < 0) {
       const u = Math.min(1.25, -s / 1.18);
@@ -866,7 +1301,7 @@ function extractCommercialEye(cxL, cyL, isLeft) {
     return cy + ry * 1.06 - ry * 0.24 * u * u;
   };
 
-  // 1) Crisp 4x4 supersampled symmetric upper lash arch + sleek outer wing (100% unbroken under bangs!)
+  // 1) Crisp 3x3 supersampled symmetric upper lash arch + sleek outer wing
   const SS_EYE = 3;
   const lashInk = [40, 27, 32];
   for (let y = Math.round(cy - ry * 1.32); y <= Math.round(cy + ry * 0.65); y++) {
@@ -879,7 +1314,6 @@ function extractCommercialEye(cxL, cyL, isLeft) {
           const s = ((px - cx) * sideDir) / rx;
           if (s >= -1.20 && s <= 1.44) {
             const ly = upperLidY(s);
-            // Bold anime arch: ~4.6 logical px thick across center, gently thicker at outer bend, smooth single taper
             let halfThick;
             if (s < 0) {
               const t = -s / 1.20;
@@ -894,7 +1328,6 @@ function extractCommercialEye(cxL, cyL, isLeft) {
               continue;
             }
           }
-          // Smooth downward outer corner wrap (tucked under the outer bend, zero fork!)
           if (s >= 1.14 && s <= 1.40) {
             const wt = (s - 1.14) / 0.26;
             const wingY = upperLidY(s) + ry * 0.34 * wt * wt;
@@ -911,7 +1344,7 @@ function extractCommercialEye(cxL, cyL, isLeft) {
     }
   }
 
-  // 2) Clean lower lash framing curve + signature round outer-corner beauty dot (zero jagged blobs!)
+  // 2) Clean lower lash framing curve + signature round outer-corner beauty dot
   const dotCx = cx + sideDir * rx * 1.40;
   const dotCy = cy + ry * 0.68;
   const dotRad = 1.30 * SCALE;
@@ -947,7 +1380,7 @@ function extractCommercialEye(cxL, cyL, isLeft) {
     }
   }
 
-  // 3) Exact almond sclera mask nestled tightly between upperLidY and lowerLidY (zero white leak, full iris room!)
+  // 3) Exact almond sclera mask nestled tightly between upperLidY and lowerLidY
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
       const s = ((x - cx) * sideDir) / rx;
@@ -956,13 +1389,11 @@ function extractCommercialEye(cxL, cyL, isLeft) {
       const botY = lowerLidY(s);
       if (botY <= topY + 2) continue;
 
-      // Smooth rounded inner/outer corner envelope
-      const normX = (s - 0.11) / 1.27; // -1 at inner corner, +1 at outer corner
+      const normX = (s - 0.11) / 1.27;
       const midY = (topY + botY) * 0.5;
       const halfH = (botY - topY) * 0.5;
       const normY = (y - midY) / halfH;
 
-      // Super-ellipse (n=2.6) gives authentic anime eye fullness with smoothly rounded corners
       const rSuper = Math.pow(Math.abs(normX), 2.6) + Math.pow(Math.abs(normY), 2.4);
       if (rSuper <= 1.04) {
         const edgeA = clamp((1.04 - rSuper) * 8.5, 0, 1);
@@ -982,10 +1413,15 @@ function extractCommercialEye(cxL, cyL, isLeft) {
     }
   }
 
-  // 4) Clean pure iris (keeping 100% of Axia Aoi's dark-navy iris rim intact!) + glossy V-highlights
+  // 4) Pure Iris + Independent Inner Dark-Navy/Cyan Pupil Core + Glossy V-Highlights
+  //    Pupil sits on its own layer (eye_R_pupil / eye_L_pupil) while iris inpaints a smooth
+  //    cyan-azure gradient behind the pupil so multi-plane gaze parallax never exposes a hole!
+  const pupilCy = cy - ry * 0.06;
+  const pupilRx = rx * 0.44;
+  const pupilRy = ry * 0.48;
+
   for (let y = yMin; y <= yMax; y++) {
     for (let x = xMin; x <= xMax; x++) {
-      // Only skip pixels ABOVE the upper lid center-line (so upper iris rim stays clean and unbroken)
       const s = ((x - cx) * sideDir) / rx;
       if (y < upperLidY(s) - 1.5 * SCALE) continue;
       if (frontHairAll.data[(y * W + x) * 4 + 3] > 185) continue;
@@ -997,15 +1433,19 @@ function extractCommercialEye(cxL, cyL, isLeft) {
       if (a < 15) continue;
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
-      // Exclude pure outer sclera white outside the iris rim (d > 0.86 & bright neutral white)
       if (d > 0.86 && lum > 228 && sat < 24) continue;
 
       const edgeFade = d < 0.92 ? 1 : clamp((1.03 - d) / 0.11, 0, 1);
-
       const isMainVSparkle = d < 0.82 && lum > 205 && r > 155 && g > 215 && b > 235;
       const isSubCyanGlow = !isMainVSparkle && d < 0.85 && y >= cy + ry * 0.12 && g > 190 && b > 235 && r < 165;
       const tY = clamp((y - (cy - ry)) / (2 * ry), 0, 1);
-      const baseIrisR = 18 + tY * 24, baseIrisG = 98 + tY * 114, baseIrisB = 198 + tY * 54;
+      const baseIrisR = 26 + tY * 32;
+      const baseIrisG = 112 + tY * 110;
+      const baseIrisB = 205 + tY * 46;
+
+      // Smooth radial pupil mask in center of iris
+      const dp = Math.hypot((x - cx) / pupilRx, (y - pupilCy) / pupilRy);
+      const pupilCoreW = 1 - smoothstep(0.55, 1.05, dp);
 
       if (isMainVSparkle) {
         setPx(hlMain, x, y, r, g, b, a * edgeFade);
@@ -1014,7 +1454,33 @@ function extractCommercialEye(cxL, cyL, isLeft) {
         setPx(hlSub, x, y, r, g, b, a * 0.88 * edgeFade);
         setPx(iris, x, y, r * 0.55 + baseIrisR * 0.45, g * 0.65 + baseIrisG * 0.35, b * 0.85 + baseIrisB * 0.15, a * edgeFade);
       } else if (b - r > 14 || lum < 175 || (d < 0.84 && sat > 14)) {
-        setPx(iris, x, y, r, g, b, a * edgeFade);
+        if (pupilCoreW > 0.02) {
+          // Extract dark-blue/navy pupil core cleanly onto pupil layer, and smooth cyan gradient on iris behind it
+          const pR = Math.min(r, 24 + dp * 18);
+          const pG = Math.min(g, 58 + dp * 38);
+          const pB = Math.min(b, 142 + dp * 42);
+          setPx(pupil, x, y, pR, pG, pB, a * pupilCoreW * 0.92);
+          // Smoothly inpaint luminous azure-cyan iris gradient behind pupil
+          const ir = r * (1 - pupilCoreW * 0.72) + baseIrisR * (pupilCoreW * 0.72);
+          const ig = g * (1 - pupilCoreW * 0.72) + baseIrisG * (pupilCoreW * 0.72);
+          const ib = b * (1 - pupilCoreW * 0.72) + baseIrisB * (pupilCoreW * 0.72);
+          setPx(iris, x, y, ir, ig, ib, a * edgeFade);
+        } else {
+          setPx(iris, x, y, r, g, b, a * edgeFade);
+        }
+      }
+    }
+  }
+
+  // Ensure smooth crisp central pupil core even where V-sparkle overlapped master
+  for (let y = Math.round(pupilCy - pupilRy * 1.1); y <= Math.round(pupilCy + pupilRy * 1.1); y++) {
+    for (let x = Math.round(cx - pupilRx * 1.1); x <= Math.round(cx + pupilRx * 1.1); x++) {
+      const dp = Math.hypot((x - cx) / pupilRx, (y - pupilCy) / pupilRy);
+      if (dp > 1.0) continue;
+      const curA = pupil.data[(y * W + x) * 4 + 3];
+      const targetA = Math.round((1 - smoothstep(0.45, 1.0, dp)) * 218);
+      if (targetA > curA) {
+        setPx(pupil, x, y, 18 + dp * 14, 48 + dp * 32, 128 + dp * 38, targetA);
       }
     }
   }
@@ -1032,7 +1498,7 @@ function extractCommercialEye(cxL, cyL, isLeft) {
     }
   }
 
-  // 5) Soft, delicate double-eyelid crease (subtle low-contrast arc, never a harsh floating bar)
+  // 5) Soft, delicate double-eyelid crease
   for (let x = Math.round(cx - rx * 0.95); x <= Math.round(cx + rx * 0.95); x++) {
     const t = (x - cx) / (rx * 0.95);
     const arcY = cy - ry * 1.12 + t * t * 3.0 * SCALE;
@@ -1062,7 +1528,7 @@ function extractCommercialEye(cxL, cyL, isLeft) {
     }
   }
 
-  // 7) Native NB3 joyful closed smile eyes from 2x sheet_expr_happy_open.png (connected-component cleaned!)
+  // 7) Native NB3 joyful closed smile eyes from 2x sheet_expr_happy_open.png
   const cX0 = (isLeft ? 444 : 356) * SCALE;
   const cX1 = (isLeft ? 506 : 420) * SCALE;
   const cY0 = 232 * SCALE;
@@ -1082,11 +1548,11 @@ function extractCommercialEye(cxL, cyL, isLeft) {
   }
   keepLargestComponent(closed, cX0, cY0, cX1, cY1, 25);
 
-  return { sclera, iris, hlMain, hlSub, starry, lashesUpper, lashesLower, crease, closed };
+  return { sclera, iris, pupil, hlMain, hlSub, starry, lashesUpper, lashesLower, crease, closed };
 }
 
 // ============================================================
-// 5. NOSE, 5-LAYER AIUEO MOUTH (100% Native NB3!) & EYEBROWS
+// 5. NOSE, 5-LAYER AIUEO MOUTH (High-Density 16x12 Meshes!) & EYEBROWS
 // ============================================================
 
 function extractNose() {
@@ -1111,7 +1577,6 @@ function extractMouthLayers() {
   const lipOpen = createEmpty(W, H);
   const pout = createEmpty(W, H);
 
-  // A. Closed cute smile directly from 2x master_front.png (connected-component cleaned)
   const clX0 = 406 * SCALE, clX1 = 458 * SCALE, clY0 = 290 * SCALE, clY1 = 312 * SCALE;
   for (let y = clY0; y <= clY1; y++) {
     for (let x = clX0; x <= clX1; x++) {
@@ -1123,8 +1588,6 @@ function extractMouthLayers() {
     }
   }
 
-  // B. 100% CLEAN 4-layer open "Ah" mouth from 2x NB3 sheet_expr_happy_open.png!
-  // Strictly bounded above the chin (y=286..324, x=404..460) so ZERO jawline chin dots can ever enter!
   const mX0 = 404 * SCALE, mX1 = 460 * SCALE, mY0 = 286 * SCALE, mY1 = 324 * SCALE;
   const mouthRaw = createEmpty(W, H);
   for (let y = mY0; y <= mY1; y++) {
@@ -1138,11 +1601,8 @@ function extractMouthLayers() {
       }
     }
   }
-  // Keep ONLY the single connected central open mouth (0 stray specks!)
   keepLargestComponent(mouthRaw, mX0, mY0, mX1, mY1, 25);
 
-  // Build solid filled interior mask row-by-row between leftmost and rightmost mouthRaw pixels
-  // (This cleanly fills the pure-white upper teeth strip that had small RGB diff against porcelain skin!)
   const mouthSolid = new Uint8Array(W * H);
   for (let y = mY0; y <= mY1; y++) {
     let lx = W, rx = -1;
@@ -1157,7 +1617,6 @@ function extractMouthLayers() {
     }
   }
 
-  // Compute distance to exterior of mouthSolid (so lip_open captures ONLY the true OUTER lip perimeter!)
   function isOuterPerimeter(x, y, thick = 5) {
     for (let dy = -thick; dy <= thick; dy++) {
       for (let dx = -thick; dx <= thick; dx++) {
@@ -1171,16 +1630,14 @@ function extractMouthLayers() {
     const ly = y / SCALE;
     for (let x = mX0; x <= mX1; x++) {
       if (!mouthSolid[y * W + x]) continue;
-      const [r, g, b, a] = getPx(happySheet, x, y);
+      const [r, g, b] = getPx(happySheet, x, y);
       const rawA = mouthRaw.data[(y * W + x) * 4 + 3];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const nearOuter = isOuterPerimeter(x, y, 5);
-      // Outer lip rim: ONLY dark charcoal outline pixels on the outer perimeter (NEVER red back-of-throat!)
       const isOuterLip = nearOuter && lum < 118 && r - b < 56;
       const isTeeth = !isOuterLip && lum > 210 && r - b < 28 && ly <= 303;
       const isTongue = !isOuterLip && !isTeeth && r > 192 && g > 106 && ly >= 301;
 
-      // Solid cavity fill everywhere inside mouthSolid (zero hole at teeth!)
       const cavAlpha = nearOuter ? Math.max(rawA, 220) : 255;
       setPx(cavity, x, y, 162, 74, 86, cavAlpha);
 
@@ -1198,7 +1655,6 @@ function extractMouthLayers() {
   keepLargestComponent(teeth, mX0, mY0, mX1, mY1, 40);
   keepLargestComponent(tongue, mX0, mY0, mX1, mY1, 40);
 
-  // C. Cute round "O/U" pout mouth from 2x NB3 sheet_expr_pout_starry.png (connected-component cleaned!)
   const pX0 = 410 * SCALE, pX1 = 454 * SCALE, pY0 = 288 * SCALE, pY1 = 324 * SCALE;
   for (let y = pY0; y <= pY1; y++) {
     for (let x = pX0; x <= pX1; x++) {
@@ -1215,7 +1671,7 @@ function extractMouthLayers() {
     const dy = Math.round(MOUTH_Y_SHIFT * SCALE);
     if (!dy) return src;
     const dst = createEmpty(W, H);
-    for (let y = 0; y < H; y++) {
+    for (let y = 0; y < SRC_H; y++) {
       const ny = y + dy;
       if (ny < 0 || ny >= H) continue;
       const srcRow = y * W * 4;
@@ -1298,24 +1754,75 @@ function buildPortraitAvatar(src) {
   return avatar;
 }
 
+/**
+ * Premultiplied-alpha exact 2x2 box downsampler (2x Retina -> 1x Mobile Lite = 50% W/H, ~75% less VRAM)
+ * Zeroes RGB on fully transparent pixels for crisp WebGL2 sampling & minimal PNG size.
+ */
+function downsample2xTo1x(src2x) {
+  const dw = Math.max(2, Math.round(src2x.width / 2));
+  const dh = Math.max(2, Math.round(src2x.height / 2));
+  const dst = new PNG({ width: dw, height: dh });
+  const sw = src2x.width;
+  const sh = src2x.height;
+
+  for (let y = 0; y < dh; y++) {
+    const sy0 = y * 2;
+    const sy1 = Math.min(sh - 1, sy0 + 1);
+    for (let x = 0; x < dw; x++) {
+      const sx0 = x * 2;
+      const sx1 = Math.min(sw - 1, sx0 + 1);
+      const idxs = [
+        (sy0 * sw + sx0) * 4,
+        (sy0 * sw + sx1) * 4,
+        (sy1 * sw + sx0) * 4,
+        (sy1 * sw + sx1) * 4,
+      ];
+      let pr = 0, pg = 0, pb = 0, pa = 0;
+      for (const si of idxs) {
+        const sa = src2x.data[si + 3] / 255;
+        pa += sa;
+        pr += src2x.data[si] * sa;
+        pg += src2x.data[si + 1] * sa;
+        pb += src2x.data[si + 2] * sa;
+      }
+      const avgA = pa * 0.25;
+      const di = (y * dw + x) * 4;
+      if (avgA > 0.004) {
+        dst.data[di] = clamp(Math.round(pr / pa), 0, 255);
+        dst.data[di + 1] = clamp(Math.round(pg / pa), 0, 255);
+        dst.data[di + 2] = clamp(Math.round(pb / pa), 0, 255);
+        dst.data[di + 3] = clamp(Math.round(avgA * 255), 0, 255);
+      } else {
+        dst.data[di] = 0; dst.data[di + 1] = 0; dst.data[di + 2] = 0; dst.data[di + 3] = 0;
+      }
+    }
+  }
+  return dst;
+}
+
 // ============================================================
-// 6. 2x RETINA ATOMIC PACK WRITER (2x PNGs + Logical 864x1152 rig.json!)
+// 6. DUAL HD (2x) + MOBILE LITE (1x) ATOMIC PACK WRITER
 // ============================================================
 
-function createRetinaPackWriter(stageDir, packId) {
-  const partsDir = path.join(stageDir, 'parts');
-  fs.mkdirSync(partsDir, { recursive: true });
-  const partsMeta = [];
+function createDualPackWriter(hdStageDir, liteStageDir, hdPackId, litePackId) {
+  const hdPartsDir = path.join(hdStageDir, 'parts');
+  const litePartsDir = path.join(liteStageDir, 'parts');
+  fs.mkdirSync(hdPartsDir, { recursive: true });
+  fs.mkdirSync(litePartsDir, { recursive: true });
+
+  const hdPartsMeta = [];
+  const litePartsMeta = [];
   const compositePng = createEmpty(W, H);
   let nextZ = 0;
+  let hdPngBytes = 0;
+  let litePngBytes = 0;
 
-  function cropAndSave2x(png, id, padLogical = 2) {
+  function cropAndSaveDual(png, id, padLogical = 2) {
     const pad2 = padLogical * SCALE;
     let b = alphaBounds(png, 6);
     if (!b) {
       b = { minX: W / 2 - 2, minY: H / 4 - 2, maxX: W / 2 + 2, maxY: H / 4 + 2 };
     }
-    // Snap crop box to exact even 2x coordinates so bounds in 864x1152 logical space are exact integers!
     const x0 = Math.max(0, Math.floor((b.minX - pad2) / SCALE) * SCALE);
     const y0 = Math.max(0, Math.floor((b.minY - pad2) / SCALE) * SCALE);
     const x1 = Math.min(W, Math.ceil((b.maxX + 1 + pad2) / SCALE) * SCALE);
@@ -1323,21 +1830,30 @@ function createRetinaPackWriter(stageDir, packId) {
     const cw = Math.max(2 * SCALE, x1 - x0);
     const ch = Math.max(2 * SCALE, y1 - y0);
 
-    const cropped = new PNG({ width: cw, height: ch });
+    const cropped2x = new PNG({ width: cw, height: ch });
     for (let y = 0; y < ch; y++) {
       for (let x = 0; x < cw; x++) {
         const si = ((y0 + y) * W + (x0 + x)) * 4;
         const di = (y * cw + x) * 4;
-        cropped.data[di] = png.data[si];
-        cropped.data[di + 1] = png.data[si + 1];
-        cropped.data[di + 2] = png.data[si + 2];
-        cropped.data[di + 3] = png.data[si + 3];
+        cropped2x.data[di] = png.data[si];
+        cropped2x.data[di + 1] = png.data[si + 1];
+        cropped2x.data[di + 2] = png.data[si + 2];
+        cropped2x.data[di + 3] = png.data[si + 3];
       }
     }
-    fs.writeFileSync(path.join(partsDir, `${id}.png`), PNG.sync.write(cropped));
+    const buf2x = PNG.sync.write(cropped2x);
+    fs.writeFileSync(path.join(hdPartsDir, `${id}.png`), buf2x);
+    hdPngBytes += buf2x.length;
+
+    const cropped1x = downsample2xTo1x(cropped2x);
+    const buf1x = PNG.sync.write(cropped1x);
+    fs.writeFileSync(path.join(litePartsDir, `${id}.png`), buf1x);
+    litePngBytes += buf1x.length;
+
     return {
       bounds: { x: x0 / SCALE, y: y0 / SCALE, w: cw / SCALE, h: ch / SCALE },
-      texSize: [cw, ch],
+      texSize2x: [cw, ch],
+      texSize1x: [cropped1x.width, cropped1x.height],
     };
   }
 
@@ -1345,23 +1861,34 @@ function createRetinaPackWriter(stageDir, packId) {
     id, name, nameZh, group, png, pivotPx, meshCols = 8, meshRows = 8,
     clipBy, opacity = 1, visible = true, includeInSanity = true,
   }) {
-    const { bounds } = cropAndSave2x(png, id, 2);
-    const meta = {
+    const { bounds } = cropAndSaveDual(png, id, 2);
+    const zIndex = nextZ++;
+    const pivot = [Number(pivotPx[0].toFixed(2)), Number(pivotPx[1].toFixed(2))];
+
+    const hdMeta = {
       id,
       name,
       nameZh,
       group,
-      zIndex: nextZ++,
-      pivot: [Number(pivotPx[0].toFixed(2)), Number(pivotPx[1].toFixed(2))],
+      zIndex,
+      pivot,
       meshCols,
       meshRows,
-      src: `./characters/${packId}/parts/${id}.png`,
+      src: `./characters/${hdPackId}/parts/${id}.png`,
       bounds,
       visible,
       opacity,
     };
-    if (clipBy) meta.clipBy = clipBy;
-    partsMeta.push(meta);
+    if (clipBy) hdMeta.clipBy = clipBy;
+    hdPartsMeta.push(hdMeta);
+
+    const liteMeta = {
+      ...hdMeta,
+      meshCols: Math.max(4, Math.round(meshCols * 0.5)),
+      meshRows: Math.max(4, Math.round(meshRows * 0.5)),
+      src: `./characters/${litePackId}/parts/${id}.png`,
+    };
+    litePartsMeta.push(liteMeta);
 
     if (includeInSanity && visible && opacity > 0) {
       for (let i = 0; i < W * H * 4; i += 4) {
@@ -1378,34 +1905,54 @@ function createRetinaPackWriter(stageDir, packId) {
   }
 
   function writeAvatar(avatarPng) {
-    fs.writeFileSync(path.join(stageDir, 'avatar.png'), PNG.sync.write(avatarPng));
+    const hdBuf = PNG.sync.write(avatarPng);
+    fs.writeFileSync(path.join(hdStageDir, 'avatar.png'), hdBuf);
+    const liteAvatar = downsample2xTo1x(avatarPng);
+    const liteBuf = PNG.sync.write(liteAvatar);
+    fs.writeFileSync(path.join(liteStageDir, 'avatar.png'), liteBuf);
   }
 
-  function commit(manifestHeader, sanityOutPath) {
-    const sortedParts = [...partsMeta].sort((a, b) => a.zIndex - b.zIndex);
-    const rig = {
+  function commit(hdHeader, liteHeader, sanityOutPath) {
+    const sortedHd = [...hdPartsMeta].sort((a, b) => a.zIndex - b.zIndex);
+    const sortedLite = [...litePartsMeta].sort((a, b) => a.zIndex - b.zIndex);
+
+    const hdRig = {
       schema: 2,
-      ...manifestHeader,
+      ...hdHeader,
       canvasWidth: LOGICAL_W,
       canvasHeight: LOGICAL_H,
-      parts: sortedParts,
+      parts: sortedHd,
     };
-    fs.writeFileSync(path.join(stageDir, 'rig.json'), JSON.stringify(rig, null, 2));
-    for (const p of sortedParts) {
-      const f = path.join(partsDir, `${p.id}.png`);
-      if (!fs.existsSync(f)) throw new Error(`Staging verification failed: missing ${f}`);
+    const liteRig = {
+      schema: 2,
+      ...liteHeader,
+      canvasWidth: LOGICAL_W,
+      canvasHeight: LOGICAL_H,
+      parts: sortedLite,
+    };
+
+    fs.writeFileSync(path.join(hdStageDir, 'rig.json'), JSON.stringify(hdRig, null, 2));
+    fs.writeFileSync(path.join(liteStageDir, 'rig.json'), JSON.stringify(liteRig, null, 2));
+
+    for (const p of sortedHd) {
+      if (!fs.existsSync(path.join(hdPartsDir, `${p.id}.png`))) {
+        throw new Error(`HD staging verification failed: missing ${p.id}.png`);
+      }
+      if (!fs.existsSync(path.join(litePartsDir, `${p.id}.png`))) {
+        throw new Error(`Lite staging verification failed: missing ${p.id}.png`);
+      }
     }
     if (sanityOutPath) {
       fs.writeFileSync(sanityOutPath, PNG.sync.write(compositePng));
     }
-    return rig;
+    return { hdRig, liteRig, hdPngBytes, litePngBytes };
   }
 
   return { registerPart, writeAvatar, commit };
 }
 
 // ============================================================
-// 7. ASSEMBLE & COMMIT 2x RETINA CHARACTER PACK (42 PARTS)
+// 7. ASSEMBLE & COMMIT DUAL HD (2x) + MOBILE LITE (1x) PACKS
 // ============================================================
 
 const hair = extractHairLayers();
@@ -1420,62 +1967,87 @@ const mouth = extractMouthLayers();
 const browR = buildEyebrow(false);
 const browL = buildEyebrow(true);
 
-const stageDir = path.join(os.tmpdir(), `axia-aoi-2x-${process.pid}-${Date.now()}`);
-const writer = createRetinaPackWriter(stageDir, PACK_ID);
+// Measure exact shoe sole bottom logical Y for floorY
+const shoeRBounds = alphaBounds(body.shoeR, 20);
+const shoeLBounds = alphaBounds(body.shoeL, 20);
+const soleMaxY2x = Math.max(shoeRBounds ? shoeRBounds.maxY : 3366, shoeLBounds ? shoeLBounds.maxY : 3366);
+const FLOOR_Y = Number(((soleMaxY2x + 1) / SCALE).toFixed(1));
+
+const hdStageDir = path.join(os.tmpdir(), `axia-aoi-2x-${process.pid}-${Date.now()}`);
+const liteStageDir = path.join(os.tmpdir(), `axia-aoi-lite-${process.pid}-${Date.now()}`);
+const writer = createDualPackWriter(hdStageDir, liteStageDir, PACK_ID, LITE_PACK_ID);
 
 try {
-  writer.registerPart({ id: 'back_hair', name: 'Back Hair (Bob S-Wave)', nameZh: '后发（栗色短发摆锤）', group: 'hair', png: hair.backHair, pivotPx: [432, 180], meshCols: 16, meshRows: 14 });
+  // Layered Back Hair (all PartRole.HAIR_BACK_STRAND -> unified gv, zero seam!)
+  writer.registerPart({ id: 'hair_back_core', name: 'Back Hair Core', nameZh: '后发主干', group: 'hair', png: hair.backCore, pivotPx: [432, 160], meshCols: 14, meshRows: 14 });
+  writer.registerPart({ id: 'hair_back_R', name: 'Back Hair Right Bob Curl', nameZh: '后发右侧外缕', group: 'hair', png: hair.backR, pivotPx: [338, 195], meshCols: 8, meshRows: 12 });
+  writer.registerPart({ id: 'hair_back_L', name: 'Back Hair Left Bob Curl', nameZh: '后发左侧外缕', group: 'hair', png: hair.backL, pivotPx: [526, 195], meshCols: 8, meshRows: 12 });
+  writer.registerPart({ id: 'hair_back_sheen', name: 'Back Hair Specular Sheen', nameZh: '后发光泽带', group: 'hair', png: hair.backSheen, pivotPx: [432, 145], meshCols: 10, meshRows: 6 });
+
+  // Arms (behind torso/skirt)
   writer.registerPart({ id: 'arm_R', name: 'Right Arm & Cold-Shoulder Sleeve', nameZh: '右臂与露肩泡泡袖', group: 'body', png: body.armR, pivotPx: [316, 444], meshCols: 10, meshRows: 14 });
   writer.registerPart({ id: 'arm_L', name: 'Left Arm & Cold-Shoulder Sleeve', nameZh: '左臂与露肩泡泡袖', group: 'body', png: body.armL, pivotPx: [548, 444], meshCols: 10, meshRows: 14 });
-  writer.registerPart({ id: 'body_inner', name: 'Body, Extended Neck & Stockings', nameZh: '内搭躯干、延伸颈与过膝袜', group: 'body', png: body.bodyInner, pivotPx: [432, 560], meshCols: 16, meshRows: 36 });
+
+  // Full-Body Lower Limbs (separated thighs/stockings + Mary-Jane shoes!)
+  writer.registerPart({ id: 'leg_R', name: 'Right Thigh & Stocking', nameZh: '右腿与过膝袜', group: 'body', png: body.legR, pivotPx: [364, 920], meshCols: 10, meshRows: 24 });
+  writer.registerPart({ id: 'leg_L', name: 'Left Thigh & Stocking', nameZh: '左腿与过膝袜', group: 'body', png: body.legL, pivotPx: [500, 920], meshCols: 10, meshRows: 24 });
+  writer.registerPart({ id: 'shoe_R', name: 'Right Mary-Jane Shoe', nameZh: '右脚玛丽珍蓝带鞋', group: 'body', png: body.shoeR, pivotPx: [374, 1528], meshCols: 8, meshRows: 8 });
+  writer.registerPart({ id: 'shoe_L', name: 'Left Mary-Jane Shoe', nameZh: '左脚玛丽珍蓝带鞋', group: 'body', png: body.shoeL, pivotPx: [490, 1528], meshCols: 8, meshRows: 8 });
+
+  // Torso, Neck Shadow, Pleated Skirt, Sailor Blouse & Separated Sailor Collar
+  writer.registerPart({ id: 'body_inner', name: 'Extended Neck & Torso Backing', nameZh: '延伸颈与躯干内衬', group: 'body', png: body.bodyInner, pivotPx: [432, 540], meshCols: 12, meshRows: 18 });
   writer.registerPart({ id: 'neck_shadow', name: 'Dynamic Chin Shadow', nameZh: '动态下颌颈影', group: 'body', png: neckShadow, pivotPx: [432, 354], meshCols: 6, meshRows: 4, clipBy: 'body_inner' });
   writer.registerPart({ id: 'skirt_pleated', name: 'Pleated Skirt (Cloth Physics)', nameZh: '深蓝条纹百褶裙（布料物理）', group: 'body', png: body.skirtPleated, pivotPx: [432, 682], meshCols: 16, meshRows: 14 });
-  writer.registerPart({ id: 'jacket_torso', name: 'Sailor Cold-Shoulder Blouse', nameZh: '白色水手领露肩上衣', group: 'body', png: body.jacketTorso, pivotPx: [432, 416], meshCols: 14, meshRows: 12 });
+  writer.registerPart({ id: 'jacket_torso', name: 'Sailor Cold-Shoulder Blouse', nameZh: '白色水手露肩上衣', group: 'body', png: body.jacketTorso, pivotPx: [432, 540], meshCols: 14, meshRows: 12 });
+  writer.registerPart({ id: 'collar_front', name: 'Sailor Collar V-Flap', nameZh: '深蓝水手领片（蓝条纹）', group: 'body', png: body.collarFront, pivotPx: [432, 412], meshCols: 12, meshRows: 8 });
+
+  // Head Base & Ears
   writer.registerPart({ id: 'ear_R', name: 'Right Ear (Rear Parallax)', nameZh: '右耳（反视差景深）', group: 'head', png: earR, pivotPx: [344, 266], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'ear_L', name: 'Left Ear (Rear Parallax)', nameZh: '左耳（反视差景深）', group: 'head', png: earL, pivotPx: [520, 266], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'face_base', name: 'Earless Face (4x4 Bezier)', nameZh: '无耳脸部底模（四阶贝塞尔）', group: 'head', png: faceClean, pivotPx: HEAD_PIVOT, meshCols: 14, meshRows: 14 });
-  writer.registerPart({ id: 'nose', name: 'Nose (+2.5D Parallax)', nameZh: '鼻尖（高景深视差）', group: 'face', png: nose, pivotPx: [431, 266], meshCols: 2, meshRows: 2 });
+  writer.registerPart({ id: 'nose', name: 'Nose (+2.5D Parallax)', nameZh: '鼻尖（高景深视差）', group: 'face', png: nose, pivotPx: [431, 266], meshCols: 4, meshRows: 4 });
   if (fxBlush) {
     writer.registerPart({ id: 'fx_blush', name: 'Flustered Blush Overlay', nameZh: '害羞红晕特效', group: 'face', png: fxBlush, pivotPx: [432, 276], meshCols: 8, meshRows: 4, visible: false, includeInSanity: false });
   }
 
-  // 7-Layer Jelly Eyes
+  // 8-Layer Jelly Eyes (with separated Pupil/Iris multi-plane parallax!)
   writer.registerPart({ id: 'eye_R_sclera', name: 'Right Sclera (Mask)', nameZh: '右眼眼白（蒙版）', group: 'face', png: eyeR.sclera, pivotPx: EYE_R_CENTER, meshCols: 8, meshRows: 4 });
   writer.registerPart({ id: 'eye_L_sclera', name: 'Left Sclera (Mask)', nameZh: '左眼眼白（蒙版）', group: 'face', png: eyeL.sclera, pivotPx: EYE_L_CENTER, meshCols: 8, meshRows: 4 });
   writer.registerPart({ id: 'eye_R_iris', name: 'Right Cyan Iris (Jelly)', nameZh: '右眼蔚蓝虹膜（果冻物理）', group: 'face', png: eyeR.iris, pivotPx: EYE_R_CENTER, meshCols: 6, meshRows: 6, clipBy: 'eye_R_sclera' });
   writer.registerPart({ id: 'eye_L_iris', name: 'Left Cyan Iris (Jelly)', nameZh: '左眼蔚蓝虹膜（果冻物理）', group: 'face', png: eyeL.iris, pivotPx: EYE_L_CENTER, meshCols: 6, meshRows: 6, clipBy: 'eye_L_sclera' });
+  writer.registerPart({ id: 'eye_R_pupil', name: 'Right Deep-Azure Pupil', nameZh: '右眼深蓝瞳核（多层视差）', group: 'face', png: eyeR.pupil, pivotPx: EYE_R_CENTER, meshCols: 6, meshRows: 6, clipBy: 'eye_R_sclera' });
+  writer.registerPart({ id: 'eye_L_pupil', name: 'Left Deep-Azure Pupil', nameZh: '左眼深蓝瞳核（多层视差）', group: 'face', png: eyeL.pupil, pivotPx: EYE_L_CENTER, meshCols: 6, meshRows: 6, clipBy: 'eye_L_sclera' });
   writer.registerPart({ id: 'eye_R_highlight_sub', name: 'Right Cyan Sub-Glow', nameZh: '右眼青光次高光', group: 'face', png: eyeR.hlSub, pivotPx: EYE_R_CENTER, meshCols: 4, meshRows: 4, clipBy: 'eye_R_sclera' });
   writer.registerPart({ id: 'eye_L_highlight_sub', name: 'Left Cyan Sub-Glow', nameZh: '左眼青光次高光', group: 'face', png: eyeL.hlSub, pivotPx: EYE_L_CENTER, meshCols: 4, meshRows: 4, clipBy: 'eye_L_sclera' });
   writer.registerPart({ id: 'eye_R_highlight_main', name: 'Right V-Sparkle Highlight', nameZh: '右眼果冻主高光', group: 'face', png: eyeR.hlMain, pivotPx: EYE_R_CENTER, meshCols: 4, meshRows: 4, clipBy: 'eye_R_sclera' });
   writer.registerPart({ id: 'eye_L_highlight_main', name: 'Left V-Sparkle Highlight', nameZh: '左眼果冻主高光', group: 'face', png: eyeL.hlMain, pivotPx: EYE_L_CENTER, meshCols: 4, meshRows: 4, clipBy: 'eye_L_sclera' });
   writer.registerPart({ id: 'eye_R_starry', name: 'Right Azure Starry Overlay', nameZh: '右眼星芒（星星眼）', group: 'face', png: eyeR.starry, pivotPx: EYE_R_CENTER, meshCols: 4, meshRows: 4, clipBy: 'eye_R_sclera', includeInSanity: false });
   writer.registerPart({ id: 'eye_L_starry', name: 'Left Azure Starry Overlay', nameZh: '左眼星芒（星星眼）', group: 'face', png: eyeL.starry, pivotPx: EYE_L_CENTER, meshCols: 4, meshRows: 4, clipBy: 'eye_L_sclera', includeInSanity: false });
-  writer.registerPart({ id: 'eye_R_lashes_lower', name: 'Right Lower Lash', nameZh: '右眼下睫毛', group: 'face', png: eyeR.lashesLower, pivotPx: EYE_R_CENTER, meshCols: 6, meshRows: 2 });
-  writer.registerPart({ id: 'eye_L_lashes_lower', name: 'Left Lower Lash', nameZh: '左眼下睫毛', group: 'face', png: eyeL.lashesLower, pivotPx: EYE_L_CENTER, meshCols: 6, meshRows: 2 });
+  writer.registerPart({ id: 'eye_R_lashes_lower', name: 'Right Lower Lash', nameZh: '右眼下睫毛', group: 'face', png: eyeR.lashesLower, pivotPx: EYE_R_CENTER, meshCols: 6, meshRows: 4 });
+  writer.registerPart({ id: 'eye_L_lashes_lower', name: 'Left Lower Lash', nameZh: '左眼下睫毛', group: 'face', png: eyeL.lashesLower, pivotPx: EYE_L_CENTER, meshCols: 6, meshRows: 4 });
   writer.registerPart({ id: 'eye_R_lashes_upper', name: 'Right Upper Lash', nameZh: '右眼上睫毛（路径变形）', group: 'face', png: eyeR.lashesUpper, pivotPx: EYE_R_CENTER, meshCols: 8, meshRows: 4 });
   writer.registerPart({ id: 'eye_L_lashes_upper', name: 'Left Upper Lash', nameZh: '左眼上睫毛（路径变形）', group: 'face', png: eyeL.lashesUpper, pivotPx: EYE_L_CENTER, meshCols: 8, meshRows: 4 });
-  writer.registerPart({ id: 'eye_R_crease', name: 'Right Double Eyelid', nameZh: '右眼双眼皮褶皱', group: 'face', png: eyeR.crease, pivotPx: EYE_R_CENTER, meshCols: 6, meshRows: 2 });
-  writer.registerPart({ id: 'eye_L_crease', name: 'Left Double Eyelid', nameZh: '左眼双眼皮褶皱', group: 'face', png: eyeL.crease, pivotPx: EYE_L_CENTER, meshCols: 6, meshRows: 2 });
+  writer.registerPart({ id: 'eye_R_crease', name: 'Right Double Eyelid', nameZh: '右眼双眼皮褶皱', group: 'face', png: eyeR.crease, pivotPx: EYE_R_CENTER, meshCols: 6, meshRows: 4 });
+  writer.registerPart({ id: 'eye_L_crease', name: 'Left Double Eyelid', nameZh: '左眼双眼皮褶皱', group: 'face', png: eyeL.crease, pivotPx: EYE_L_CENTER, meshCols: 6, meshRows: 4 });
   writer.registerPart({ id: 'eye_R_closed', name: 'Right Closed Smile', nameZh: '右眼微笑闭眼', group: 'face', png: eyeR.closed, pivotPx: EYE_R_CENTER, meshCols: 8, meshRows: 4, includeInSanity: false });
   writer.registerPart({ id: 'eye_L_closed', name: 'Left Closed Smile', nameZh: '左眼微笑闭眼', group: 'face', png: eyeL.closed, pivotPx: EYE_L_CENTER, meshCols: 8, meshRows: 4, includeInSanity: false });
 
-  // 5-Layer AIUEO / VBridger Mouth
-  writer.registerPart({ id: 'mouth_cavity', name: 'Mouth Cavity (Mask)', nameZh: '口腔内腔（蒙版）', group: 'face', png: mouth.cavity, pivotPx: MOUTH_CENTER, meshCols: 8, meshRows: 6, includeInSanity: false });
-  writer.registerPart({ id: 'mouth_tongue', name: 'Mouth Tongue', nameZh: '口腔舌头', group: 'face', png: mouth.tongue, pivotPx: MOUTH_CENTER, meshCols: 6, meshRows: 4, clipBy: 'mouth_cavity', includeInSanity: false });
-  writer.registerPart({ id: 'mouth_teeth', name: 'Upper Teeth', nameZh: '上排牙齿', group: 'face', png: mouth.teeth, pivotPx: MOUTH_CENTER, meshCols: 6, meshRows: 2, clipBy: 'mouth_cavity', includeInSanity: false });
-  writer.registerPart({ id: 'mouth_lip_open', name: 'Open Mouth Lips', nameZh: '张嘴唇线（AIUEO）', group: 'face', png: mouth.lipOpen, pivotPx: MOUTH_CENTER, meshCols: 8, meshRows: 6, includeInSanity: false });
-  writer.registerPart({ id: 'mouth_pout', name: 'O/U Pout Mouth', nameZh: '嘟嘴口型（O/U）', group: 'face', png: mouth.pout, pivotPx: MOUTH_CENTER, meshCols: 8, meshRows: 4, includeInSanity: false });
-  writer.registerPart({ id: 'mouth_closed', name: 'Closed Smile Mouth', nameZh: '闭口微笑唇线', group: 'face', png: mouth.closed, pivotPx: MOUTH_CENTER, meshCols: 8, meshRows: 4 });
+  // 5-Layer AIUEO / VBridger Mouth (High-Density 16x12 meshes for crisp vowel deformation!)
+  writer.registerPart({ id: 'mouth_cavity', name: 'Mouth Cavity (Mask)', nameZh: '口腔内腔（蒙版）', group: 'face', png: mouth.cavity, pivotPx: MOUTH_CENTER, meshCols: 16, meshRows: 12, includeInSanity: false });
+  writer.registerPart({ id: 'mouth_tongue', name: 'Mouth Tongue', nameZh: '口腔舌头', group: 'face', png: mouth.tongue, pivotPx: MOUTH_CENTER, meshCols: 16, meshRows: 12, clipBy: 'mouth_cavity', includeInSanity: false });
+  writer.registerPart({ id: 'mouth_teeth', name: 'Upper Teeth', nameZh: '上排牙齿', group: 'face', png: mouth.teeth, pivotPx: MOUTH_CENTER, meshCols: 16, meshRows: 12, clipBy: 'mouth_cavity', includeInSanity: false });
+  writer.registerPart({ id: 'mouth_lip_open', name: 'Open Mouth Lips', nameZh: '张嘴唇线（AIUEO）', group: 'face', png: mouth.lipOpen, pivotPx: MOUTH_CENTER, meshCols: 16, meshRows: 12, includeInSanity: false });
+  writer.registerPart({ id: 'mouth_pout', name: 'O/U Pout Mouth', nameZh: '嘟嘴口型（O/U）', group: 'face', png: mouth.pout, pivotPx: MOUTH_CENTER, meshCols: 16, meshRows: 12, includeInSanity: false });
+  writer.registerPart({ id: 'mouth_closed', name: 'Closed Smile Mouth', nameZh: '闭口微笑唇线', group: 'face', png: mouth.closed, pivotPx: MOUTH_CENTER, meshCols: 16, meshRows: 12 });
 
-  // Brows & Face-level Shock Overlay (behind front hair & side hair so bangs cleanly frame the gloom shadow!)
-  writer.registerPart({ id: 'brow_R', name: 'Right Eyebrow', nameZh: '右眉（三段贝塞尔）', group: 'face', png: browR, pivotPx: [387, 216], meshCols: 8, meshRows: 2 });
-  writer.registerPart({ id: 'brow_L', name: 'Left Eyebrow', nameZh: '左眉（三段贝塞尔）', group: 'face', png: browL, pivotPx: [475, 216], meshCols: 8, meshRows: 2 });
+  // Brows & Face-level Shock Overlay
+  writer.registerPart({ id: 'brow_R', name: 'Right Eyebrow', nameZh: '右眉（三段贝塞尔）', group: 'face', png: browR, pivotPx: [387, 216], meshCols: 8, meshRows: 4 });
+  writer.registerPart({ id: 'brow_L', name: 'Left Eyebrow', nameZh: '左眉（三段贝塞尔）', group: 'face', png: browL, pivotPx: [475, 216], meshCols: 8, meshRows: 4 });
   if (fxShock) {
     writer.registerPart({ id: 'fx_shock', name: 'Shocked Gloom & Sweat Overlay', nameZh: '惊吓阴影与冷汗特效', group: 'face', png: fxShock, pivotPx: [432, 232], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
   }
 
-  // Mask out upper shoulder-strap pixels on pose_* where jacket_torso's sailor collar belongs on top,
-  // while preserving 100% of foreground hands, forearms, microphone, and chin-touching hand in front of the collar!
+  // Mask out upper shoulder-strap pixels on pose_* where sailor collar (collar_front + jacket_torso) belongs on top!
   function maskPoseUnderSailorCollar(srcPng, kind) {
     const out = new PNG({ width: W, height: H });
     out.data.set(srcPng.data);
@@ -1486,7 +2058,7 @@ try {
         const idx = (y * W + x) * 4;
         const pa = out.data[idx + 3];
         if (pa === 0) continue;
-        const ja = body.jacketTorso.data[idx + 3];
+        const ja = body.bodiceFull.data[idx + 3];
         if (ja < 20) continue;
 
         let erase = false;
@@ -1518,7 +2090,7 @@ try {
     return out;
   }
 
-  // Swappable Arm Poses (in front of torso/skirt/chin edge, behind side hair & front bangs)
+  // Swappable Arm Poses
   if (poseCheer) {
     writer.registerPart({ id: 'pose_cheer', name: 'Cheer Arm Pose', nameZh: '元气应援手势', group: 'body', png: maskPoseUnderSailorCollar(poseCheer, 'cheer'), pivotPx: [432, 460], meshCols: 14, meshRows: 12, visible: false, includeInSanity: false });
   }
@@ -1529,13 +2101,21 @@ try {
     writer.registerPart({ id: 'pose_think', name: 'Thinking Arm Pose', nameZh: '托腮思考手势', group: 'body', png: maskPoseUnderSailorCollar(poseThink, 'think'), pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
   }
 
-  writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair', nameZh: '右侧内扣鬓发', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 10, meshRows: 14 });
-  writer.registerPart({ id: 'hair_side_L', name: 'Left Side Bob Hair', nameZh: '左侧内扣鬓发', group: 'hair', png: hair.sideL, pivotPx: [524, 172], meshCols: 10, meshRows: 14 });
-  writer.registerPart({ id: 'hair_bangs', name: 'Front Bangs & Crown', nameZh: '前刘海与顶发', group: 'hair', png: hair.bangs, pivotPx: [432, 128], meshCols: 14, meshRows: 12 });
-  writer.registerPart({ id: 'hair_bangs_clips', name: 'Twin Blue Hair Clips', nameZh: '双枚蔚蓝发卡', group: 'accessory', png: hair.clips, pivotPx: [361, 178], meshCols: 4, meshRows: 4 });
+  // Multi-Segment Side Bob Hair & Tips (shared parent root + continuous gv -> zero seam!)
+  writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair (Upper)', nameZh: '右侧鬓发上段', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 10, meshRows: 10 });
+  writer.registerPart({ id: 'hair_side_R_tip', name: 'Right Side Bob Tip', nameZh: '右侧鬓发发梢', group: 'hair', png: hair.sideRTip, pivotPx: [336, 286], meshCols: 10, meshRows: 10 });
+  writer.registerPart({ id: 'hair_side_L', name: 'Left Side Bob Hair (Upper)', nameZh: '左侧鬓发上段', group: 'hair', png: hair.sideL, pivotPx: [524, 172], meshCols: 10, meshRows: 10 });
+  writer.registerPart({ id: 'hair_side_L_tip', name: 'Left Side Bob Tip', nameZh: '左侧鬓发发梢', group: 'hair', png: hair.sideLTip, pivotPx: [528, 286], meshCols: 10, meshRows: 10 });
+
+  // 3-Strand Zero-Seam Feathered Bangs + Independent Twin Blue Hairclips + Ahoge
+  writer.registerPart({ id: 'hair_bangs', name: 'Front Bangs Center & Crown', nameZh: '前刘海中缕与顶发', group: 'hair', png: hair.bangsC, pivotPx: [432, 128], meshCols: 14, meshRows: 12 });
+  writer.registerPart({ id: 'hair_bangs_R', name: 'Front Bangs Right Strand', nameZh: '前刘海右缕（独立相位）', group: 'hair', png: hair.bangsR, pivotPx: [384, 148], meshCols: 8, meshRows: 10 });
+  writer.registerPart({ id: 'hair_bangs_L', name: 'Front Bangs Left Strand', nameZh: '前刘海左缕（独立相位）', group: 'hair', png: hair.bangsL, pivotPx: [480, 148], meshCols: 8, meshRows: 10 });
+  writer.registerPart({ id: 'hairclip_top', name: 'Upper Blue Hair Clip', nameZh: '上枚蔚蓝发卡', group: 'accessory', png: hair.clipTop, pivotPx: [362, 170], meshCols: 4, meshRows: 4 });
+  writer.registerPart({ id: 'hairclip_bot', name: 'Lower Blue Hair Clip', nameZh: '下枚蔚蓝发卡', group: 'accessory', png: hair.clipBot, pivotPx: [360, 185], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'ahoge', name: 'Top-Left Stray Ahoge', nameZh: '呆毛（高弹物理）', group: 'hair', png: hair.ahoge, pivotPx: [360, 88], meshCols: 6, meshRows: 6 });
 
-  // Foreground Expression FX Overlays (above hair so sparkles & anger vein read clearly)
+  // Foreground Expression FX Overlays
   if (fxSparkle) {
     writer.registerPart({ id: 'fx_sparkle', name: 'Hype Cyan Sparkles Overlay', nameZh: '高能星光闪耀特效', group: 'face', png: fxSparkle, pivotPx: [432, 240], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
   }
@@ -1545,34 +2125,53 @@ try {
 
   writer.writeAvatar(buildPortraitAvatar(master));
 
-  const rig = writer.commit(
+  const sharedAnchors = {
+    headPivot: HEAD_PIVOT,
+    neckPivot: NECK_PIVOT,
+    hipPivot: HIP_PIVOT,
+    floorY: FLOOR_Y,
+    eyeLCenter: EYE_L_CENTER,
+    eyeRCenter: EYE_R_CENTER,
+    mouthCenter: MOUTH_CENTER,
+    bust: {
+      left: [480, 520],
+      right: [384, 520],
+      radius: [48, 52],
+      amount: 0.65,
+    },
+  };
+
+  const { hdRig, liteRig, hdPngBytes, litePngBytes } = writer.commit(
     {
-      modelName: 'Axia Aoi · Commercial NB3 Live2D v2 (2x Retina)',
-      version: '2.0.0-nb3-native-rgba-2x',
-      headPivot: HEAD_PIVOT,
-      neckPivot: NECK_PIVOT,
-      eyeLCenter: EYE_L_CENTER,
-      eyeRCenter: EYE_R_CENTER,
-      mouthCenter: MOUTH_CENTER,
-      bust: {
-        left: [480, 520],
-        right: [384, 520],
-        radius: [48, 52],
-        amount: 0.65,
-      },
+      modelName: 'Axia Aoi · Full-Body Commercial NB3 Live2D v3 (2x Retina)',
+      version: '3.0.0-fullbody-2x-hd',
+      ...sharedAnchors,
+    },
+    {
+      modelName: 'Axia Aoi (Lite) · Full-Body Mobile Live2D v3 (1x)',
+      version: '3.0.0-fullbody-1x-lite',
+      ...sharedAnchors,
     },
     SANITY_PATH
   );
 
   fs.rmSync(TARGET_DIR, { recursive: true, force: true });
-  fs.cpSync(stageDir, TARGET_DIR, { recursive: true });
-  fs.rmSync(stageDir, { recursive: true, force: true });
+  fs.cpSync(hdStageDir, TARGET_DIR, { recursive: true });
+  fs.rmSync(hdStageDir, { recursive: true, force: true });
+
+  fs.rmSync(LITE_TARGET_DIR, { recursive: true, force: true });
+  fs.cpSync(liteStageDir, LITE_TARGET_DIR, { recursive: true });
+  fs.rmSync(liteStageDir, { recursive: true, force: true });
 
   console.log(
-    `SUCCESS: Committed ${rig.parts.length} 2x Retina parts (${W}x${H} textures -> ${LOGICAL_W}x${LOGICAL_H} logical rig.json) to ${TARGET_DIR}`
+    `SUCCESS [HD 2x]: Committed ${hdRig.parts.length} parts (${(hdPngBytes / 1024).toFixed(1)} KB PNGs, ${LOGICAL_W}x${LOGICAL_H} logical, hipPivot=${JSON.stringify(HIP_PIVOT)}, floorY=${FLOOR_Y}) -> ${TARGET_DIR}`
   );
-  console.log(`2x Sanity composite written to ${SANITY_PATH}`);
+  console.log(
+    `SUCCESS [Lite 1x]: Committed ${liteRig.parts.length} parts (${(litePngBytes / 1024).toFixed(1)} KB PNGs, ${((1 - litePngBytes / hdPngBytes) * 100).toFixed(1)}% smaller) -> ${LITE_TARGET_DIR}`
+  );
+  console.log(`2x Full-body sanity composite written to ${SANITY_PATH}`);
 } catch (err) {
-  if (fs.existsSync(stageDir)) fs.rmSync(stageDir, { recursive: true, force: true });
+  if (fs.existsSync(hdStageDir)) fs.rmSync(hdStageDir, { recursive: true, force: true });
+  if (fs.existsSync(liteStageDir)) fs.rmSync(liteStageDir, { recursive: true, force: true });
   throw err;
 }

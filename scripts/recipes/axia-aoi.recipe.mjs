@@ -1467,19 +1467,66 @@ try {
   writer.registerPart({ id: 'mouth_pout', name: 'O/U Pout Mouth', nameZh: '嘟嘴口型（O/U）', group: 'face', png: mouth.pout, pivotPx: MOUTH_CENTER, meshCols: 8, meshRows: 4, includeInSanity: false });
   writer.registerPart({ id: 'mouth_closed', name: 'Closed Smile Mouth', nameZh: '闭口微笑唇线', group: 'face', png: mouth.closed, pivotPx: MOUTH_CENTER, meshCols: 8, meshRows: 4 });
 
-  // Brows & Layered Hair
+  // Brows & Face-level Shock Overlay (behind front hair & side hair so bangs cleanly frame the gloom shadow!)
   writer.registerPart({ id: 'brow_R', name: 'Right Eyebrow', nameZh: '右眉（三段贝塞尔）', group: 'face', png: browR, pivotPx: [387, 216], meshCols: 8, meshRows: 2 });
   writer.registerPart({ id: 'brow_L', name: 'Left Eyebrow', nameZh: '左眉（三段贝塞尔）', group: 'face', png: browL, pivotPx: [475, 216], meshCols: 8, meshRows: 2 });
+  if (fxShock) {
+    writer.registerPart({ id: 'fx_shock', name: 'Shocked Gloom & Sweat Overlay', nameZh: '惊吓阴影与冷汗特效', group: 'face', png: fxShock, pivotPx: [432, 232], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
+  }
+
+  // Mask out upper shoulder-strap pixels on pose_* where jacket_torso's sailor collar belongs on top,
+  // while preserving 100% of foreground hands, forearms, microphone, and chin-touching hand in front of the collar!
+  function maskPoseUnderSailorCollar(srcPng, kind) {
+    const out = new PNG({ width: W, height: H });
+    out.data.set(srcPng.data);
+    for (let y = 350 * SCALE; y <= 550 * SCALE; y++) {
+      const ly = y / SCALE;
+      for (let x = 290 * SCALE; x <= 575 * SCALE; x++) {
+        const lx = x / SCALE;
+        const idx = (y * W + x) * 4;
+        const pa = out.data[idx + 3];
+        if (pa === 0) continue;
+        const ja = body.jacketTorso.data[idx + 3];
+        if (ja < 20) continue;
+
+        let erase = false;
+        if (kind === 'cheer') {
+          erase = ly <= 545;
+        } else if (kind === 'mic') {
+          const leftCollarWing = lx < 362 && ly < 448;
+          const rightCollarWing =
+            (lx > 468 && ly < 426) ||
+            (lx > 522 && ly < 485) ||
+            (lx > 504 && ly < 448);
+          erase = leftCollarWing || rightCollarWing;
+        } else if (kind === 'think') {
+          const leftCollarWing =
+            (lx < 354 && ly < 445) ||
+            (lx < 368 && ly < 425 && out.data[idx] + out.data[idx + 1] + out.data[idx + 2] < 270);
+          const rightCollarWing = lx >= 462 && ly <= 545;
+          erase = leftCollarWing || rightCollarWing;
+        }
+        if (erase) {
+          const keepFactor = 1 - clamp((ja - 20) / 140, 0, 1);
+          out.data[idx + 3] = Math.round(pa * keepFactor);
+          if (out.data[idx + 3] === 0) {
+            out.data[idx] = 0; out.data[idx + 1] = 0; out.data[idx + 2] = 0;
+          }
+        }
+      }
+    }
+    return out;
+  }
 
   // Swappable Arm Poses (in front of torso/skirt/chin edge, behind side hair & front bangs)
   if (poseCheer) {
-    writer.registerPart({ id: 'pose_cheer', name: 'Cheer Arm Pose', nameZh: '元气应援手势', group: 'body', png: poseCheer, pivotPx: [432, 460], meshCols: 14, meshRows: 12, visible: false, includeInSanity: false });
+    writer.registerPart({ id: 'pose_cheer', name: 'Cheer Arm Pose', nameZh: '元气应援手势', group: 'body', png: maskPoseUnderSailorCollar(poseCheer, 'cheer'), pivotPx: [432, 460], meshCols: 14, meshRows: 12, visible: false, includeInSanity: false });
   }
   if (poseMic) {
-    writer.registerPart({ id: 'pose_mic', name: 'Welcome Mic Arm Pose', nameZh: '舞台麦克风手势', group: 'body', png: poseMic, pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+    writer.registerPart({ id: 'pose_mic', name: 'Welcome Mic Arm Pose', nameZh: '舞台麦克风手势', group: 'body', png: maskPoseUnderSailorCollar(poseMic, 'mic'), pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
   }
   if (poseThink) {
-    writer.registerPart({ id: 'pose_think', name: 'Thinking Arm Pose', nameZh: '托腮思考手势', group: 'body', png: poseThink, pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+    writer.registerPart({ id: 'pose_think', name: 'Thinking Arm Pose', nameZh: '托腮思考手势', group: 'body', png: maskPoseUnderSailorCollar(poseThink, 'think'), pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
   }
 
   writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair', nameZh: '右侧内扣鬓发', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 10, meshRows: 14 });
@@ -1488,10 +1535,7 @@ try {
   writer.registerPart({ id: 'hair_bangs_clips', name: 'Twin Blue Hair Clips', nameZh: '双枚蔚蓝发卡', group: 'accessory', png: hair.clips, pivotPx: [361, 178], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'ahoge', name: 'Top-Left Stray Ahoge', nameZh: '呆毛（高弹物理）', group: 'hair', png: hair.ahoge, pivotPx: [360, 88], meshCols: 6, meshRows: 6 });
 
-  // Foreground Expression FX Overlays (above hair_bangs so dread shadow, sparkles & anger vein read clearly)
-  if (fxShock) {
-    writer.registerPart({ id: 'fx_shock', name: 'Shocked Gloom & Sweat Overlay', nameZh: '惊吓阴影与冷汗特效', group: 'face', png: fxShock, pivotPx: [432, 232], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
-  }
+  // Foreground Expression FX Overlays (above hair so sparkles & anger vein read clearly)
   if (fxSparkle) {
     writer.registerPart({ id: 'fx_sparkle', name: 'Hype Cyan Sparkles Overlay', nameZh: '高能星光闪耀特效', group: 'face', png: fxSparkle, pivotPx: [432, 240], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
   }

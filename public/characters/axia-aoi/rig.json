@@ -888,11 +888,33 @@
       "opacity": 1
     },
     {
+      "id": "fx_shock",
+      "name": "Shocked Gloom & Sweat Overlay",
+      "nameZh": "惊吓阴影与冷汗特效",
+      "group": "face",
+      "zIndex": 38,
+      "pivot": [
+        432,
+        232
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/fx_shock.png",
+      "bounds": {
+        "x": 342,
+        "y": 160,
+        "w": 180,
+        "h": 136
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
       "id": "pose_cheer",
       "name": "Cheer Arm Pose",
       "nameZh": "元气应援手势",
       "group": "body",
-      "zIndex": 38,
+      "zIndex": 39,
       "pivot": [
         432,
         460
@@ -914,7 +936,7 @@
       "name": "Welcome Mic Arm Pose",
       "nameZh": "舞台麦克风手势",
       "group": "body",
-      "zIndex": 39,
+      "zIndex": 40,
       "pivot": [
         432,
         460
@@ -936,7 +958,7 @@
       "name": "Thinking Arm Pose",
       "nameZh": "托腮思考手势",
       "group": "body",
-      "zIndex": 40,
+      "zIndex": 41,
       "pivot": [
         432,
         460
@@ -958,7 +980,7 @@
       "name": "Right Side Bob Hair",
       "nameZh": "右侧内扣鬓发",
       "group": "hair",
-      "zIndex": 41,
+      "zIndex": 42,
       "pivot": [
         340,
         172
@@ -980,7 +1002,7 @@
       "name": "Left Side Bob Hair",
       "nameZh": "左侧内扣鬓发",
       "group": "hair",
-      "zIndex": 42,
+      "zIndex": 43,
       "pivot": [
         524,
         172
@@ -1002,7 +1024,7 @@
       "name": "Front Bangs & Crown",
       "nameZh": "前刘海与顶发",
       "group": "hair",
-      "zIndex": 43,
+      "zIndex": 44,
       "pivot": [
         432,
         128
@@ -1024,7 +1046,7 @@
       "name": "Twin Blue Hair Clips",
       "nameZh": "双枚蔚蓝发卡",
       "group": "accessory",
-      "zIndex": 44,
+      "zIndex": 45,
       "pivot": [
         361,
         178
@@ -1046,7 +1068,7 @@
       "name": "Top-Left Stray Ahoge",
       "nameZh": "呆毛（高弹物理）",
       "group": "hair",
-      "zIndex": 45,
+      "zIndex": 46,
       "pivot": [
         360,
         88
@@ -1061,28 +1083,6 @@
         "h": 21
       },
       "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "fx_shock",
-      "name": "Shocked Gloom & Sweat Overlay",
-      "nameZh": "惊吓阴影与冷汗特效",
-      "group": "face",
-      "zIndex": 46,
-      "pivot": [
-        432,
-        232
-      ],
-      "meshCols": 8,
-      "meshRows": 6,
-      "src": "./characters/axia-aoi/parts/fx_shock.png",
-      "bounds": {
-        "x": 342,
-        "y": 160,
-        "w": 180,
-        "h": 136
-      },
-      "visible": false,
       "opacity": 1
     },
     {

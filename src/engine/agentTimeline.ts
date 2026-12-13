@@ -108,9 +108,20 @@ export function getKeyframesDurationSec(keyframes?: readonly AgentKeyframe[]): n
   return maxT;
 }
 
+const PHI = 1.618033988749895;
+const SQRT2 = Math.SQRT2;
+const SQRT3 = 1.7320508075688772;
+const EULER = Math.E;
+
+function clampRange(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo;
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
 /**
  * Generates subtle, organic procedural micro-motion for high-level semantic
- * agent states so the character feels alive between explicit speech clips.
+ * agent states using non-repeating multi-octave irrational harmonics and
+ * natural gaze/brow life so the character feels alive between explicit clips.
  */
 export function sampleSemanticStateMotion(
   state: AgentSemanticState,
@@ -120,56 +131,110 @@ export function sampleSemanticStateMotion(
   switch (state) {
     case 'idle':
       return {};
-    case 'listening':
+    case 'listening': {
+      const headX = Math.sin(t * 0.78) * 2.8 + Math.sin(t * 0.78 * SQRT2 + 0.9) * 1.25;
+      const headY = 2.4 + Math.sin(t * 1.02) * 1.7 + Math.cos(t * 1.02 * PHI + 1.3) * 0.8;
+      const headZ = 3.0 + Math.sin(t * 0.61) * 1.85 + Math.cos(t * 0.61 * SQRT3 + 2.1) * 0.95;
+      const browMicro = Math.sin(t * 0.68 * SQRT2 + 0.4) * 0.08 + Math.cos(t * 0.68 * EULER) * 0.04;
       return {
-        ParamAngleX: Math.sin(t * 0.85) * 3.5,
-        ParamAngleY: 2.5 + Math.sin(t * 1.1) * 2.2,
-        ParamAngleZ: 3.2 + Math.sin(t * 0.65) * 1.8,
-        ParamBodyAngleX: Math.sin(t * 0.85 - 0.25) * 1.8,
-        ParamEyeBallX: Math.sin(t * 0.7) * 0.12,
-        ParamEyeBallY: 0.08 + Math.sin(t * 0.9) * 0.06,
+        ParamAngleX: clampRange(headX, -30, 30),
+        ParamAngleY: clampRange(headY, -30, 30),
+        ParamAngleZ: clampRange(headZ, -30, 30),
+        ParamBodyAngleX: clampRange(headX * 0.42, -15, 15),
+        ParamBodyAngleY: clampRange(Math.sin(t * 0.95 * SQRT2) * 0.9, -10, 10),
+        ParamBodyAngleZ: clampRange(-headZ * 0.25 + Math.cos(t * 0.55) * 0.8, -12, 12),
+        ParamEyeBallX: clampRange(
+          Math.sin(t * 0.67) * 0.1 + Math.sin(t * 0.67 * PHI + 1.2) * 0.05,
+          -1,
+          1
+        ),
+        ParamEyeBallY: clampRange(
+          0.08 + Math.sin(t * 0.88) * 0.05 + Math.cos(t * 0.88 * SQRT3) * 0.03,
+          -1,
+          1
+        ),
+        ParamBrowLY: clampRange(0.14 + browMicro, -1, 1),
+        ParamBrowRY: clampRange(0.08 - browMicro * 0.6, -1, 1),
+        ParamBrowLAngle: 0.08,
+        ParamBrowRAngle: 0.06,
+        ParamArmL: clampRange(Math.sin(t * 0.82) * 0.08, -1, 1),
+        ParamArmR: clampRange(Math.sin(t * 0.82 + 1.1) * 0.08, -1, 1),
       };
-    case 'thinking':
+    }
+    case 'thinking': {
+      const headX = -6.2 + Math.sin(t * 0.51) * 3.4 + Math.cos(t * 0.51 * PHI + 0.7) * 1.5;
+      const headY = 4.8 + Math.sin(t * 0.69) * 1.9 + Math.cos(t * 0.69 * SQRT2 + 1.5) * 0.9;
+      const headZ = -7.2 + Math.cos(t * 0.56) * 2.4 + Math.sin(t * 0.56 * SQRT3 + 1.1) * 1.15;
+      const gazeDriftX = -0.34 + Math.sin(t * 0.43) * 0.18 + Math.cos(t * 0.43 * EULER + 0.5) * 0.08;
+      const gazeDriftY = 0.32 + Math.cos(t * 0.59) * 0.1 + Math.sin(t * 0.59 * PHI) * 0.05;
       return {
-        ParamAngleX: -6.5 + Math.sin(t * 0.55) * 4.5,
-        ParamAngleY: 5.0 + Math.sin(t * 0.75) * 2.5,
-        ParamAngleZ: -7.5 + Math.cos(t * 0.6) * 2.8,
-        ParamBodyAngleX: -2.5 + Math.sin(t * 0.55) * 1.8,
-        ParamBodyAngleZ: -2.2 + Math.cos(t * 0.6) * 1.2,
-        ParamEyeBallX: -0.35 + Math.sin(t * 0.45) * 0.22,
-        ParamEyeBallY: 0.32 + Math.cos(t * 0.65) * 0.12,
-        ParamBrowLY: 0.12,
-        ParamBrowRY: -0.08,
+        ParamAngleX: clampRange(headX, -30, 30),
+        ParamAngleY: clampRange(headY, -30, 30),
+        ParamAngleZ: clampRange(headZ, -30, 30),
+        ParamBodyAngleX: clampRange(-2.2 + Math.sin(t * 0.51) * 1.6 + Math.cos(t * 0.51 * SQRT2) * 0.6, -15, 15),
+        ParamBodyAngleY: clampRange(Math.sin(t * 0.72 * PHI) * 0.75, -10, 10),
+        ParamBodyAngleZ: clampRange(-2.0 + Math.cos(t * 0.56) * 1.1, -12, 12),
+        ParamEyeBallX: clampRange(gazeDriftX, -1, 1),
+        ParamEyeBallY: clampRange(gazeDriftY, -1, 1),
+        ParamBrowLY: clampRange(0.16 + Math.sin(t * 0.62) * 0.08, -1, 1),
+        ParamBrowRY: clampRange(-0.1 + Math.cos(t * 0.62 * SQRT2) * 0.06, -1, 1),
+        ParamBrowLAngle: 0.12,
+        ParamBrowRAngle: -0.14,
+        ParamBrowLForm: 0.1,
+        ParamBrowRForm: -0.08,
       };
-    case 'speaking':
+    }
+    case 'speaking': {
+      const headX = Math.sin(t * 1.48) * 4.2 + Math.sin(t * 1.48 * PHI + 0.8) * 1.8;
+      const headY = Math.sin(t * 2.15) * 2.6 + Math.cos(t * 2.15 * SQRT2 + 1.2) * 1.1;
+      const headZ = Math.cos(t * 1.12) * 2.8 + Math.sin(t * 1.12 * SQRT3 + 0.6) * 1.25;
+      const browBeat = 0.16 + Math.sin(t * 2.15) * 0.1 + Math.cos(t * 1.35 * PHI) * 0.06;
       return {
-        ParamAngleX: Math.sin(t * 1.55) * 5.2,
-        ParamAngleY: Math.sin(t * 2.3) * 3.2,
-        ParamAngleZ: Math.cos(t * 1.15) * 3.4,
-        ParamBodyAngleX: Math.sin(t * 1.55 - 0.3) * 2.6,
-        ParamBodyAngleZ: Math.cos(t * 1.15 - 0.25) * 1.8,
-        ParamArmL: Math.sin(t * 1.8) * 0.12,
-        ParamArmR: Math.sin(t * 1.8 + 0.7) * 0.12,
+        ParamAngleX: clampRange(headX, -30, 30),
+        ParamAngleY: clampRange(headY, -30, 30),
+        ParamAngleZ: clampRange(headZ, -30, 30),
+        ParamBodyAngleX: clampRange(Math.sin(t * 1.48 - 0.3) * 2.4 + Math.cos(t * 0.85 * SQRT2) * 0.9, -15, 15),
+        ParamBodyAngleY: clampRange(1.2 + Math.sin(t * 2.15 - 0.2) * 1.1, -10, 10),
+        ParamBodyAngleZ: clampRange(Math.cos(t * 1.12 - 0.25) * 1.7, -12, 12),
+        ParamEyeBallX: clampRange(Math.sin(t * 0.95 * SQRT2) * 0.12, -1, 1),
+        ParamEyeBallY: clampRange(0.04 + Math.cos(t * 1.15 * PHI) * 0.06, -1, 1),
+        ParamBrowLY: clampRange(browBeat, -1, 1),
+        ParamBrowRY: clampRange(browBeat * 0.92, -1, 1),
+        ParamBrowLForm: clampRange(0.12 + Math.sin(t * 2.15) * 0.08, -1, 1),
+        ParamBrowRForm: clampRange(0.12 + Math.sin(t * 2.15) * 0.08, -1, 1),
+        ParamArmL: clampRange(Math.sin(t * 1.72) * 0.14 + Math.cos(t * 1.72 * SQRT2) * 0.05, -1, 1),
+        ParamArmR: clampRange(Math.sin(t * 1.72 + 0.85) * 0.14 + Math.sin(t * 1.72 * PHI) * 0.05, -1, 1),
       };
-    case 'working':
+    }
+    case 'working': {
+      const headX = 5.2 + Math.sin(t * 0.91) * 2.4 + Math.cos(t * 0.91 * PHI + 1.1) * 1.05;
+      const headY = -6.2 + Math.sin(t * 2.25) * 1.5 + Math.cos(t * 2.25 * SQRT2) * 0.6;
+      const headZ = 2.4 + Math.cos(t * 0.77) * 1.4 + Math.sin(t * 0.77 * SQRT3) * 0.65;
       return {
-        ParamAngleX: 5.5 + Math.sin(t * 0.95) * 3.0,
-        ParamAngleY: -6.5 + Math.sin(t * 2.4) * 1.8,
-        ParamAngleZ: 2.5 + Math.cos(t * 0.8) * 1.6,
-        ParamBodyAngleX: 2.2 + Math.sin(t * 0.95) * 1.2,
-        ParamEyeBallX: 0.22 + Math.sin(t * 1.6) * 0.18,
-        ParamEyeBallY: -0.28 + Math.sin(t * 1.1) * 0.08,
+        ParamAngleX: clampRange(headX, -30, 30),
+        ParamAngleY: clampRange(headY, -30, 30),
+        ParamAngleZ: clampRange(headZ, -30, 30),
+        ParamBodyAngleX: clampRange(2.1 + Math.sin(t * 0.91) * 1.1, -15, 15),
+        ParamBodyAngleY: clampRange(-1.2 + Math.sin(t * 1.6 * SQRT2) * 0.55, -10, 10),
+        ParamEyeBallX: clampRange(0.2 + Math.sin(t * 1.55) * 0.16 + Math.cos(t * 1.55 * PHI) * 0.07, -1, 1),
+        ParamEyeBallY: clampRange(-0.28 + Math.sin(t * 1.08) * 0.07 + Math.cos(t * 1.08 * SQRT3) * 0.03, -1, 1),
+        ParamBrowLY: clampRange(-0.08 + Math.sin(t * 1.15) * 0.05, -1, 1),
+        ParamBrowRY: clampRange(-0.1 + Math.cos(t * 1.15 * SQRT2) * 0.05, -1, 1),
+        ParamBrowLAngle: -0.1,
+        ParamBrowRAngle: -0.1,
       };
+    }
     case 'error':
       return {
-        ParamAngleX: Math.sin(t * 4.2) * 3.2,
-        ParamAngleY: -3.5,
-        ParamAngleZ: -6.5 + Math.sin(t * 2.1) * 1.5,
-        ParamBrowLY: -0.25,
-        ParamBrowRY: -0.25,
+        ParamAngleX: clampRange(Math.sin(t * 3.9) * 2.8 + Math.cos(t * 3.9 * SQRT2) * 0.9, -30, 30),
+        ParamAngleY: clampRange(-3.4 + Math.sin(t * 1.9 * PHI) * 0.8, -30, 30),
+        ParamAngleZ: clampRange(-6.2 + Math.sin(t * 2.05) * 1.35 + Math.cos(t * 2.05 * SQRT3) * 0.55, -30, 30),
+        ParamBrowLY: clampRange(-0.24 + Math.sin(t * 2.4) * 0.05, -1, 1),
+        ParamBrowRY: clampRange(-0.24 - Math.cos(t * 2.4 * SQRT2) * 0.05, -1, 1),
         ParamBrowLAngle: -0.35,
         ParamBrowRAngle: -0.35,
-        ParamEyeBallY: -0.1,
+        ParamEyeBallX: clampRange(Math.sin(t * 1.7 * PHI) * 0.14, -1, 1),
+        ParamEyeBallY: clampRange(-0.12 + Math.cos(t * 2.1) * 0.05, -1, 1),
       };
   }
 }

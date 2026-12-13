@@ -231,6 +231,26 @@ export function parseRigManifest(
       : toCanvasPixels(rawNeck, canvasWidth, canvasHeight)
     : [canvasWidth * 0.5, canvasHeight * 0.358];
 
+  const rawHip =
+    raw.hipPivot !== undefined && raw.hipPivot !== null ? asPair(raw.hipPivot, 'hipPivot') : null;
+  const hipPivot: [number, number] | undefined = rawHip
+    ? schema === 2
+      ? rawHip
+      : toCanvasPixels(rawHip, canvasWidth, canvasHeight)
+    : undefined;
+
+  const rawFloorY =
+    raw.floorY !== undefined && raw.floorY !== null ? asNumber(raw.floorY, 'floorY') : undefined;
+  const floorY: number | undefined =
+    rawFloorY !== undefined
+      ? schema === 1 && rawFloorY <= 1.5
+        ? rawFloorY * canvasHeight
+        : rawFloorY
+      : undefined;
+  if (floorY !== undefined && floorY <= 0) {
+    throw new Error('rig.json floorY must be positive');
+  }
+
   const rawEyeL = asPair(raw.eyeLCenter, 'eyeLCenter');
   const rawEyeR = asPair(raw.eyeRCenter, 'eyeRCenter');
   const rawMouth = asPair(raw.mouthCenter, 'mouthCenter');
@@ -363,6 +383,8 @@ export function parseRigManifest(
     `${canvasWidth}x${canvasHeight}`,
     headPivot.join(','),
     neckPivot.join(','),
+    hipPivot ? hipPivot.join(',') : 'nohip',
+    floorY !== undefined ? floorY.toFixed(1) : 'nofloor',
     bust ? `${bust.left.join(',')}|${bust.right.join(',')}|${bust.radius.join(',')}|${bust.amount}` : 'nobust',
     parts.map((p) => `${p.id}:${p.zIndex}:${p.bounds.x},${p.bounds.y},${p.bounds.w},${p.bounds.h}:${p.pivot[0].toFixed(1)},${p.pivot[1].toFixed(1)}:${p.meshCols}x${p.meshRows}:${p.src}:${p.clipBy ?? ''}${p.grip ? `:${p.grip.part}@${p.grip.at.join(',')}` : ''}`).join('|'),
   ].join('#');
@@ -377,6 +399,8 @@ export function parseRigManifest(
     canvasHeight,
     headPivot,
     neckPivot,
+    ...(hipPivot ? { hipPivot } : {}),
+    ...(floorY !== undefined ? { floorY } : {}),
     eyeLCenter,
     eyeRCenter,
     mouthCenter,

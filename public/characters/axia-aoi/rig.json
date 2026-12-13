@@ -125,10 +125,10 @@
       "meshRows": 6,
       "src": "./characters/axia-aoi/parts/hair_back_sheen.png",
       "bounds": {
-        "x": 312,
-        "y": 112,
-        "w": 244,
-        "h": 62
+        "x": 429,
+        "y": 429,
+        "w": 7,
+        "h": 7
       },
       "visible": true,
       "opacity": 1

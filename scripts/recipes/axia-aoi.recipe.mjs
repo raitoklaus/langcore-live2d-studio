@@ -660,6 +660,35 @@ function extractHairLayers() {
     }
   }
 
+  // Tone-match bright pale shine spots inside Region 1 (lx=316..544, ly=114..175) on frontHairClean
+  // into natural chestnut hair brown while keeping dark strand lines & blue hairclips 100% untouched.
+  for (let y = 114 * SCALE; y <= 175 * SCALE; y++) {
+    const ly = y / SCALE;
+    const yEnv = smoothstep(114, 120, ly) * (1 - smoothstep(168, 175, ly));
+    for (let x = 316 * SCALE; x <= 544 * SCALE; x++) {
+      const lx = x / SCALE;
+      const i = (y * W + x) * 4;
+      const a = frontHairClean.data[i + 3];
+      if (a < 40) continue;
+      const r = frontHairClean.data[i], g = frontHairClean.data[i + 1], b = frontHairClean.data[i + 2];
+      // Skip blue hairclips or dark hair strand lineart
+      if (b - r > 12) continue;
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (lum > 98) {
+        const xEnv = smoothstep(316, 324, lx) * (1 - smoothstep(536, 544, lx));
+        const t = smoothstep(98, 118, lum) * yEnv * xEnv;
+        // Natural chestnut brown matching surrounding bangs (seamless zero-ring transition)
+        const crownShade = smoothstep(115, 165, ly);
+        const tr = 113 + crownShade * 5;
+        const tg = 80 + crownShade * 5;
+        const tb = 73 + crownShade * 4;
+        frontHairClean.data[i] = clamp(Math.round(r * (1 - t) + tr * t), 0, 255);
+        frontHairClean.data[i + 1] = clamp(Math.round(g * (1 - t) + tg * t), 0, 255);
+        frontHairClean.data[i + 2] = clamp(Math.round(b * (1 - t) + tb * t), 0, 255);
+      }
+    }
+  }
+
   // C. Split frontHairClean into:
   //    - 3 overlapping zero-seam feather-masked bangs strands: hair_bangs_R, hair_bangs (center+crown), hair_bangs_L
   //    - 2-segment side bob hair + tips: hair_side_R + hair_side_R_tip, hair_side_L + hair_side_L_tip
@@ -762,12 +791,14 @@ function extractHairLayers() {
       if (outerR > 0.01) setPx(backR, x, y, r, g, b, a * outerR);
       if (outerL > 0.01) setPx(backL, x, y, r, g, b, a * outerL);
 
-      // Glossy chestnut crown/bob sheen highlight band (subtle translucent specular overlay on back hair)
-      const sheenBand = Math.exp(-Math.pow((ly - 142) / 22, 2)) * (1 - smoothstep(115, 145, Math.abs(lx - 432)));
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (sheenBand > 0.08 && lum > 78 && a > 180) {
-        const sa = clamp(sheenBand * smoothstep(78, 128, lum) * 76, 0, 76);
-        if (sa > 3) setPx(backSheen, x, y, Math.min(255, r + 42), Math.min(255, g + 34), Math.min(255, b + 30), sa);
+      // Keep hair_back_sheen clean (no artificial specular band inside Region 1 y=114..175)
+      if (ly > 230 && ly < 365) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const lowerSheen = Math.exp(-Math.pow((ly - 295) / 28, 2)) * (1 - smoothstep(95, 128, Math.abs(lx - 432)));
+        if (lowerSheen > 0.18 && lum > 88 && a > 180) {
+          const sa = clamp(lowerSheen * smoothstep(88, 130, lum) * 24, 0, 24);
+          if (sa > 3) setPx(backSheen, x, y, Math.min(255, r + 18), Math.min(255, g + 14), Math.min(255, b + 12), sa);
+        }
       }
     }
   }
@@ -1140,24 +1171,30 @@ function extractBodyLayers() {
       const lx = x / SCALE;
       // Exclude center vertical placket below V-point
       if (Math.abs(lx - 432) <= 15 && ly > 463) continue;
-      // Exclude lower cold-shoulder outer strap wings below the collar hem
-      const outerCutY = 448 + clamp((Math.abs(lx - 432) - 82) * 0.45, 0, 26);
-      if (Math.abs(lx - 432) > 96 && ly > outerCutY) continue;
+      // Smoothly feather outer cold-shoulder strap wings below collar hem (zero hard 1px notch!)
+      const absDx = Math.abs(lx - 432);
+      const outerCutY = 448 + clamp((absDx - 82) * 0.45, 0, 26);
+      if (absDx > 98 && ly > outerCutY + 4) continue;
+      const wingFeather =
+        absDx > 88 && ly > outerCutY - 6
+          ? 1 - smoothstep(88, 98, absDx) * smoothstep(outerCutY - 6, outerCutY + 4, ly)
+          : 1;
       const i = (y * W + x) * 4;
       const r = bodiceFull.data[i], g = bodiceFull.data[i + 1], b = bodiceFull.data[i + 2], a = bodiceFull.data[i + 3];
       if (a < 25) continue;
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const isBlue = b - r > 24 && b > 95;
       const isDarkCollar = lum < 135 && !(r > b + 28 && lum > 95);
-      if (isBlue || isDarkCollar) {
+      if ((isBlue || isDarkCollar) && wingFeather > 0.02) {
         collarMask[y * W + x] = 1;
-        setPx(collarFront, x, y, r, g, b, a);
+        setPx(collarFront, x, y, r, g, b, a * wingFeather);
       }
     }
   }
   keepLargestComponent(collarFront, colX0, colY0, colX1, colY1, 30);
 
-  // Build jacketTorso = bodiceFull with collar_front region smoothly inpainted as clean white blouse + center placket
+  // Build jacketTorso = bodiceFull intact along all outer collar & shoulder-strap boundaries (0.00px seam!),
+  // only softly transitioning deep interior V-flap backing where collar_front sits solidly above it.
   for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
     const ly = y / SCALE;
     for (let x = 290 * SCALE; x <= 574 * SCALE; x++) {
@@ -1165,18 +1202,7 @@ function extractBodyLayers() {
       const i = (y * W + x) * 4;
       const a = bodiceFull.data[i + 3];
       if (a === 0) continue;
-      const ca = collarFront.data[i + 3];
-      if (ca < 40) {
-        setPx(jacketTorso, x, y, bodiceFull.data[i], bodiceFull.data[i + 1], bodiceFull.data[i + 2], a);
-      } else if (ly >= 412) {
-        // Under the collar V-flap (ly=412..482): inpaint clean white blouse + vertical placket so RIGID collar never exposes a hole!
-        const blouseFade = smoothstep(412, 434, ly);
-        if (Math.abs(lx - 432) <= 13 && ly >= 450) {
-          setPx(jacketTorso, x, y, 54, 52, 60, a * blouseFade);
-        } else {
-          setPx(jacketTorso, x, y, 246, 247, 252, a * blouseFade);
-        }
-      }
+      setPx(jacketTorso, x, y, bodiceFull.data[i], bodiceFull.data[i + 1], bodiceFull.data[i + 2], a);
     }
   }
 
@@ -2047,39 +2073,46 @@ try {
     writer.registerPart({ id: 'fx_shock', name: 'Shocked Gloom & Sweat Overlay', nameZh: '惊吓阴影与冷汗特效', group: 'face', png: fxShock, pivotPx: [432, 232], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
   }
 
-  // Mask out upper shoulder-strap pixels on pose_* where sailor collar (collar_front + jacket_torso) belongs on top!
+  // Mask out ONLY upper shoulder-strap pixels on pose_* strictly inside body.collarFront (0px dilation!)
+  // so ZERO shoulder skin outside the collar is ever cut, ZERO collar edge is cropped, and 100% of mic/hands stay intact!
   function maskPoseUnderSailorCollar(srcPng, kind) {
     const out = new PNG({ width: W, height: H });
     out.data.set(srcPng.data);
-    for (let y = 350 * SCALE; y <= 550 * SCALE; y++) {
+    for (let y = 352 * SCALE; y <= 496 * SCALE; y++) {
       const ly = y / SCALE;
-      for (let x = 290 * SCALE; x <= 575 * SCALE; x++) {
+      for (let x = 295 * SCALE; x <= 570 * SCALE; x++) {
         const lx = x / SCALE;
         const idx = (y * W + x) * 4;
         const pa = out.data[idx + 3];
         if (pa === 0) continue;
-        const ja = body.bodiceFull.data[idx + 3];
-        if (ja < 20) continue;
+        const ca = body.collarFront.data[idx + 3];
+        if (ca < 80) continue;
 
         let erase = false;
         if (kind === 'cheer') {
-          erase = ly <= 545;
+          erase = true;
         } else if (kind === 'mic') {
-          const leftCollarWing = lx < 362 && ly < 448;
-          const rightCollarWing =
-            (lx > 468 && ly < 426) ||
-            (lx > 522 && ly < 485) ||
-            (lx > 504 && ly < 448);
-          erase = leftCollarWing || rightCollarWing;
+          // Preserve 100% of mic head, mic shaft, left hand, and raised right hand!
+          // Above y=412, erase shoulder straps outside the mic gap; below y=412, ONLY erase dark strap pixels (never skin hands!).
+          const leftStrapMax = interpPiecewise(ly, [
+            [360, 360], [390, 359], [405, 356], [420, 344], [440, 330], [460, 322],
+          ]);
+          const rightStrapMin = interpPiecewise(ly, [
+            [360, 502], [390, 503], [405, 507], [420, 518], [440, 526], [460, 534],
+          ]);
+          const pr = out.data[idx], pg = out.data[idx + 1], pb = out.data[idx + 2];
+          const pLum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+          const isSkinHand = ly >= 410 && pLum > 145 && pr > pb - 8;
+          erase = !isSkinHand && (lx <= leftStrapMax || lx >= rightStrapMin);
         } else if (kind === 'think') {
-          const leftCollarWing =
-            (lx < 354 && ly < 445) ||
-            (lx < 368 && ly < 425 && out.data[idx] + out.data[idx + 1] + out.data[idx + 2] < 270);
-          const rightCollarWing = lx >= 462 && ly <= 545;
-          erase = leftCollarWing || rightCollarWing;
+          // Preserve 100% of raised thinking hand & fingers!
+          const leftStrapMax = interpPiecewise(ly, [
+            [360, 362], [395, 362], [415, 357], [435, 351], [455, 340],
+          ]);
+          erase = lx <= leftStrapMax || lx >= 500;
         }
         if (erase) {
-          const keepFactor = 1 - clamp((ja - 20) / 140, 0, 1);
+          const keepFactor = 1 - smoothstep(80, 200, ca);
           out.data[idx + 3] = Math.round(pa * keepFactor);
           if (out.data[idx + 3] === 0) {
             out.data[idx] = 0; out.data[idx + 1] = 0; out.data[idx + 2] = 0;

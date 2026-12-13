@@ -528,3 +528,93 @@ export function findSegmentByChar(tl: VisemeTimeline, charIndex: number): Viseme
   }
   return tl.segments.length > 0 ? tl.segments[tl.segments.length - 1] : null;
 }
+
+export const SUPPORTED_SPEECH_EMOTIONS = [
+  'happy',
+  'hype',
+  'excited',
+  'curious',
+  'thinking',
+  'smug',
+  'teasing',
+  'flustered',
+  'shy',
+  'shocked',
+  'sad',
+  'angry',
+  'neutral',
+] as const;
+
+export type SpeechEmotionName = (typeof SUPPORTED_SPEECH_EMOTIONS)[number];
+
+const SUPPORTED_SPEECH_EMOTION_SET = new Set<string>(SUPPORTED_SPEECH_EMOTIONS);
+
+export interface SpeechEmotionTag {
+  emotion: string;
+  charIndex: number;
+}
+
+export interface ParsedSpeechEmotionTags {
+  cleanText: string;
+  tags: SpeechEmotionTag[];
+}
+
+const EMOTION_TAG_RE = /\[\s*([a-zA-Z]+)\s*\]/g;
+
+/**
+ * Strips inline `[emotion]` directives (case-insensitive) from speech text
+ * and returns clean TTS-safe text along with character offsets aligned to `cleanText`.
+ */
+export function parseSpeechEmotionTags(rawText: string): ParsedSpeechEmotionTags {
+  if (!rawText) {
+    return { cleanText: '', tags: [] };
+  }
+
+  const tags: SpeechEmotionTag[] = [];
+  let cleanText = '';
+  let cursor = 0;
+
+  EMOTION_TAG_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = EMOTION_TAG_RE.exec(rawText)) !== null) {
+    const emotion = match[1].toLowerCase();
+    if (!SUPPORTED_SPEECH_EMOTION_SET.has(emotion)) {
+      continue;
+    }
+
+    if (match.index > cursor) {
+      cleanText += rawText.slice(cursor, match.index);
+    }
+
+    tags.push({
+      emotion,
+      charIndex: cleanText.length,
+    });
+
+    cursor = match.index + match[0].length;
+
+    // Avoid leaving leading or doubled horizontal spaces when stripping an inline tag.
+    if (cleanText.length === 0 || /[ \t\n]$/.test(cleanText)) {
+      while (cursor < rawText.length && (rawText[cursor] === ' ' || rawText[cursor] === '\t')) {
+        cursor += 1;
+      }
+      EMOTION_TAG_RE.lastIndex = cursor;
+    }
+  }
+
+  if (cursor < rawText.length) {
+    cleanText += rawText.slice(cursor);
+  }
+
+  if (tags.length > 0) {
+    cleanText = cleanText.replace(/[ \t]+$/, '');
+    const maxIdx = cleanText.length;
+    for (const tag of tags) {
+      if (tag.charIndex > maxIdx) {
+        tag.charIndex = maxIdx;
+      }
+    }
+  }
+
+  return { cleanText, tags };
+}

@@ -18,12 +18,21 @@ import {
 } from './audioLipSync.ts';
 import {
   buildVisemeTimeline,
-  findSegmentAt,
   findSegmentByChar,
+  parseSpeechEmotionTags,
   scaleTimeline,
-  type Viseme,
+  type ParsedSpeechEmotionTags,
+  type SpeechEmotionTag,
   type VisemeTimeline,
 } from './viseme.ts';
+import {
+  OVERHAULED_VISEME_SHAPES,
+  VowelCoarticulator,
+  sampleCoarticulatedViseme,
+  type VowelMouthShape,
+} from './vowelCoarticulation.ts';
+
+export { parseSpeechEmotionTags, type ParsedSpeechEmotionTags, type SpeechEmotionTag };
 
 import { speechEndpoint, speechEndpointChanged } from './speechEndpoint.ts';
 
@@ -52,8 +61,11 @@ export interface MouthShape {
   form: number;
   funnel: number;
   pucker: number;
+  mouthX?: number;
   /** 当前语音能量 [0..1]，可用于驱动轻微说话点头与眉部律动 */
   energy?: number;
+  /** 当前音高/重音重拍提示 [0..1]，可用于驱动眉部抬升与节奏点头 */
+  pitchAccent?: number;
 }
 
 export interface SpeechVoiceOption {
@@ -100,16 +112,6 @@ const DEFAULT_SETTINGS: SpeechSettings = {
   cloudApiKey: '',
   cloudModel: 'tts-1',
   cloudVoice: 'alloy',
-};
-
-/** 与 `VOWEL_PRESETS` 保持一致的 AIUEO 口型 */
-const VISEME_SHAPES: Record<Viseme, MouthShape> = {
-  REST: { open: 0, form: 0.25, funnel: 0, pucker: 0 },
-  A: { open: 0.95, form: 0.45, funnel: 0.15, pucker: 0 },
-  I: { open: 0.34, form: 1.0, funnel: 0, pucker: 0 },
-  U: { open: 0.42, form: -0.45, funnel: 0.55, pucker: 0.92 },
-  E: { open: 0.62, form: 0.65, funnel: 0.05, pucker: 0 },
-  O: { open: 0.82, form: -0.35, funnel: 0.95, pucker: 0.48 },
 };
 
 const START_TIMEOUT_MS = 6000;
@@ -197,24 +199,57 @@ function detectLang(text: string): string {
   return 'en-US';
 }
 
-/** 按句切分，规避 Chrome 长句朗读被截断的问题 */
-function splitChunks(text: string, maxLen = 110): string[] {
-  const out: string[] = [];
+interface TextChunkPiece {
+  text: string;
+  startChar: number;
+  endChar: number;
+}
+
+/** 按句切分，规避 Chrome 长句朗读被截断的问题，同时保留字符偏移以对齐情感标签 */
+function splitChunks(text: string, maxLen = 110): TextChunkPiece[] {
+  const out: TextChunkPiece[] = [];
   let buf = '';
+  let bufStart = 0;
+  let utf16 = 0;
   for (const ch of Array.from(text)) {
+    if (!buf) bufStart = utf16;
     buf += ch;
+    utf16 += ch.length;
     if ('。！？!?;；\n'.includes(ch) || buf.length >= maxLen) {
-      out.push(buf);
+      out.push({ text: buf, startChar: bufStart, endChar: utf16 });
       buf = '';
     }
   }
-  if (buf) out.push(buf);
-  return out.filter((s) => s.trim().length > 0);
+  if (buf) out.push({ text: buf, startChar: bufStart, endChar: utf16 });
+  return out.filter((s) => s.text.trim().length > 0);
+}
+
+interface ScheduledEmotionTag {
+  emotion: string;
+  triggerMs: number;
+  fired: boolean;
 }
 
 interface SpeechChunk {
   text: string;
   timeline: VisemeTimeline;
+  emotionTags: Array<{ emotion: string; triggerMs: number }>;
+}
+
+function mapTagsToTimeline(
+  timeline: VisemeTimeline,
+  tags: readonly SpeechEmotionTag[],
+  charOffset = 0
+): Array<{ emotion: string; triggerMs: number }> {
+  return tags.map((tag) => {
+    const localChar = Math.max(0, tag.charIndex - charOffset);
+    if (localChar <= 0) {
+      return { emotion: tag.emotion, triggerMs: 0 };
+    }
+    const seg = findSegmentByChar(timeline, localChar);
+    const triggerMs = seg ? seg.startMs : timeline.totalMs;
+    return { emotion: tag.emotion, triggerMs: Math.max(0, triggerMs) };
+  });
 }
 
 export class SpeechEngine {
@@ -249,8 +284,12 @@ export class SpeechEngine {
   /** 该音色是否支持 boundary；不支持时用实测语速修正估算时间轴 */
   private voiceHasBoundary = false;
   private paceScale = 1;
-  private readonly shape: MouthShape = { open: 0, form: 0.25, funnel: 0, pucker: 0, energy: 0 };
+  private readonly coarticulator = new VowelCoarticulator();
   private speechEnergy = 0;
+  private pitchAccent = 0;
+  private prevTargetEnergy = 0;
+  private pendingEmotions: string[] = [];
+  private scheduledEmotions: ScheduledEmotionTag[] = [];
 
   private ctx: AudioContext | null = null;
   private source: AudioBufferSourceNode | null = null;
@@ -301,6 +340,34 @@ export class SpeechEngine {
     return this.speaking;
   }
 
+  /**
+   * Returns and clears any `[emotion]` cues triggered since the last poll.
+   */
+  public consumeTriggeredEmotions(): string[] {
+    if (this.pendingEmotions.length === 0) return [];
+    const drained = this.pendingEmotions.slice();
+    this.pendingEmotions.length = 0;
+    return drained;
+  }
+
+  public getSpeechEnergy(): number {
+    return this.speechEnergy;
+  }
+
+  public getPitchAccent(): number {
+    return this.pitchAccent;
+  }
+
+  private fireScheduledEmotions(playbackMs: number): void {
+    if (this.scheduledEmotions.length === 0) return;
+    for (const entry of this.scheduledEmotions) {
+      if (!entry.fired && playbackMs >= entry.triggerMs) {
+        entry.fired = true;
+        this.pendingEmotions.push(entry.emotion);
+      }
+    }
+  }
+
   public updateSettings(patch: Partial<SpeechSettings>): void {
     const endpointChanged = patch.cloudBaseUrl !== undefined &&
       speechEndpointChanged(this.settings.cloudBaseUrl, patch.cloudBaseUrl);
@@ -324,6 +391,15 @@ export class SpeechEngine {
     if (!trimmed) return;
 
     this.stop();
+    const parsed = parseSpeechEmotionTags(trimmed);
+    const cleanText = parsed.cleanText.trim();
+    if (!cleanText) {
+      for (const tag of parsed.tags) {
+        this.pendingEmotions.push(tag.emotion);
+      }
+      return;
+    }
+
     const token = ++this.token;
     this.paceScale = 1;
     this.voiceHasBoundary = false;
@@ -332,9 +408,9 @@ export class SpeechEngine {
 
     try {
       if (this.settings.engine === 'cloud') {
-        await this.speakCloud(trimmed, token);
+        await this.speakCloud(cleanText, parsed.tags, token);
       } else {
-        await this.speakBrowser(trimmed, token);
+        await this.speakBrowser(cleanText, parsed.tags, token);
       }
     } catch (err) {
       if (token !== this.token) return;
@@ -350,6 +426,7 @@ export class SpeechEngine {
     this.endAt = performance.now();
     this.chunks = [];
     this.chunkIndex = 0;
+    this.pendingEmotions.length = 0;
     if (this.status !== 'idle') {
       this.setStatus('idle', null);
     }
@@ -364,23 +441,33 @@ export class SpeechEngine {
       // 排队等出声时不能清时间轴：网络音色启动慢，清掉后口型就再也不动了
       if (!this.awaitingStart && (!this.timeline || now > this.endAt + RELEASE_MS)) {
         this.timeline = null;
+        this.coarticulator.reset();
+        this.speechEnergy = 0;
+        this.pitchAccent = 0;
+        this.prevTargetEnergy = 0;
         return false;
       }
     }
     if (!this.timeline) return false;
 
-    let tOpen = 0;
-    let tForm = VISEME_SHAPES.REST.form;
-    let tFunnel = 0;
-    let tPucker = 0;
+    const rest = OVERHAULED_VISEME_SHAPES.REST;
+    let tOpen = rest.open;
+    let tForm = rest.form;
+    let tFunnel = rest.funnel;
+    let tPucker = rest.pucker;
     let targetEnergy = 0;
+    let targetPitchAccent = 0;
     let isSilenceRelease = !this.speaking;
+
+    const dt = clamp(Number.isFinite(dtSec) ? dtSec : 1 / 60, 0.001, 0.1);
 
     if (this.speaking) {
       if (this.audioAnalysis && this.ctx) {
-        // 云端 TTS 真实音频时钟 + 42ms 视觉提前量（Lookahead）+ 预扫描波形 VAD + 实时 FFT 共振峰微调
-        const LOOKAHEAD_MS = 42;
+        // 云端 TTS 真实音频时钟 + 预扫描波形 VAD + 45ms 协同发音提前量 + 实时 FFT 共振峰微调
+        const LOOKAHEAD_MS = 45;
         const playMs = Math.max(0, (this.ctx.currentTime - this.audioStartCtxTime) * 1000);
+        this.fireScheduledEmotions(playMs);
+
         const lookFrame = sampleAudioFrame(this.audioAnalysis, playMs + LOOKAHEAD_MS);
         const liveFrame = sampleAudioFrame(this.audioAnalysis, playMs);
         const voiceEnv = Math.max(lookFrame.energy, liveFrame.energy * 0.85);
@@ -389,22 +476,20 @@ export class SpeechEngine {
         if (isAudioSilent) {
           isSilenceRelease = true;
         } else {
-          const seg = findSegmentAt(this.timeline, playMs + LOOKAHEAD_MS);
-          const viseme = seg?.viseme ?? 'REST';
-          const target = VISEME_SHAPES[viseme];
+          const coart = sampleCoarticulatedViseme(this.timeline, playMs, LOOKAHEAD_MS);
           const formant = this.readFormantCues();
 
           // 如果文本估到短停顿但音频实际在发声（如语气词/笑声），给自然柔和的开口兜底
-          if (viseme === 'REST' && voiceEnv > 0.22) {
+          if (coart.viseme === 'REST' && voiceEnv > 0.22) {
             tOpen = clamp(voiceEnv * 0.62, 0, 0.72);
             tForm = 0.25 + formant.formBias * 0.35;
             tFunnel = formant.roundBias * 0.45;
             tPucker = formant.roundBias * 0.22;
           } else {
-            tOpen = target.open;
-            tForm = target.form;
-            tFunnel = target.funnel;
-            tPucker = target.pucker;
+            tOpen = coart.open;
+            tForm = coart.form;
+            tFunnel = coart.funnel;
+            tPucker = coart.pucker;
           }
 
           // 真实音量包络调制（零托底，轻声收小、重音放大）+ 齿擦音（s/sh/x/f）自动收小下巴开度
@@ -420,52 +505,67 @@ export class SpeechEngine {
             tFunnel = clamp(tFunnel + (formant.roundBias * 0.65 - tFunnel) * blend * 0.7, 0, 1);
             tPucker = clamp(tPucker + (formant.roundBias * 0.35 - tPucker) * blend * 0.5, 0, 1);
           }
+
           targetEnergy = voiceEnv;
+          const onset = Math.max(0, voiceEnv - this.prevTargetEnergy) / Math.max(0.016, dt);
+          const stressedOpen = coart.open > 0.55 ? (coart.open - 0.55) * 0.65 : 0;
+          targetPitchAccent = clamp(onset * 0.14 + stressedOpen * voiceEnv + voiceEnv * 0.25, 0, 1);
         }
       } else if (this.isAudioAudible()) {
-        // 浏览器内置 TTS：始终按真实 1.0x 进度走（保留 boundary 校准）+ 35ms 视觉提前量
-        const elapsedRaw = Math.max(0, now - this.startedAt - this.shiftMs + 35);
+        // 浏览器内置 TTS：始终按真实 1.0x 进度走（保留 boundary 校准）+ 45ms 协同发音提前量
+        const elapsedRaw = Math.max(0, now - this.startedAt - this.shiftMs);
+        this.fireScheduledEmotions(elapsedRaw);
+
         const total = this.timeline.totalMs;
         const elapsed = total > 0 && elapsedRaw > total ? elapsedRaw % total : elapsedRaw;
-        const seg = findSegmentAt(this.timeline, elapsed);
-        if (seg) {
-          const target = VISEME_SHAPES[seg.viseme];
-          tOpen = target.open;
-          tForm = target.form;
-          tFunnel = target.funnel;
-          tPucker = target.pucker;
-          targetEnergy = seg.viseme === 'REST' ? 0 : Math.min(1, target.open * 0.85);
-          isSilenceRelease = seg.viseme === 'REST';
+        const coart = sampleCoarticulatedViseme(this.timeline, elapsed, 45);
+        tOpen = coart.open;
+        tForm = coart.form;
+        tFunnel = coart.funnel;
+        tPucker = coart.pucker;
+        targetEnergy = coart.energy;
+        isSilenceRelease = coart.isSilence;
+
+        if (!coart.isSilence) {
+          const onset = Math.max(0, targetEnergy - this.prevTargetEnergy) / Math.max(0.016, dt);
+          const stressedVowel =
+            coart.viseme === 'A' || coart.viseme === 'O' ? 0.35 : coart.viseme === 'E' ? 0.2 : 0.08;
+          targetPitchAccent = clamp(onset * 0.14 + stressedVowel * targetEnergy, 0, 1);
         }
       } else {
         isSilenceRelease = true;
       }
     }
 
-    // 非对称肌肉动力学：开口利落（快 Attack），闭口柔和（慢 Release），静音停顿干脆收拢
-    // lipSpeed 只调肌肉响应柔和度，不再拖慢时间轴导致音画脱节
+    this.prevTargetEnergy = targetEnergy;
+
+    // 2nd-order C1-continuous anatomical spring-damper coarticulation
     const lipSpeed = clamp(this.settings.lipSpeed ?? 0.75, 0.3, 1.5);
-    const dt = Math.max(0.001, dtSec);
-    const kOpenUp = 13 + 15 * lipSpeed;
-    const kOpenDown = isSilenceRelease ? 14 + 10 * lipSpeed : 8 + 10 * lipSpeed;
-    const kShape = 7 + 10 * lipSpeed;
+    const speedScale = clamp(0.65 + 0.55 * lipSpeed, 0.4, 1.6);
+    const targetShape: VowelMouthShape = {
+      open: tOpen,
+      form: tForm,
+      funnel: tFunnel,
+      pucker: tPucker,
+      mouthX: 0,
+    };
+    const nextMouth = this.coarticulator.step(targetShape, dt, {
+      speedScale,
+      isSilenceRelease,
+    });
 
-    const s = this.shape;
-    const aOpen = 1 - Math.exp(-(tOpen >= s.open ? kOpenUp : kOpenDown) * dt);
-    const aShape = 1 - Math.exp(-kShape * dt);
     const aEnergy = 1 - Math.exp(-10 * dt);
-
-    s.open += (tOpen - s.open) * aOpen;
-    s.form += (tForm - s.form) * aShape;
-    s.funnel += (tFunnel - s.funnel) * aShape;
-    s.pucker += (tPucker - s.pucker) * aShape;
+    const aPitch = 1 - Math.exp(-(targetPitchAccent >= this.pitchAccent ? 18 : 7) * dt);
     this.speechEnergy += (targetEnergy - this.speechEnergy) * aEnergy;
+    this.pitchAccent += (targetPitchAccent - this.pitchAccent) * aPitch;
 
-    out.open = s.open;
-    out.form = s.form;
-    out.funnel = s.funnel;
-    out.pucker = s.pucker;
+    out.open = nextMouth.open;
+    out.form = nextMouth.form;
+    out.funnel = nextMouth.funnel;
+    out.pucker = nextMouth.pucker;
+    out.mouthX = nextMouth.mouthX ?? 0;
     out.energy = this.speechEnergy;
+    out.pitchAccent = this.pitchAccent;
     return true;
   }
 
@@ -570,6 +670,7 @@ export class SpeechEngine {
     if (!this.speaking) {
       this.startedAt = performance.now();
       this.speaking = true;
+      this.fireScheduledEmotions(0);
     }
     if (this.status !== 'speaking') this.setStatus('speaking', null);
   }
@@ -626,16 +727,32 @@ export class SpeechEngine {
     }
   }
 
-  private async speakBrowser(text: string, token: number): Promise<void> {
+  private async speakBrowser(
+    text: string,
+    tags: readonly SpeechEmotionTag[],
+    token: number
+  ): Promise<void> {
     if (!this.browserAvailable) {
       throw new SpeechError('unsupported', 'speechSynthesis unavailable');
     }
 
+    const pieces = splitChunks(text);
     const chunks: SpeechChunk[] = [];
-    for (const piece of splitChunks(text)) {
+    for (let i = 0; i < pieces.length; i++) {
       if (token !== this.token) return;
-      const timeline = await buildVisemeTimeline(piece, this.settings.rate);
-      chunks.push({ text: piece, timeline });
+      const piece = pieces[i];
+      const timeline = await buildVisemeTimeline(piece.text, this.settings.rate);
+      const isLast = i === pieces.length - 1;
+      const pieceTags = tags.filter((t) =>
+        isLast
+          ? t.charIndex >= piece.startChar
+          : t.charIndex >= piece.startChar && t.charIndex < piece.endChar
+      );
+      chunks.push({
+        text: piece.text,
+        timeline,
+        emotionTags: mapTagsToTimeline(timeline, pieceTags, piece.startChar),
+      });
     }
     if (token !== this.token) return;
 
@@ -655,9 +772,15 @@ export class SpeechEngine {
     }
 
     // 每个分块独立计时：网络音色分块之间会有明显停顿，不能沿用上一块的起点
+    const scaleFactor = this.voiceHasBoundary ? 1 : this.paceScale;
     this.timeline = this.voiceHasBoundary
       ? chunk.timeline
       : scaleTimeline(chunk.timeline, this.paceScale);
+    this.scheduledEmotions = chunk.emotionTags.map((t) => ({
+      emotion: t.emotion,
+      triggerMs: t.triggerMs * scaleFactor,
+      fired: false,
+    }));
     this.shiftMs = 0;
     this.speaking = false;
     this.awaitingStart = true;
@@ -741,7 +864,11 @@ export class SpeechEngine {
     }
   }
 
-  private async speakCloud(text: string, token: number): Promise<void> {
+  private async speakCloud(
+    text: string,
+    tags: readonly SpeechEmotionTag[],
+    token: number
+  ): Promise<void> {
     const { cloudBaseUrl, cloudApiKey, cloudModel, cloudVoice, rate } = this.settings;
     const endpoint = speechEndpoint(cloudBaseUrl);
     const key = cloudApiKey.trim();
@@ -873,6 +1000,11 @@ export class SpeechEngine {
         : baseTimeline.totalMs > 0
           ? scaleTimeline(baseTimeline, analysis.durationMs / baseTimeline.totalMs)
           : baseTimeline;
+    this.scheduledEmotions = mapTagsToTimeline(this.timeline, tags, 0).map((t) => ({
+      emotion: t.emotion,
+      triggerMs: t.triggerMs,
+      fired: false,
+    }));
     this.shiftMs = 0;
 
     const source = ctx.createBufferSource();
@@ -896,6 +1028,7 @@ export class SpeechEngine {
     source.start(this.audioStartCtxTime);
     this.startedAt = performance.now();
     this.speaking = true;
+    this.fireScheduledEmotions(0);
     this.setStatus('speaking', null);
   }
 
@@ -958,6 +1091,9 @@ export class SpeechEngine {
     this.speaking = false;
     this.awaitingStart = false;
     this.speechEnergy = 0;
+    this.pitchAccent = 0;
+    this.prevTargetEnergy = 0;
+    this.scheduledEmotions = [];
   }
 }
 

@@ -1,4 +1,5 @@
 import type { CharacterId } from '../characters/types';
+import { OVERHAULED_VISEME_SHAPES } from '../engine/vowelCoarticulation.ts';
 
 export type ParamId =
   | 'ParamAngleX'
@@ -145,7 +146,7 @@ export interface PhysicsExternalForce {
   impulseY: number;
 }
 
-export type TrackingMode = 'manual' | 'cursor' | 'gyro' | 'demo' | 'webcam';
+export type TrackingMode = 'manual' | 'cursor' | 'gyro' | 'demo' | 'ai-live' | 'webcam';
 export type TrackingSource = 'webcam' | 'iphone';
 
 export interface IPhoneBridgeStatus {
@@ -194,6 +195,7 @@ export const DEFAULT_FACE_TRACKING_CONFIG: Readonly<FaceTrackingConfig> = Object
 const VALID_TRACKING_MODES: ReadonlySet<string> = new Set<TrackingMode>([
   'cursor',
   'demo',
+  'ai-live',
   'webcam',
   'manual',
   'gyro',
@@ -362,13 +364,24 @@ export function createDefaultParams(): ParamValues {
   return out;
 }
 
+function vowelShapeToParams(id: VowelPreset['id']): Partial<ParamValues> {
+  const s = OVERHAULED_VISEME_SHAPES[id];
+  return {
+    ParamMouthOpenY: s.open,
+    ParamMouthForm: s.form,
+    ParamMouthFunnel: s.funnel,
+    ParamMouthPucker: s.pucker,
+    ParamMouthX: s.mouthX ?? 0,
+  };
+}
+
 export const VOWEL_PRESETS: VowelPreset[] = [
-  { id: 'REST', label: '闭', kana: '–', params: { ParamMouthOpenY: 0, ParamMouthForm: 0.25, ParamMouthFunnel: 0, ParamMouthPucker: 0, ParamMouthX: 0 } },
-  { id: 'A', label: 'A', kana: 'あ', params: { ParamMouthOpenY: 0.95, ParamMouthForm: 0.45, ParamMouthFunnel: 0.15, ParamMouthPucker: 0, ParamMouthX: 0 } },
-  { id: 'I', label: 'I', kana: 'い', params: { ParamMouthOpenY: 0.34, ParamMouthForm: 1.0, ParamMouthFunnel: 0, ParamMouthPucker: 0, ParamMouthX: 0 } },
-  { id: 'U', label: 'U', kana: 'う', params: { ParamMouthOpenY: 0.42, ParamMouthForm: -0.45, ParamMouthFunnel: 0.55, ParamMouthPucker: 0.92, ParamMouthX: 0 } },
-  { id: 'E', label: 'E', kana: 'え', params: { ParamMouthOpenY: 0.62, ParamMouthForm: 0.65, ParamMouthFunnel: 0.05, ParamMouthPucker: 0, ParamMouthX: 0 } },
-  { id: 'O', label: 'O', kana: 'お', params: { ParamMouthOpenY: 0.82, ParamMouthForm: -0.35, ParamMouthFunnel: 0.95, ParamMouthPucker: 0.48, ParamMouthX: 0 } },
+  { id: 'REST', label: '闭', kana: '–', params: vowelShapeToParams('REST') },
+  { id: 'A', label: 'A', kana: 'あ', params: vowelShapeToParams('A') },
+  { id: 'I', label: 'I', kana: 'い', params: vowelShapeToParams('I') },
+  { id: 'U', label: 'U', kana: 'う', params: vowelShapeToParams('U') },
+  { id: 'E', label: 'E', kana: 'え', params: vowelShapeToParams('E') },
+  { id: 'O', label: 'O', kana: 'お', params: vowelShapeToParams('O') },
 ];
 
 export const EXPRESSION_PRESETS: ExpressionPreset[] = [

@@ -1,5 +1,6 @@
 import type { Live2DPartMeta } from '../types/live2d';
 import type { Locale } from '../i18n/translations';
+import type { NeuroMood } from '../engine/neuroLiveEngine';
 
 export interface StudioExtrasDict {
   advancedTuning: string;
@@ -53,6 +54,12 @@ export interface StudioExtrasDict {
   fukkiretaDance: string;
   fukkiretaBpm: string;
   fukkiretaIntensity: string;
+  aiLiveTitle: string;
+  aiLiveLiveliness: string;
+  aiLiveMoods: Record<NeuroMood, string>;
+  framingFullBody: string;
+  framingBustUp: string;
+  framingToggleTooltip: string;
 }
 
 const EXTRAS: Record<Locale, StudioExtrasDict> = {
@@ -129,6 +136,19 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     fukkiretaDance: 'おちゃめ機能摇摆',
     fukkiretaBpm: 'BPM',
     fukkiretaIntensity: '幅度',
+    aiLiveTitle: 'AI 自主演出',
+    aiLiveLiveliness: '活跃度',
+    aiLiveMoods: {
+      auto: '自动',
+      chatty: '闲聊',
+      curious: '好奇',
+      smug: '得意',
+      hype: '高能',
+      shy: '害羞',
+    },
+    framingFullBody: '全身',
+    framingBustUp: '半身特写',
+    framingToggleTooltip: '切换全身 / 半身特写',
   },
   'zh-TW': {
     advancedTuning: '進階微調',
@@ -203,6 +223,19 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     fukkiretaDance: 'おちゃめ機能搖擺',
     fukkiretaBpm: 'BPM',
     fukkiretaIntensity: '幅度',
+    aiLiveTitle: 'AI 自主演出',
+    aiLiveLiveliness: '活躍度',
+    aiLiveMoods: {
+      auto: '自動',
+      chatty: '閒聊',
+      curious: '好奇',
+      smug: '得意',
+      hype: '高能',
+      shy: '害羞',
+    },
+    framingFullBody: '全身',
+    framingBustUp: '半身特寫',
+    framingToggleTooltip: '切換全身 / 半身特寫',
   },
   en: {
     advancedTuning: 'Advanced Tuning',
@@ -277,6 +310,19 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     fukkiretaDance: 'Fukkireta Dance',
     fukkiretaBpm: 'BPM',
     fukkiretaIntensity: 'Intensity',
+    aiLiveTitle: 'AI Live',
+    aiLiveLiveliness: 'Liveliness',
+    aiLiveMoods: {
+      auto: 'Auto',
+      chatty: 'Chatty',
+      curious: 'Curious',
+      smug: 'Smug',
+      hype: 'Hype',
+      shy: 'Shy',
+    },
+    framingFullBody: 'Full Body',
+    framingBustUp: 'Bust-Up',
+    framingToggleTooltip: 'Toggle Full Body / Bust-Up',
   },
   ja: {
     advancedTuning: '詳細調整',
@@ -351,6 +397,19 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     fukkiretaDance: 'おちゃめ機能ダンス',
     fukkiretaBpm: 'BPM',
     fukkiretaIntensity: '強さ',
+    aiLiveTitle: 'AI 自律',
+    aiLiveLiveliness: '活発さ',
+    aiLiveMoods: {
+      auto: '自動',
+      chatty: '雑談',
+      curious: '興味',
+      smug: 'ドヤ',
+      hype: 'ハイプ',
+      shy: '照れ',
+    },
+    framingFullBody: '全身',
+    framingBustUp: 'バストアップ',
+    framingToggleTooltip: '全身 / バストアップ切替',
   },
   ko: {
     advancedTuning: '고급 미세 조정',
@@ -425,6 +484,19 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     fukkiretaDance: '후키레타 댄스',
     fukkiretaBpm: 'BPM',
     fukkiretaIntensity: '강도',
+    aiLiveTitle: 'AI 라이브',
+    aiLiveLiveliness: '활발함',
+    aiLiveMoods: {
+      auto: '자동',
+      chatty: '수다',
+      curious: '호기심',
+      smug: '으쓱',
+      hype: '하이프',
+      shy: '수줍음',
+    },
+    framingFullBody: '전신',
+    framingBustUp: '상반신',
+    framingToggleTooltip: '전신 / 상반신 전환',
   },
 };
 

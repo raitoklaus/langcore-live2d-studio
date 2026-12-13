@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Bot,
   ChevronDown,
   ChevronUp,
   Crosshair,
@@ -30,6 +31,7 @@ import {
   VOWEL_PRESETS,
   type FaceTrackingConfig,
   type IPhoneBridgeStatus,
+  type TrackingMode,
   type TrackingSource,
   type TrackingTelemetry,
   type VowelPreset,
@@ -40,6 +42,7 @@ import type { CharacterExpressionSpec, CharacterPoseSpec, CharacterPropSpec } fr
 import { resolveExpressionLabel, resolvePoseLabel, resolvePropLabel } from '../characters/registry';
 import { MOTION_CLIPS, resolveMotionClipLabel, type MotionClipSpec } from '../engine/motionClips';
 import type { FukkiretaConfig } from '../engine/fukkiretaDance';
+import type { ActiveNeuroMood, NeuroLiveConfig, NeuroMood } from '../engine/neuroLiveEngine';
 import { useStudioExtras } from './studioI18nExtras';
 import { isDockSourceTelemetryActive } from '../engine/trackingSourceState';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
@@ -90,7 +93,13 @@ interface TrackingDockProps {
   obsBridgeStatus?: ObsBridgeStatus;
   obsLockView?: boolean;
   onToggleObsLockView?: () => void;
+  trackingMode?: TrackingMode;
+  neuroConfig?: NeuroLiveConfig;
+  activeNeuroMood?: ActiveNeuroMood;
+  onChangeNeuroConfig?: (patch: Partial<NeuroLiveConfig>) => void;
 }
+
+const NEURO_MOODS: readonly NeuroMood[] = ['auto', 'chatty', 'curious', 'smug', 'hype', 'shy'];
 
 export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
   activeExpressionId,
@@ -138,6 +147,10 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
   obsBridgeStatus,
   obsLockView = false,
   onToggleObsLockView,
+  trackingMode,
+  neuroConfig,
+  activeNeuroMood,
+  onChangeNeuroConfig,
 }) => {
   const { locale, t } = useI18n();
   const extras = useStudioExtras(locale);
@@ -645,6 +658,73 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
             </span>
             <ChevronDown className="w-3.5 h-3.5 ml-auto shrink-0" />
           </button>
+        )}
+
+        {/* AI Live Autonomous Mode Controls (Neuro-sama style) */}
+        {trackingOpen && trackingMode === 'ai-live' && neuroConfig && onChangeNeuroConfig && (
+          <div
+            data-testid="ai-live-controls"
+            className="rounded-[13px] p-2.5 flex flex-col gap-2 shrink-0"
+            style={{
+              background: 'var(--md-sys-color-surface-container-low)',
+              border: '1px solid var(--md-sys-color-primary)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Bot className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
+                <span className="text-[11.5px] font-semibold truncate">{extras.aiLiveTitle}</span>
+              </div>
+              {neuroConfig.mood === 'auto' && activeNeuroMood && (
+                <span
+                  className="text-[10px] font-medium px-2 py-0.5 rounded-full shrink-0"
+                  style={{
+                    background: 'var(--md-sys-color-primary-container)',
+                    color: 'var(--md-sys-color-on-primary-container)',
+                  }}
+                >
+                  {extras.aiLiveMoods[activeNeuroMood]}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              {NEURO_MOODS.map((m) => {
+                const active = neuroConfig.mood === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeNeuroConfig({ mood: m })}
+                    className="md3-interactive h-7 px-1.5 rounded-[9px] text-[11px] font-medium cursor-pointer truncate"
+                    style={{
+                      background: active
+                        ? 'var(--md-sys-color-primary)'
+                        : 'var(--md-sys-color-surface-container)',
+                      color: active
+                        ? 'var(--md-sys-color-on-primary)'
+                        : 'var(--md-sys-color-on-surface)',
+                      border: active
+                        ? '1px solid var(--md-sys-color-primary)'
+                        : '1px solid var(--md-sys-color-outline-variant)',
+                    }}
+                  >
+                    {extras.aiLiveMoods[m]}
+                  </button>
+                );
+              })}
+            </div>
+            <StudioSlider
+              label={extras.aiLiveLiveliness}
+              value={neuroConfig.liveliness}
+              min={0.2}
+              max={1.8}
+              step={0.05}
+              defaultValue={1.0}
+              unit="×"
+              onChange={(v) => onChangeNeuroConfig({ liveliness: v })}
+            />
+          </div>
         )}
 
         {/* Tracking Source Switcher: Local Webcam vs iPhone VTube Studio ARKit 52 */}

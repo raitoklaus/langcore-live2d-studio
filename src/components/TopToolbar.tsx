@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Bot,
   Camera,
   Ellipsis,
   Compass,
@@ -11,6 +12,7 @@ import {
   PictureInPicture2,
   SlidersHorizontal,
   Sparkles,
+  UserRound,
   Users,
   Ribbon,
   Video,
@@ -28,6 +30,7 @@ import { OptionMenu, type MusicChoice } from './OptionMenu';
 import { MusicMenu } from './MusicMenu';
 import type { BeatSyncConfig, BeatSyncSource, BeatSyncStatusSnapshot } from '../engine/beatSync';
 import { SAR_CARD_COPY } from '../sarCard/sarCardI18n';
+import { useStudioExtras } from './studioI18nExtras';
 
 interface TopToolbarProps {
   activeCharacterId: CharacterId;
@@ -75,12 +78,15 @@ interface TopToolbarProps {
   miniStageOpen?: boolean;
   miniStageBusy?: boolean;
   onToggleMiniStage?: () => void;
+  isBustUpView?: boolean;
+  onToggleBustUpView?: () => void;
 }
 
 const MODE_ITEMS: Array<{ id: TrackingMode; icon: React.ReactNode }> = [
   { id: 'cursor', icon: <MousePointer2 className="w-3.5 h-3.5" /> },
   { id: 'gyro', icon: <Compass className="w-3.5 h-3.5" /> },
   { id: 'demo', icon: <Sparkles className="w-3.5 h-3.5" /> },
+  { id: 'ai-live', icon: <Bot className="w-3.5 h-3.5" /> },
   { id: 'webcam', icon: <Video className="w-3.5 h-3.5" /> },
   { id: 'manual', icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
 ];
@@ -104,7 +110,9 @@ export const DesktopModeCapsule: React.FC<DesktopModeCapsuleProps> = React.memo(
           const active = trackingMode === item.id;
           const label = getModeLabel(item.id);
           const showLiveDot =
-            (item.id === 'webcam' && faceDetected) || (item.id === 'gyro' && gyroActive);
+            (item.id === 'webcam' && faceDetected) ||
+            (item.id === 'gyro' && gyroActive) ||
+            (item.id === 'ai-live' && active);
           return (
             <button
               key={item.id}
@@ -184,8 +192,11 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
     miniStageOpen = false,
     miniStageBusy = false,
     onToggleMiniStage,
+    isBustUpView = false,
+    onToggleBustUpView,
   }) => {
     const { t, getBgLabel, locale } = useI18n();
+    const extras = useStudioExtras(locale);
     const stageCopy = STAGE_COPY[locale];
     const backgroundItems = [
       ...BG_CYCLE.map((id) => ({
@@ -240,6 +251,33 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
 
               {onSelectMd3Background && (
                 <Md3BackdropSelect current={md3Backdrop} onSelect={onSelectMd3Background} onRestore={onRestoreBackground} />
+              )}
+              {onToggleBustUpView && (
+                <button
+                  type="button"
+                  data-testid="framing-toggle"
+                  onClick={onToggleBustUpView}
+                  aria-pressed={isBustUpView}
+                  className="md3-interactive flex items-center gap-1.5 h-8.5 px-2.5 rounded-full text-[12px] font-medium cursor-pointer whitespace-nowrap"
+                  style={{
+                    background: isBustUpView
+                      ? 'var(--md-sys-color-primary-container)'
+                      : 'var(--md-sys-color-surface-container)',
+                    color: isBustUpView
+                      ? 'var(--md-sys-color-on-primary-container)'
+                      : 'var(--md-sys-color-on-surface-variant)',
+                    border: isBustUpView
+                      ? '1px solid var(--md-sys-color-primary)'
+                      : '1px solid var(--md-sys-color-outline-variant)',
+                  }}
+                  aria-label={extras.framingToggleTooltip}
+                  data-tooltip={extras.framingToggleTooltip}
+                >
+                  <UserRound className="w-3.5 h-3.5" />
+                  <span className="toolbar-detail">
+                    {isBustUpView ? extras.framingFullBody : extras.framingBustUp}
+                  </span>
+                </button>
               )}
               {onToggleCast && (
                 <button

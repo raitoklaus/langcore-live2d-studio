@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
+  Bot,
   Compass,
   Crosshair,
   Ellipsis,
@@ -20,6 +21,7 @@ import {
   SlidersHorizontal,
   Smile,
   Sparkles,
+  UserRound,
   Video,
   VideoOff,
   Volume2,
@@ -48,6 +50,7 @@ import type { CharacterExpressionSpec, CharacterPoseSpec, CharacterPropSpec } fr
 import { resolveExpressionLabel, resolvePoseLabel, resolvePropLabel } from '../characters/registry';
 import { MOTION_CLIPS, resolveMotionClipLabel, type MotionClipSpec } from '../engine/motionClips';
 import type { FukkiretaConfig } from '../engine/fukkiretaDance';
+import type { ActiveNeuroMood, NeuroLiveConfig, NeuroMood } from '../engine/neuroLiveEngine';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
 import { CharacterSwitcher } from './CharacterSwitcher';
 import { useStudioExtras } from './studioI18nExtras';
@@ -86,6 +89,11 @@ interface MobileStudioChromeProps {
   onChangeMode: (mode: TrackingMode) => void;
   gyroActive?: boolean;
   onResetView: () => void;
+  isBustUpView?: boolean;
+  onToggleBustUpView?: () => void;
+  neuroConfig?: NeuroLiveConfig;
+  activeNeuroMood?: ActiveNeuroMood;
+  onChangeNeuroConfig?: (patch: Partial<NeuroLiveConfig>) => void;
   quickActions: React.ReactNode;
   weChatButton: React.ReactNode;
   onOpenTools: () => void;
@@ -145,9 +153,12 @@ const MODE_ITEMS: Array<{ id: TrackingMode; label: string; icon: React.ReactNode
   { id: 'cursor', label: '跟随', icon: <Hand className="w-3.5 h-3.5" /> },
   { id: 'gyro', label: '重力', icon: <Compass className="w-3.5 h-3.5" /> },
   { id: 'demo', label: '演示', icon: <Sparkles className="w-3.5 h-3.5" /> },
+  { id: 'ai-live', label: 'AI', icon: <Bot className="w-3.5 h-3.5" /> },
   { id: 'webcam', label: '面捕', icon: <Video className="w-3.5 h-3.5" /> },
   { id: 'manual', label: '手动', icon: <SlidersHorizontal className="w-3.5 h-3.5" /> },
 ];
+
+const NEURO_MOODS: readonly NeuroMood[] = ['auto', 'chatty', 'curious', 'smug', 'hype', 'shy'];
 
 
 const PARAM_GROUPS: Array<{ id: ParamGroupId; title: string }> = [
@@ -186,6 +197,11 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
   onChangeMode,
   gyroActive = false,
   onResetView,
+  isBustUpView = false,
+  onToggleBustUpView,
+  neuroConfig,
+  activeNeuroMood,
+  onChangeNeuroConfig,
   quickActions,
   weChatButton,
   onOpenTools,
@@ -454,6 +470,25 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
               );
             })}
           </div>
+
+          {onToggleBustUpView && (
+            <button
+              type="button"
+              data-testid="mobile-framing-toggle"
+              onClick={onToggleBustUpView}
+              aria-pressed={isBustUpView}
+              aria-label={extras.framingToggleTooltip}
+              className="md3-interactive w-10 h-10 rounded-full hig-material flex items-center justify-center cursor-pointer shrink-0"
+              style={{
+                background: isBustUpView ? 'var(--md-sys-color-primary)' : undefined,
+                color: isBustUpView
+                  ? 'var(--md-sys-color-on-primary)'
+                  : 'var(--md-sys-color-on-surface)',
+              }}
+            >
+              <UserRound className="w-3.5 h-3.5" />
+            </button>
+          )}
 
           <button
             type="button"
@@ -917,6 +952,72 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
             {/* TAB: Real-Time Face Tracking */}
             {activeSheet === 'tracking' && (
               <div className="flex flex-col gap-2.5">
+                {trackingMode === 'ai-live' && neuroConfig && onChangeNeuroConfig && (
+                  <div
+                    data-testid="mobile-ai-live-controls"
+                    className="rounded-[13px] p-2.5 flex flex-col gap-2"
+                    style={{
+                      background: 'var(--md-sys-color-surface-container-low)',
+                      border: '1px solid var(--md-sys-color-primary)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <Bot className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                        <span className="text-[12px] font-semibold">{extras.aiLiveTitle}</span>
+                      </div>
+                      {neuroConfig.mood === 'auto' && activeNeuroMood && (
+                        <span
+                          className="text-[10.5px] font-medium px-2 py-0.5 rounded-full"
+                          style={{
+                            background: 'var(--md-sys-color-primary-container)',
+                            color: 'var(--md-sys-color-on-primary-container)',
+                          }}
+                        >
+                          {extras.aiLiveMoods[activeNeuroMood]}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {NEURO_MOODS.map((m) => {
+                        const active = neuroConfig.mood === m;
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => onChangeNeuroConfig({ mood: m })}
+                            className="md3-interactive h-8 px-2 rounded-[10px] text-[11.5px] font-medium cursor-pointer truncate"
+                            style={{
+                              background: active
+                                ? 'var(--md-sys-color-primary)'
+                                : 'var(--md-sys-color-surface-container)',
+                              color: active
+                                ? 'var(--md-sys-color-on-primary)'
+                                : 'var(--md-sys-color-on-surface)',
+                              border: active
+                                ? '1px solid var(--md-sys-color-primary)'
+                                : '1px solid var(--md-sys-color-outline-variant)',
+                            }}
+                          >
+                            {extras.aiLiveMoods[m]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <StudioSlider
+                      label={extras.aiLiveLiveliness}
+                      value={neuroConfig.liveliness}
+                      min={0.2}
+                      max={1.8}
+                      step={0.05}
+                      defaultValue={1.0}
+                      unit="×"
+                      onChange={(v) => onChangeNeuroConfig({ liveliness: v })}
+                    />
+                  </div>
+                )}
+
                 {telemetry.error && (
                   <div
                     className="flex items-start gap-1.5 p-2 rounded-[11px] text-[11px]"

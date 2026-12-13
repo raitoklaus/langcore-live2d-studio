@@ -21,8 +21,8 @@ npm run dev
 
 #### Local Verification Commands
 ```bash
-npm run check:packs              # Verify character pack decoupling & all PNG assets
-node --test tests/beatSync.test.mjs  # Run Music Beat-Sync DSP & kinematics unit tests
+npm run check:packs              # Verify character pack decoupling & all PNG assets (31 standalone packs)
+node --test tests/vowelCoarticulation.test.mjs tests/neuroLiveEngine.test.mjs tests/rendererKinematics.test.mjs tests/fukkiretaDance.test.mjs tests/motionClips.test.mjs tests/beatSync.test.mjs
 npm run build                    # TypeScript check (tsc --noEmit) + Vite production build
 npm run preview                  # Serve built dist/ at http://localhost:4173/
 ```
@@ -54,7 +54,29 @@ Followed `.agents/skills/nb3-live2d-studio/SKILL.md` end-to-end:
    - **Eyes**: Kept the full dark-navy bottom iris rim intact inside `eye_R_iris` / `eye_L_iris`, left only the outer corner accent dot on `eye_*_lashes_lower`, tightened `eye_*_sclera` to a soft oval eye opening, cleaned `eye_*_lashes_upper` via hair-edge masking + largest connected-component filtering, and softened `eye_*_crease`.
    - **Expressions / mouth**: Tightened open-mouth extraction above the chin (`y = 286..324`) with connected-component filtering (removing floating chin dots), built a solid filled `mouthSolid` interior mask (restoring white `mouth_teeth` and eliminating the top hole in `mouth_cavity`), and kept `mouth_lip_open` strictly to the outer dark charcoal lip perimeter.
 
-> **Note on local-only source art**: `Axia Aoi.png` and `assets-src/axia-aoi-2x/` are gitignored and not stored in GitHub. The compiled 42 `2×` Retina parts in `public/characters/axia-aoi/` **are** committed and ready to run on any device. If you ever want to re-run `node scripts/recipes/axia-aoi.recipe.mjs` on another device, copy `assets-src/axia-aoi-2x/` (containing `master_front.png` + the 6 `sheet_*.png` files) from your original PC.
+> **Note on local-only source art**: `Axia Aoi.png` and `assets-src/axia-aoi-2x/` are gitignored and not stored in GitHub. The compiled 64 `2×` Retina parts in `public/characters/axia-aoi/` and 64 `1×` Mobile Lite parts in `public/characters/axia-aoi-lite/` **are** committed and ready to run on any device. If you ever want to re-run `node scripts/recipes/axia-aoi.recipe.mjs` on another device, copy `Axia Aoi.png` and `assets-src/axia-aoi-2x/` (containing `master_front.png` + the `sheet_*.png` files) from your original PC.
+
+4. **v3 Full-Body `864×1728` 64-Part Dual Pack (`axia-aoi` 2× HD + `axia-aoi-lite` 1× Mobile)**:
+   - **Full-Body Extension (`864×1728` logical / `1728×3456` 2×)**: Aligned full-body standing reference (`Axia Aoi.png`) onto `sheet_body_nohair.png` thighs (0.39 logical px RMSE), un-premultiplied exterior white anti-aliasing for zero halo on dark backdrops, and emitted separated `leg_R`, `leg_L`, `shoe_R`, `shoe_L` with `hipPivot: [432, 920]` and `floorY: 1684` in `rig.json`.
+   - **Structural Rig Upgrade (42 → 64 parts)**: Separated `ahoge`, 3-strand feathered bangs (`hair_bangs_R`, `hair_bangs`, `hair_bangs_L`), 2-segment side hair (`hair_side_*` + `hair_side_*_tip`), 4-layer back hair (`hair_back_core`, `hair_back_R`, `hair_back_L`, `hair_back_sheen`), independent twin hairclips (`hairclip_top`, `hairclip_bot`), separated `eye_R_pupil` / `eye_L_pupil`, separated `collar_front` sailor V-flap, and high-density `16×12` mouth meshes.
+   - **Automatic `axia-aoi-lite` `1×` Mobile Pack**: Emitted alongside `axia-aoi` by `scripts/recipes/axia-aoi.recipe.mjs` via 50% premultiplied box downsampling + scaled mesh density (`1406.3 KB` total vs `4901.0 KB` HD — 71.3% smaller PNG payload, ~75% less VRAM).
+
+---
+
+### C. Overhauled Vowel Coarticulation, 2D Bezier Mouth & Full-Body Kinematics
+- **2D Bezier Vowel Morpher & Full-Body Kinematics (`src/engine/mouthAndLimbMath.ts`, `src/engine/webglRenderer.ts`)**:
+  - Continuous 2D Bezier upper-arch/lower-jaw/corner-pinch shaping across A/I/U/E/O with gated `mouth_pout` (eliminating A↔O double-outline ghosting) plus chin drop and cheek-apple lift.
+  - Hip-pivot decoupling + planted-feet knee-flex for `PartRole.LOWER_BODY` (`0.00px` hip seam, exact floor lock at `floorY`), elbow-articulated `PartRole.ARM_LIMB`, and `PartRole.HAIR_CLIP` head/bangs parallax.
+- **C1 2nd-Order Vowel Coarticulation (`src/engine/vowelCoarticulation.ts`, `src/engine/speech.ts`, `src/engine/agentDriver.ts`, `src/App.tsx`)**:
+  - Analytical 2nd-order damped harmonic oscillator (`VowelCoarticulator`) with decoupled jaw/lip dynamics and lookahead viseme anticipation (`sampleCoarticulatedViseme`), wired to both TTS/Agent lip-sync and Studio UI AIUEO preset buttons (`VOWEL_PRESETS` synced with `OVERHAULED_VISEME_SHAPES`).
+
+### D. AI Live (Neuro-sama Autonomous Mode), `[emotion]` TTS Tags & Full-Body / Bust-Up Framing
+- **AI Live Autonomous Controller (`src/engine/neuroLiveEngine.ts`)**:
+  - New `'ai-live'` tracking mode (`Bot` icon in desktop `DesktopModeCapsule` & mobile mode switcher) with 60–120fps procedural VTuber life: saccadic gaze + >10° blink coupling, irrational multi-octave idle + curious `ParamAngleZ` head-cocks, asymmetric body weight bounce, arm arcs, clamped `PhysicsExternalForce` impulses, mood state machine (`Auto / Chatty / Curious / Smug / Hype / Shy`), and Liveliness slider (`0.2×–1.8×`) in `TrackingDock` & `MobileStudioChrome`.
+  - **Cursor-Idle Ambient Life**: `sampleAmbientOverlay(dt, cursorIdleSec)` blends subtle life when the mouse pauses in `cursor` mode.
+  - **Inline `[emotion]` TTS Tags (`src/engine/viseme.ts`, `src/engine/speech.ts`)**: Parses `[curious]`, `[smug]`, `[hype]`, `[flustered]`, `[shocked]`, `[happy]`, etc., strips tags before TTS synthesis, and triggers timed expression changes during playback in all modes.
+- **1-Click Full Body / Bust-Up Stage Framing Toggle (`src/App.tsx`, `src/components/TopToolbar.tsx`, `src/components/MobileStudioChrome.tsx`)**:
+  - Keeps Full-Body (`homeView`) as the default camera view; 1-click toggle dynamically computes Bust-Up zoom & `panY` from `manifest.canvasHeight` and `manifest.headPivot` (100% character-agnostic, zero top-of-head clipping) across all 5 locales.
 
 ---
 
@@ -84,15 +106,21 @@ Added a character-agnostic, zero-dependency Web Audio Beat-Sync mode for Axia Ao
 | File | Purpose |
 |---|---|
 | `src/characters/axia-aoi/pack.json` | Character pack manifest (5 locales, `eyeGaze`, `bangsShadow`, `CC-BY-NC-ND-4.0`) |
-| `public/characters/axia-aoi/rig.json` | Schema-2 rig manifest (`864×1152` logical, `2×` Retina textures, 42 parts) |
-| `public/characters/axia-aoi/avatar.png` | `256×256` portrait avatar for top-bar character capsule |
-| `public/characters/axia-aoi/parts/*.png` | 42 cropped `2×` Retina native-RGBA part textures |
-| `scripts/recipes/axia-aoi.recipe.mjs` | Deterministic `2×` Retina NB3 extraction script |
+| `src/characters/axia-aoi-lite/pack.json` | Mobile Lite `1×` character pack manifest (5 locales, 71.3% smaller PNG payload) |
+| `public/characters/axia-aoi/rig.json` | Schema-2 full-body rig manifest (`864×1728` logical, `2×` Retina textures, 64 parts, `hipPivot`, `floorY`) |
+| `public/characters/axia-aoi/parts/*.png` | 64 cropped `2×` Retina native-RGBA part textures |
+| `public/characters/axia-aoi-lite/**` | 64 cropped `1×` Mobile Lite part textures + `rig.json` + `avatar.png` |
+| `scripts/recipes/axia-aoi.recipe.mjs` | Deterministic dual HD `2×` + Mobile Lite `1×` full-body NB3 extraction script |
+| `src/engine/vowelCoarticulation.ts` | C1 2nd-order vowel coarticulator + lookahead viseme blending |
+| `src/engine/neuroLiveEngine.ts` | Neuro-sama style autonomous AI Live engine + cursor-idle ambient overlay |
+| `src/engine/mouthAndLimbMath.ts` | 2D Bezier vowel morpher + full-body hip/floor kinematics + elbow/hairclip math |
 | `src/engine/beatSync.ts` | Zero-dependency Web Audio Beat-Sync engine & onset/spring processor |
 | `src/components/MusicMenu.tsx` | Music + Beat-Sync frosted-glass popover UI (5 locales) |
-| `src/components/TopToolbar.tsx` | Replaces plain Music `OptionMenu` with `MusicMenu` |
-| `src/App.tsx` | Wires `BeatSyncEngine` into main `rAF` loop & `Live2DPhysicsEngine` |
-| `tests/beatSync.test.mjs` | Unit tests for `computeBassEnergy40To150Hz` and `BeatSyncProcessor` |
+| `src/components/TopToolbar.tsx` | `MusicMenu`, `ai-live` mode button, and 1-click Full Body / Bust-Up framing toggle |
+| `src/components/TrackingDock.tsx` | Desktop AI Live Mood + Liveliness controls |
+| `src/components/MobileStudioChrome.tsx` | Mobile `ai-live` mode, AI Live controls, and Full Body / Bust-Up toggle |
+| `src/App.tsx` | Wires `VowelCoarticulator`, `NeuroLiveEngine`, `[emotion]` TTS tags, Bust-Up framing, and `BeatSyncEngine` |
+| `tests/*.test.mjs` | Unit tests for vowel coarticulation, AI Live, renderer kinematics, Fukkireta dance, motion clips, and Beat-Sync |
 
 ---
 

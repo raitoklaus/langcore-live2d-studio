@@ -77,6 +77,14 @@ import {
   applyFukkiretaToParams,
   type FukkiretaConfig,
 } from './engine/fukkiretaDance';
+import { VowelCoarticulator } from './engine/vowelCoarticulation';
+import {
+  DEFAULT_NEURO_LIVE_CONFIG,
+  NeuroLiveEngine,
+  sampleAmbientOverlay,
+  type ActiveNeuroMood,
+  type NeuroLiveConfig,
+} from './engine/neuroLiveEngine';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { DeviceGyroTracker } from './engine/gyroTracker';
@@ -324,6 +332,76 @@ function homeView(guests = 0) {
   return stageHome(window.innerWidth, window.innerHeight, guests);
 }
 
+function computeBustUpView(manifest: RigManifest | null, guests = 0) {
+  const baseHome = homeView(guests);
+  const soloHome = homeView(0);
+  const guestScale = soloHome.zoom > 0 ? baseHome.zoom / soloHome.zoom : 1;
+  if (!manifest) {
+    return { zoom: 1.35 * guestScale, panX: 0, panY: -0.32 };
+  }
+  const canvasW = Math.max(1, manifest.canvasWidth);
+  const canvasH = Math.max(1, manifest.canvasHeight);
+  const aspect = canvasH / canvasW;
+  const isFullBody = aspect > 1.5;
+  const zoom = (isFullBody ? 1.54 : 1.28) * guestScale;
+  const viewW = Math.max(1, window.innerWidth || 1280);
+  const viewH = Math.max(1, window.innerHeight || 800);
+  const modelAspect = canvasW / canvasH;
+  const viewAspect = viewW / viewH;
+  const scaleY = viewAspect > modelAspect ? 1 : viewAspect / modelAspect;
+  const headY = manifest.headPivot?.[1] ?? canvasH * 0.25;
+  const headNormY = 1 - 2 * (headY / canvasH);
+  const targetClipY = viewW < 1024 ? 0.24 : 0.28;
+  const rawPanY = targetClipY - headNormY * scaleY * zoom;
+  // Never clip the top of the canvas (hair / ahoge) past the top chrome bar
+  const maxPanY = 0.94 - scaleY * zoom;
+  const panY = Math.max(-panLimitFor(zoom), Math.min(rawPanY, maxPanY));
+  return { zoom, panX: 0, panY };
+}
+
+const EMOTION_TAG_ALIASES: Record<string, string> = {
+  flustered: 'shy',
+  shocked: 'surprised',
+  hype: 'happy',
+  curious: 'amused',
+  angry: 'focused',
+  neutral: 'default',
+  wink: 'amused',
+  starry: 'surprised',
+  pout: 'shy',
+};
+
+function resolveEmotionExpressionId(
+  emotion: string,
+  packExpressions?: readonly { id: string }[]
+): string | null {
+  const key = emotion.trim().toLowerCase();
+  if (!key) return null;
+  const hasId = (id: string) =>
+    Boolean(packExpressions?.some((e) => e.id === id) || EXPRESSION_PRESETS.some((e) => e.id === id));
+  if (hasId(key)) return key;
+  const alias = EMOTION_TAG_ALIASES[key];
+  if (alias && hasId(alias)) return alias;
+  return null;
+}
+
+const PARAM_LIMITS: ReadonlyMap<ParamId, { min: number; max: number }> = new Map(
+  PARAM_DEFINITIONS.map((d) => [d.id, { min: d.min, max: d.max }])
+);
+
+const NEURO_POSE_PARAMS: ReadonlySet<ParamId> = new Set<ParamId>([
+  'ParamAngleX',
+  'ParamAngleY',
+  'ParamAngleZ',
+  'ParamBodyAngleX',
+  'ParamBodyAngleY',
+  'ParamBodyAngleZ',
+  'ParamEyeBallX',
+  'ParamEyeBallY',
+  'ParamArmL',
+  'ParamArmR',
+]);
+
 function isLocalBridgeHost(): boolean {
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname;
@@ -540,6 +618,16 @@ export function App() {
   const [activePoseId, setActivePoseId] = useState<string>('default');
   const fukkiretaRef = useLazyRef(() => new FukkiretaDanceEngine());
   const [fukkiretaConfig, setFukkiretaConfig] = useState<FukkiretaConfig>({ ...DEFAULT_FUKKIRETA_CONFIG });
+  const neuroLiveRef = useLazyRef(() => new NeuroLiveEngine());
+  const [neuroConfig, setNeuroConfig] = useState<NeuroLiveConfig>(() => ({ ...DEFAULT_NEURO_LIVE_CONFIG }));
+  const [activeNeuroMood, setActiveNeuroMood] = useState<ActiveNeuroMood>('chatty');
+  const activeNeuroMoodRef = useRef<ActiveNeuroMood>('chatty');
+  const neuroBlinkTimerRef = useRef(0);
+  const cursorIdleSecRef = useRef(0);
+  const uiVowelCoarticRef = useLazyRef(() => new VowelCoarticulator());
+  const uiVowelActiveRef = useRef(false);
+  const uiVowelIsRestRef = useRef(true);
+  const [isBustUpView, setIsBustUpView] = useState(false);
   const applyExpressionRef = useRef<(id: string, recordHistory?: boolean) => void>(() => {});
   const applyPoseRef = useRef<(poseId: string, recordHistory?: boolean) => void>(() => {});
 
@@ -1697,6 +1785,7 @@ export function App() {
       if (regionFeedbackOpenRef.current) return;
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
       const ny = -((e.clientY / window.innerHeight) * 2 - 1);
+      cursorIdleSecRef.current = 0;
       cursorTargetRef.current = {
         x: Math.max(-1, Math.min(1, nx)),
         y: Math.max(-1, Math.min(1, ny)),
@@ -1926,13 +2015,37 @@ export function App() {
         }
       }
 
+      if (uiVowelActiveRef.current) {
+        const shape = uiVowelCoarticRef.current.step(null, dt, {
+          isSilenceRelease: uiVowelIsRestRef.current,
+        });
+        manualParamsRef.current.ParamMouthOpenY = shape.open;
+        manualParamsRef.current.ParamMouthForm = shape.form;
+        manualParamsRef.current.ParamMouthFunnel = shape.funnel;
+        manualParamsRef.current.ParamMouthPucker = shape.pucker;
+        manualParamsRef.current.ParamMouthX = shape.mouthX ?? 0;
+        if (uiVowelCoarticRef.current.isSettled()) {
+          const target = uiVowelCoarticRef.current.getTarget();
+          manualParamsRef.current.ParamMouthOpenY = target.open;
+          manualParamsRef.current.ParamMouthForm = target.form;
+          manualParamsRef.current.ParamMouthFunnel = target.funnel;
+          manualParamsRef.current.ParamMouthPucker = target.pucker;
+          manualParamsRef.current.ParamMouthX = target.mouthX ?? 0;
+          uiVowelActiveRef.current = false;
+        }
+      }
+
       const mode = trackingModeRef.current;
       const working = workingParamsRef.current;
       Object.assign(working, manualParamsRef.current);
       let allowAutoBlink = true;
       let externalForce: PhysicsExternalForce | undefined;
+      const isPetOpen = petOpenRef.current;
+      const emotionEvents = !isPetOpen ? speechEngine.consumeTriggeredEmotions() : [];
+      const isSpeakingNow = !isPetOpen && speechEngine.isSpeaking();
 
       if (mode === 'cursor') {
+        cursorIdleSecRef.current += dt;
         const cAlpha = 1 - Math.exp(-8.5 * dt);
         cursorSmoothRef.current.x = lerp(cursorSmoothRef.current.x, cursorTargetRef.current.x, cAlpha);
         cursorSmoothRef.current.y = lerp(cursorSmoothRef.current.y, cursorTargetRef.current.y, cAlpha);
@@ -1949,6 +2062,15 @@ export function App() {
         working.ParamEyeBallY = cy * 0.75;
         working.ParamArmL = -cx * 0.14 + cy * 0.08;
         working.ParamArmR = cx * 0.14 + cy * 0.08;
+
+        const ambient = sampleAmbientOverlay(dt, cursorIdleSecRef.current);
+        for (const [k, delta] of Object.entries(ambient)) {
+          if (typeof delta !== 'number') continue;
+          const id = k as ParamId;
+          const lim = PARAM_LIMITS.get(id);
+          const next = (working[id] ?? 0) + delta;
+          working[id] = lim ? Math.max(lim.min, Math.min(lim.max, next)) : next;
+        }
       } else if (mode === 'gyro' && gyroTrackerRef.current.isRunning()) {
         const gyroSample = gyroTrackerRef.current.step(
           dt,
@@ -1973,6 +2095,57 @@ export function App() {
         working.ParamMouthOpenY = Math.max(working.ParamMouthOpenY, syllable * 0.68);
         working.ParamMouthFunnel = Math.max(working.ParamMouthFunnel, Math.max(0, Math.cos(tSec * 2.1)) * 0.4 * talkGate);
         working.ParamMouthForm = lerp(working.ParamMouthForm, 0.35 + Math.sin(tSec * 1.7) * 0.5, talkGate * 0.6);
+      } else if (mode === 'ai-live') {
+        const neuroFrame = neuroLiveRef.current.update({
+          dt,
+          isSpeaking: isSpeakingNow,
+          speechEnergy: isSpeakingNow ? speechEngine.getSpeechEnergy() : 0,
+          emotionEvents,
+        });
+        for (const [k, v] of Object.entries(neuroFrame.params)) {
+          if (typeof v !== 'number') continue;
+          const id = k as ParamId;
+          const lim = PARAM_LIMITS.get(id);
+          if (NEURO_POSE_PARAMS.has(id)) {
+            working[id] = lim ? Math.max(lim.min, Math.min(lim.max, v)) : v;
+          } else {
+            const next = (working[id] ?? 0) + v;
+            working[id] = lim ? Math.max(lim.min, Math.min(lim.max, next)) : next;
+          }
+        }
+        if (neuroFrame.blinkTrigger && neuroBlinkTimerRef.current <= 0) {
+          neuroBlinkTimerRef.current = 0.18;
+        }
+        if (neuroBlinkTimerRef.current > 0) {
+          neuroBlinkTimerRef.current = Math.max(0, neuroBlinkTimerRef.current - dt);
+          const p = 1 - neuroBlinkTimerRef.current / 0.18;
+          const closeL = p < 0.4 ? p / 0.4 : Math.max(0, 1 - (p - 0.4) / 0.6);
+          const pR = Math.max(0, Math.min(1, p - 0.05));
+          const closeR = pR < 0.4 ? pR / 0.4 : Math.max(0, 1 - (pR - 0.4) / 0.6);
+          working.ParamEyeLOpen *= 1 - closeL * 0.96;
+          working.ParamEyeROpen *= 1 - closeR * 0.96;
+        }
+        externalForce = neuroFrame.externalForce;
+        if (neuroFrame.activeMood !== activeNeuroMoodRef.current) {
+          activeNeuroMoodRef.current = neuroFrame.activeMood;
+          setActiveNeuroMood(neuroFrame.activeMood);
+        }
+        if (neuroFrame.suggestedExpressionId) {
+          const resolvedId = resolveEmotionExpressionId(
+            neuroFrame.suggestedExpressionId,
+            activePackRef.current.expressions
+          );
+          if (resolvedId) applyExpressionRef.current(resolvedId, false);
+        }
+      }
+
+      if (mode !== 'ai-live' && emotionEvents.length > 0) {
+        const latestEmotion = emotionEvents[emotionEvents.length - 1];
+        const resolvedId = resolveEmotionExpressionId(
+          latestEmotion,
+          activePackRef.current.expressions
+        );
+        if (resolvedId) applyExpressionRef.current(resolvedId, false);
       }
 
       let latestTelemetry: TrackingTelemetry | null = null;
@@ -2030,14 +2203,15 @@ export function App() {
         }
       }
 
-      const isPetOpen = petOpenRef.current;
-
       // Speech synthesis viseme override takes priority over face/audio/manual mouth values
       if (!isPetOpen && speechEngine.sampleMouth(speechMouth, dt)) {
         working.ParamMouthOpenY = speechMouth.open;
         working.ParamMouthForm = speechMouth.form;
         working.ParamMouthFunnel = speechMouth.funnel;
         working.ParamMouthPucker = speechMouth.pucker;
+        if (typeof speechMouth.mouthX === 'number') {
+          working.ParamMouthX = speechMouth.mouthX;
+        }
       }
 
       // Autonomous AI Agent driver (keyframes, lip-sync, semantic idle motion, blend-out)
@@ -2839,6 +3013,7 @@ export function App() {
         pushHistory(label);
       }
       Object.assign(manualParamsRef.current, targetExprRef.current);
+      uiVowelActiveRef.current = false;
       setActiveExpressionId(id);
       setActiveVowelId(null);
       if (params) {
@@ -2965,22 +3140,59 @@ export function App() {
     [fukkiretaRef]
   );
 
+  const handleChangeNeuroConfig = useCallback(
+    (patch: Partial<NeuroLiveConfig>) => {
+      neuroLiveRef.current.setConfig(patch);
+      setNeuroConfig(neuroLiveRef.current.getConfig());
+    },
+    [neuroLiveRef]
+  );
+
   const handleSelectVowel = useCallback((vowel: VowelPreset) => {
     pushHistory(t.vowels + ' · ' + (vowel.id === 'REST' ? t.vowelRest : vowel.id));
     setActiveVowelId(vowel.id);
-    targetExprRef.current = { ...targetExprRef.current, ...vowel.params };
+    if (!uiVowelActiveRef.current) {
+      uiVowelCoarticRef.current.reset({
+        open: manualParamsRef.current.ParamMouthOpenY,
+        form: manualParamsRef.current.ParamMouthForm,
+        funnel: manualParamsRef.current.ParamMouthFunnel,
+        pucker: manualParamsRef.current.ParamMouthPucker,
+        mouthX: manualParamsRef.current.ParamMouthX,
+      });
+    }
+    uiVowelCoarticRef.current.setTarget({
+      open: vowel.params.ParamMouthOpenY ?? 0,
+      form: vowel.params.ParamMouthForm ?? 0.25,
+      funnel: vowel.params.ParamMouthFunnel ?? 0,
+      pucker: vowel.params.ParamMouthPucker ?? 0,
+      mouthX: vowel.params.ParamMouthX ?? 0,
+    });
+    uiVowelActiveRef.current = true;
+    uiVowelIsRestRef.current = vowel.id === 'REST';
+    if (targetExprRef.current) {
+      const nextTarget = { ...targetExprRef.current };
+      delete nextTarget.ParamMouthOpenY;
+      delete nextTarget.ParamMouthForm;
+      delete nextTarget.ParamMouthFunnel;
+      delete nextTarget.ParamMouthPucker;
+      delete nextTarget.ParamMouthX;
+      targetExprRef.current = Object.keys(nextTarget).length > 0 ? nextTarget : null;
+    }
     if (petOpenRef.current) {
       for (const [k, v] of Object.entries(vowel.params)) {
         if (typeof v === 'number') manualParamsRef.current[k as ParamId] = v;
       }
     }
-  }, [manualParamsRef, pushHistory, t.vowelRest, t.vowels]);
+  }, [manualParamsRef, pushHistory, t.vowelRest, t.vowels, uiVowelCoarticRef]);
 
   const handleChangeParam = useCallback((id: ParamId, value: number) => {
     pushHistory(t.paramLabels[id] ?? id, 'param/' + id);
     Object.assign(manualParamsRef.current, targetExprRef.current);
     targetExprRef.current = null;
-    if (id.startsWith('ParamMouth')) setActiveVowelId(null);
+    if (id.startsWith('ParamMouth')) {
+      uiVowelActiveRef.current = false;
+      setActiveVowelId(null);
+    }
     manualParamsRef.current[id] = value;
     setUiParams((prev) => ({ ...prev, [id]: value }));
     if (petOpenRef.current) {
@@ -2997,7 +3209,8 @@ export function App() {
     if (
       (trackingModeRef.current === 'cursor' ||
         trackingModeRef.current === 'gyro' ||
-        trackingModeRef.current === 'demo') &&
+        trackingModeRef.current === 'demo' ||
+        trackingModeRef.current === 'ai-live') &&
       (id.startsWith('ParamAngle') ||
         id.startsWith('ParamBody') ||
         id.startsWith('ParamEyeBall') ||
@@ -3018,6 +3231,7 @@ export function App() {
       for (const def of defs) delete target[def.id];
       targetExprRef.current = Object.keys(target).length > 0 ? target : null;
     }
+    if (groupId === 'mouth') uiVowelActiveRef.current = false;
     if (groupId === 'physics') physicsRef.current.reset();
     setUiParams((prev) => {
       const next = { ...prev };
@@ -3032,6 +3246,7 @@ export function App() {
     const def = createDefaultParams();
     manualParamsRef.current = def;
     targetExprRef.current = null;
+    uiVowelActiveRef.current = false;
     physicsRef.current.reset();
     motionRunnerRef.current.stop();
     setActiveMotionId(null);
@@ -3068,6 +3283,7 @@ export function App() {
   }, [buildPetSyncState, manualParamsRef, physicsRef, pushHistory, showToast, t.reset, t.toastParamsReset]);
 
   const handleResetView = useCallback(() => {
+    setIsBustUpView(false);
     setRenderOptions((p) => ({
       ...p,
       ...homeView(stageCastRef.current.guests.length),
@@ -3077,6 +3293,18 @@ export function App() {
       showToast(t.toastGyroCalibrated);
     }
   }, [gyroTrackerRef, showToast, t.toastGyroCalibrated]);
+
+  const handleToggleBustUpView = useCallback(() => {
+    setIsBustUpView((prev) => {
+      const next = !prev;
+      const guests = stageCastRef.current.guests.length;
+      const targetView = next
+        ? computeBustUpView(manifestRef.current, guests)
+        : homeView(guests);
+      setRenderOptions((opts) => ({ ...opts, ...targetView }));
+      return next;
+    });
+  }, []);
 
   const handleToggleAudioLipSync = useCallback(async () => {
     if (petOpenRef.current) {
@@ -4802,6 +5030,8 @@ export function App() {
             miniStageOpen={miniStageOpen}
             miniStageBusy={miniStageBusy}
             onToggleMiniStage={() => void handleToggleMiniStage()}
+            isBustUpView={isBustUpView}
+            onToggleBustUpView={handleToggleBustUpView}
           />
 
           {!holoCardOpen && (
@@ -4852,6 +5082,10 @@ export function App() {
                 obsBridgeStatus={obsBridgeStatus}
                 obsLockView={obsLockView}
                 onToggleObsLockView={handleToggleObsLockView}
+                trackingMode={trackingMode}
+                neuroConfig={neuroConfig}
+                activeNeuroMood={activeNeuroMood}
+                onChangeNeuroConfig={handleChangeNeuroConfig}
               />
 
               <InspectorPanel
@@ -4907,6 +5141,11 @@ export function App() {
           onChangeMode={handleChangeMode}
           gyroActive={gyroActive}
           onResetView={handleResetView}
+          isBustUpView={isBustUpView}
+          onToggleBustUpView={handleToggleBustUpView}
+          neuroConfig={neuroConfig}
+          activeNeuroMood={activeNeuroMood}
+          onChangeNeuroConfig={handleChangeNeuroConfig}
           onOpenTools={handleOpenTools}
           holoCardOpen={holoCardOpen}
           onToggleHoloCard={handleToggleHoloCard}

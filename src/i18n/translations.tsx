@@ -52,6 +52,8 @@ export interface TranslationDict {
   modeGyro: string;
   modeGyroShort: string;
   modeDemo: string;
+  modeAiLive: string;
+  modeAiLiveShort: string;
   modeWebcam: string;
   modeManual: string;
   // Top bar & tools
@@ -411,6 +413,8 @@ const ZH_CN: TranslationDict = {
   modeGyro: '陀螺仪重力',
   modeGyroShort: '重力',
   modeDemo: '演示',
+  modeAiLive: 'AI 自主演出',
+  modeAiLiveShort: 'AI',
   modeWebcam: '面捕',
   modeManual: '手动',
   wireframe: '线框',
@@ -823,6 +827,8 @@ const ZH_TW: TranslationDict = {
   modeGyro: '陀螺儀重力',
   modeGyroShort: '重力',
   modeDemo: '展示',
+  modeAiLive: 'AI 自主演出',
+  modeAiLiveShort: 'AI',
   modeWebcam: '面捕',
   modeManual: '手動',
   wireframe: '線框',
@@ -1235,6 +1241,8 @@ const EN: TranslationDict = {
   modeGyro: 'Gyroscope',
   modeGyroShort: 'Gyro',
   modeDemo: 'Demo',
+  modeAiLive: 'AI Live',
+  modeAiLiveShort: 'AI',
   modeWebcam: 'Track',
   modeManual: 'Manual',
   wireframe: 'Mesh',
@@ -1647,6 +1655,8 @@ const JA: TranslationDict = {
   modeGyro: 'ジャイロ',
   modeGyroShort: '傾き',
   modeDemo: 'デモ',
+  modeAiLive: 'AI 自律',
+  modeAiLiveShort: 'AI',
   modeWebcam: 'トラッキング',
   modeManual: '手動',
   wireframe: 'メッシュ',
@@ -2059,6 +2069,8 @@ const KO: TranslationDict = {
   modeGyro: '자이로',
   modeGyroShort: '자이로',
   modeDemo: '데모',
+  modeAiLive: 'AI 라이브',
+  modeAiLiveShort: 'AI',
   modeWebcam: '페이스캠',
   modeManual: '수동',
   wireframe: '메시',
@@ -2520,6 +2532,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (mode === 'cursor') return compact ? t.modeCursorShort : t.modeCursor;
         if (mode === 'gyro') return compact ? t.modeGyroShort : t.modeGyro;
         if (mode === 'demo') return t.modeDemo;
+        if (mode === 'ai-live') return compact ? t.modeAiLiveShort : t.modeAiLive;
         if (mode === 'webcam') return compact && locale === 'ja' ? t.tracking : t.modeWebcam;
         return t.modeManual;
       },

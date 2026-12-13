@@ -1,0 +1,253 @@
+{
+  "schema": 1,
+  "id": "axia-aoi-lite",
+  "order": 2.5,
+  "accent": "#2894F4",
+  "assetBase": "./characters/axia-aoi-lite",
+  "rig": "rig.json",
+  "avatar": {
+    "candidates": ["avatar.png", "parts/face_base.png"],
+    "badgeStyle": "portrait"
+  },
+  "render": {
+    "bangsShadow": {
+      "alpha": 0.14,
+      "offsetY": 8
+    },
+    "eyeGaze": {
+      "irisX": 5.8,
+      "irisUpY": 3.4,
+      "irisDownY": 3.6,
+      "pupilX": 7.0,
+      "pupilUpY": 4.1,
+      "pupilDownY": 4.3,
+      "highlightMainX": 6.8,
+      "highlightMainY": 4.0,
+      "highlightSubX": 5.8,
+      "highlightSubY": 3.4
+    }
+  },
+  "expressions": [
+    {
+      "id": "flustered",
+      "accent": "#F472B6",
+      "label": {
+        "zh-CN": "慌张害羞",
+        "zh-TW": "慌張害羞",
+        "en": "Flustered",
+        "ja": "照れ",
+        "ko": "당황"
+      },
+      "description": "Wide wavy eyes + small pout + cheek blush lines",
+      "fxParts": ["fx_blush"],
+      "params": {
+        "ParamEyeLOpen": 1.14,
+        "ParamEyeROpen": 1.14,
+        "ParamEyeLSmile": 0.12,
+        "ParamEyeRSmile": 0.12,
+        "ParamEyeStarry": 0,
+        "ParamBrowLY": 0.35,
+        "ParamBrowRY": 0.35,
+        "ParamBrowLAngle": 0.65,
+        "ParamBrowRAngle": 0.65,
+        "ParamBrowLForm": 0.45,
+        "ParamBrowRForm": 0.45,
+        "ParamMouthOpenY": 0.16,
+        "ParamMouthForm": -0.42,
+        "ParamMouthFunnel": 0.35,
+        "ParamMouthPucker": 0.85,
+        "ParamMouthX": -0.15,
+        "ParamCheekPuff": 0.35,
+        "ParamCheek": 0.95
+      }
+    },
+    {
+      "id": "shocked",
+      "accent": "#6366F1",
+      "label": {
+        "zh-CN": "惊吓呆住",
+        "zh-TW": "驚嚇呆住",
+        "en": "Shocked",
+        "ja": "ショック",
+        "ko": "충격"
+      },
+      "description": "Shrunk pupils + wide eyes + open O mouth + gloom & sweatdrop",
+      "fxParts": ["fx_shock"],
+      "params": {
+        "ParamEyeLOpen": 1.25,
+        "ParamEyeROpen": 1.25,
+        "ParamEyeLSmile": 0,
+        "ParamEyeRSmile": 0,
+        "ParamEyeStarry": 0,
+        "ParamBrowLY": 0.92,
+        "ParamBrowRY": 0.92,
+        "ParamBrowLAngle": 0.48,
+        "ParamBrowRAngle": 0.48,
+        "ParamBrowLForm": 0.65,
+        "ParamBrowRForm": 0.65,
+        "ParamMouthOpenY": 0.86,
+        "ParamMouthForm": -0.35,
+        "ParamMouthFunnel": 0.95,
+        "ParamMouthPucker": 0.55,
+        "ParamMouthX": 0,
+        "ParamCheekPuff": 0,
+        "ParamCheek": 0.08
+      }
+    },
+    {
+      "id": "hype",
+      "accent": "#38BDF8",
+      "label": {
+        "zh-CN": "高能打call",
+        "zh-TW": "高能應援",
+        "en": "Hype",
+        "ja": "ハイテンション",
+        "ko": "하이텐션"
+      },
+      "description": "Happy eye-smile + wide smile + cyan sparkles",
+      "fxParts": ["fx_sparkle"],
+      "params": {
+        "ParamEyeLOpen": 0.0,
+        "ParamEyeROpen": 0.0,
+        "ParamEyeLSmile": 1.0,
+        "ParamEyeRSmile": 1.0,
+        "ParamEyeStarry": 0.4,
+        "ParamBrowLY": 0.65,
+        "ParamBrowRY": 0.65,
+        "ParamBrowLAngle": 0.25,
+        "ParamBrowRAngle": 0.25,
+        "ParamBrowLForm": 0.4,
+        "ParamBrowRForm": 0.4,
+        "ParamMouthOpenY": 0.92,
+        "ParamMouthForm": 1.0,
+        "ParamMouthFunnel": 0.08,
+        "ParamMouthPucker": 0,
+        "ParamMouthX": 0,
+        "ParamCheekPuff": 0,
+        "ParamCheek": 0.88
+      }
+    },
+    {
+      "id": "teasing",
+      "accent": "#EF4444",
+      "label": {
+        "zh-CN": "挑逗坏笑",
+        "zh-TW": "挑逗壞笑",
+        "en": "Teasing",
+        "ja": "からかい",
+        "ko": "놀리기"
+      },
+      "description": "Smug playful brows + slight wink + toggleable anger mark",
+      "fxParts": ["fx_anger"],
+      "toggleFxPart": "fx_anger",
+      "params": {
+        "ParamEyeLOpen": 0.0,
+        "ParamEyeROpen": 0.92,
+        "ParamEyeLSmile": 1.0,
+        "ParamEyeRSmile": 0.32,
+        "ParamEyeStarry": 0,
+        "ParamBrowLY": 0.42,
+        "ParamBrowRY": -0.26,
+        "ParamBrowLAngle": -0.38,
+        "ParamBrowRAngle": -0.18,
+        "ParamBrowLForm": 0.35,
+        "ParamBrowRForm": -0.25,
+        "ParamMouthOpenY": 0.14,
+        "ParamMouthForm": 0.9,
+        "ParamMouthFunnel": 0,
+        "ParamMouthPucker": 0,
+        "ParamMouthX": 0.58,
+        "ParamCheekPuff": 0,
+        "ParamCheek": 0.45
+      }
+    }
+  ],
+  "poses": [
+    {
+      "id": "default",
+      "partId": null,
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "默认",
+        "zh-TW": "預設",
+        "en": "Default",
+        "ja": "標準",
+        "ko": "기본"
+      }
+    },
+    {
+      "id": "cheer",
+      "partId": "pose_cheer",
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "应援",
+        "zh-TW": "應援",
+        "en": "Cheer",
+        "ja": "チア",
+        "ko": "응원"
+      }
+    },
+    {
+      "id": "welcome",
+      "partId": "pose_mic",
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "欢迎麦",
+        "zh-TW": "歡迎麥",
+        "en": "Welcome",
+        "ja": "マイク",
+        "ko": "환영"
+      }
+    },
+    {
+      "id": "thinking",
+      "partId": "pose_think",
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "思考",
+        "zh-TW": "思考",
+        "en": "Thinking",
+        "ja": "考え中",
+        "ko": "고민"
+      }
+    }
+  ],
+  "license": "CC-BY-NC-ND-4.0",
+  "i18n": {
+    "zh-CN": {
+      "name": "阿克西亚·葵 (轻量版)",
+      "studioTitle": "Axia Aoi Studio (Lite)",
+      "tagline": "移动端 1x 轻量全身 · 64 部件 · 省 75% 显存",
+      "featureHint": "同款 64 部件全身完整动作与物理，1x 精简贴图专为手机与低功耗设备优化",
+      "keywords": "阿克西亚 葵 轻量版 lite mobile 手机 axia aoi 全身 水手服 换角色 switch character"
+    },
+    "zh-TW": {
+      "name": "阿克西亞·葵 (輕量版)",
+      "studioTitle": "Axia Aoi Studio (Lite)",
+      "tagline": "行動端 1x 輕量全身 · 64 部件 · 省 75% 顯存",
+      "featureHint": "同款 64 部件全身完整動作與物理，1x 精簡貼圖專為手機與低功耗裝置最佳化",
+      "keywords": "阿克西亞 葵 輕量版 lite mobile 手機 axia aoi 全身 水手服 換角色 switch character"
+    },
+    "en": {
+      "name": "Axia Aoi (Lite)",
+      "studioTitle": "Axia Aoi Studio (Lite)",
+      "tagline": "Mobile 1x Lite Full-Body · 64 Parts · 75% Less VRAM",
+      "featureHint": "Same 64-part full-body rig & physics with 1x downsampled textures for smooth mobile performance",
+      "keywords": "axia aoi lite mobile 1x full body low vram sailor cold-shoulder switch character"
+    },
+    "ja": {
+      "name": "アクシア・アオイ (軽量版)",
+      "studioTitle": "Axia Aoi Studio (Lite)",
+      "tagline": "モバイル 1x 軽量全身 · 64パーツ · VRAM 75% 削減",
+      "featureHint": "64パーツ全身リグ＆物理はそのまま、1xテクスチャでスマホでも軽快動作",
+      "keywords": "アクシア アオイ 軽量版 lite mobile axia aoi 全身 セーラー服 キャラ切替"
+    },
+    "ko": {
+      "name": "악시아 아오이 (라이트)",
+      "studioTitle": "Axia Aoi Studio (Lite)",
+      "tagline": "모바일 1x 라이트 전신 · 64파츠 · VRAM 75% 절감",
+      "featureHint": "64파츠 전신 리그·물리 동일, 1x 텍스처로 모바일에서도 부드러운 60fps",
+      "keywords": "악시아 아오이 라이트 lite mobile axia aoi 전신 세일러 캐릭터 전환"
+    }
+  }
+}

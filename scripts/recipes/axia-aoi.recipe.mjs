@@ -1073,42 +1073,78 @@ function extractBodyLayers() {
         dst.data[i + 3] = a;
       }
     }
-    // Extend clean solid white puff-sleeve backing +22 logical px inward strictly behind jacket_torso
-    // (y=462..585, zero row-smear / zero cuff motion-blur streaks!) so ParamArmL/R = ±1.0 stays seamless!
-    for (let y = 462 * SCALE; y <= 585 * SCALE; y++) {
+    // Complete the natural convex inner puff-sleeve silhouette (bridging arms_clean.png's concave chest cutout
+    // from y=456 x=338 down to the cuff corner y=616 x=329) with clean white sleeve cloth + crisp dark anime outline!
+    // Sits tucked behind jacket_torso at rest (0.00), and reveals a complete rounded puff sleeve at ParamArm = +1.00!
+    const INNER_SLEEVE_PTS = [
+      [452, 344],
+      [485, 342],
+      [530, 338],
+      [575, 334],
+      [602, 331],
+      [616, 328.5],
+    ];
+    for (let y = 452 * SCALE; y <= 617 * SCALE; y++) {
       const ly = y / SCALE;
-      const yFade = smoothstep(462, 474, ly) * (1 - smoothstep(568, 585, ly));
-      if (yFade <= 0.01) continue;
-      // Clean soft white puff-sleeve cloth shading (matches blouse_clean / arms_clean interior)
-      const clothR = 238, clothG = 240, clothB = 248;
+      const targetRx = interpPiecewise(ly, INNER_SLEEVE_PTS);
+      const targetLx = LOGICAL_W - targetRx;
+      // Gentle lavender-white sleeve shadow matching arms_clean.png interior
+      const shadeT = smoothstep(465, 610, ly);
+      const clothR = Math.round(244 - shadeT * 10);
+      const clothG = Math.round(245 - shadeT * 9);
+      const clothB = Math.round(252 - shadeT * 4);
+      const lineR = 24, lineG = 16, lineB = 26;
+      const outlineW = 2.6;
 
+      // Viewer-left arm (armR): fill from existing inner opaque edge out to targetRx + crisp dark outline
       let maxRx = -1;
-      for (let x = 420 * SCALE; x >= 240 * SCALE; x--) {
+      for (let x = Math.ceil(targetRx * SCALE); x >= 240 * SCALE; x--) {
         if (armR.data[(y * W + x) * 4 + 3] > 210) { maxRx = x; break; }
       }
       if (maxRx > 0) {
-        for (let dx = 1; dx <= 22 * SCALE; dx++) {
-          const tx = maxRx + dx;
-          if (tx >= 425 * SCALE) break;
-          const fade = yFade * clamp(1 - (dx / SCALE - 14) / 8, 0, 1);
-          if (armR.data[(y * W + tx) * 4 + 3] < 220 && fade > 0.02) {
-            setPx(armR, tx, y, clothR, clothG, clothB, 255 * fade);
-          }
+        const startX = Math.max(240 * SCALE, maxRx - 2 * SCALE);
+        const endX = Math.ceil((targetRx + outlineW + 1.5) * SCALE);
+        for (let x = startX; x <= endX; x++) {
+          const lx = x / SCALE;
+          const distFromEdge = lx - targetRx;
+          if (distFromEdge > outlineW + 1.2) continue;
+          const existingA = armR.data[(y * W + x) * 4 + 3];
+          if (existingA > 235) continue;
+          const outerA = 1 - smoothstep(outlineW - 0.5, outlineW + 0.9, distFromEdge);
+          const isLine = smoothstep(-0.6, 0.5, distFromEdge);
+          const r = Math.round(clothR * (1 - isLine) + lineR * isLine);
+          const g = Math.round(clothG * (1 - isLine) + lineG * isLine);
+          const b = Math.round(clothB * (1 - isLine) + lineB * isLine);
+          const topFade = smoothstep(452, 460, ly);
+          const botFade = 1 - smoothstep(612, 617, ly);
+          const a = Math.round(255 * outerA * topFade * botFade);
+          if (a > existingA) setPx(armR, x, y, r, g, b, a);
         }
       }
 
+      // Viewer-right arm (armL): mirrored symmetrically across x=432
       let minLx = -1;
-      for (let x = 444 * SCALE; x <= 624 * SCALE; x++) {
+      for (let x = Math.floor(targetLx * SCALE); x <= 624 * SCALE; x++) {
         if (armL.data[(y * W + x) * 4 + 3] > 210) { minLx = x; break; }
       }
       if (minLx > 0) {
-        for (let dx = 1; dx <= 22 * SCALE; dx++) {
-          const tx = minLx - dx;
-          if (tx <= 439 * SCALE) break;
-          const fade = yFade * clamp(1 - (dx / SCALE - 14) / 8, 0, 1);
-          if (armL.data[(y * W + tx) * 4 + 3] < 220 && fade > 0.02) {
-            setPx(armL, tx, y, clothR, clothG, clothB, 255 * fade);
-          }
+        const startX = Math.floor((targetLx - outlineW - 1.5) * SCALE);
+        const endX = Math.min(624 * SCALE, minLx + 2 * SCALE);
+        for (let x = startX; x <= endX; x++) {
+          const lx = x / SCALE;
+          const distFromEdge = targetLx - lx;
+          if (distFromEdge > outlineW + 1.2) continue;
+          const existingA = armL.data[(y * W + x) * 4 + 3];
+          if (existingA > 235) continue;
+          const outerA = 1 - smoothstep(outlineW - 0.5, outlineW + 0.9, distFromEdge);
+          const isLine = smoothstep(-0.6, 0.5, distFromEdge);
+          const r = Math.round(clothR * (1 - isLine) + lineR * isLine);
+          const g = Math.round(clothG * (1 - isLine) + lineG * isLine);
+          const b = Math.round(clothB * (1 - isLine) + lineB * isLine);
+          const topFade = smoothstep(452, 460, ly);
+          const botFade = 1 - smoothstep(612, 617, ly);
+          const a = Math.round(255 * outerA * topFade * botFade);
+          if (a > existingA) setPx(armL, x, y, r, g, b, a);
         }
       }
     }

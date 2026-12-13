@@ -67,6 +67,10 @@ import {
   type BeatSyncSource,
   type BeatSyncStatusSnapshot,
 } from './engine/beatSync';
+import {
+  MotionClipRunner,
+  type MotionClipSpec,
+} from './engine/motionClips';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import { AudioLipSyncAnalyzer, WebcamFaceTracker } from './engine/faceTracker';
 import { DeviceGyroTracker } from './engine/gyroTracker';
@@ -524,6 +528,13 @@ export function App() {
     error: null,
   });
 
+  // Project SEKAI-style keyframed motion clip runner & swappable arm pose state
+  const motionRunnerRef = useLazyRef(() => new MotionClipRunner());
+  const [activeMotionId, setActiveMotionId] = useState<MotionClipSpec['id'] | null>(null);
+  const [activePoseId, setActivePoseId] = useState<string>('default');
+  const applyExpressionRef = useRef<(id: string, recordHistory?: boolean) => void>(() => {});
+  const applyPoseRef = useRef<(poseId: string, recordHistory?: boolean) => void>(() => {});
+
   // Session state machine: targetCharacterId is the requested pack; shownCharacterId tracks loaded rig
   const [targetCharacterId, setTargetCharacterId] = useState<CharacterId>(
     initialQueryRef.current.charId
@@ -903,6 +914,8 @@ export function App() {
     () => findCharacterPack(targetCharacterId) ?? getCharacterPack(DEFAULT_CHARACTER_ID),
     [targetCharacterId]
   );
+  const activePackRef = useRef(activePack);
+  activePackRef.current = activePack;
   const activeCopy = useMemo(() => resolvePackCopy(activePack, locale), [activePack, locale]);
   const capabilities = manifest?.capabilities ?? EMPTY_CAPABILITIES;
   const outfitAccessoryIds = useMemo(
@@ -1408,6 +1421,9 @@ export function App() {
           baseManifestRef.current = baseData;
           setManifest(data);
           setPartStates(initialParts);
+          setActivePoseId('default');
+          motionRunnerRef.current.stop();
+          setActiveMotionId(null);
           physicsRef.current.reset();
           rangeEditRef.current = null;
           undoStackRef.current = [];
@@ -2065,6 +2081,41 @@ export function App() {
             impulseY: (externalForce?.impulseY ?? 0) + beatFrame.impulseY,
           };
         }
+      }
+
+      // Project SEKAI-style keyframed motion clips: additive cubic-eased offsets + timed pose/expression/Physics3 cues
+      const motionFrame = motionRunnerRef.current.step(dt);
+      if (!isPetOpen && (motionFrame.active || motionFrame.triggeredEvents.length > 0)) {
+        for (const [k, delta] of Object.entries(motionFrame.offsets)) {
+          if (typeof delta !== 'number') continue;
+          const key = k as ParamId;
+          const def = PARAM_DEFINITIONS.find((d) => d.id === key);
+          const nextVal = (working[key] ?? 0) + delta;
+          working[key] = def ? Math.max(def.min, Math.min(def.max, nextVal)) : nextVal;
+        }
+        if (Math.abs(motionFrame.impulseX) > 0.002 || Math.abs(motionFrame.impulseY) > 0.002) {
+          effectiveExternalForce = {
+            gravityX: effectiveExternalForce?.gravityX ?? 0,
+            gravityY: effectiveExternalForce?.gravityY ?? 0,
+            impulseX: (effectiveExternalForce?.impulseX ?? 0) + motionFrame.impulseX,
+            impulseY: (effectiveExternalForce?.impulseY ?? 0) + motionFrame.impulseY,
+          };
+        }
+        for (const ev of motionFrame.triggeredEvents) {
+          if (ev.expressionId) {
+            const hasCustom = activePackRef.current.expressions?.some((e) => e.id === ev.expressionId);
+            const hasBase = EXPRESSION_PRESETS.some((e) => e.id === ev.expressionId);
+            const resolvedId = hasCustom || hasBase ? ev.expressionId : ev.fallbackExpressionId;
+            if (resolvedId) applyExpressionRef.current(resolvedId, false);
+          }
+          if (ev.poseId) {
+            const hasPose = activePackRef.current.poses?.some((p) => p.id === ev.poseId);
+            if (hasPose) applyPoseRef.current(ev.poseId, false);
+          }
+        }
+      }
+      if (!motionFrame.active && motionFrame.progress >= 1) {
+        setActiveMotionId(null);
       }
 
       if (isPetOpen) {
@@ -2753,24 +2804,134 @@ export function App() {
     handleChangeMode('webcam');
   }, [applyTrackingConfigPatch, handleChangeMode, handleChangeTrackingSource]);
 
-  const handleSelectExpression = useCallback(
-    (id: string) => {
-      const preset = EXPRESSION_PRESETS.find((e) => e.id === id);
-      pushHistory(t.exprNames[id] ?? preset?.nameZh ?? id);
+  const applyExpression = useCallback(
+    (id: string, recordHistory = true) => {
+      const basePreset = EXPRESSION_PRESETS.find((e) => e.id === id);
+      const packPreset = activePack.expressions?.find((e) => e.id === id);
+      const params = packPreset?.params ?? basePreset?.params;
+      if (recordHistory) {
+        const label = packPreset
+          ? (packPreset.label[locale] ?? packPreset.label.en ?? packPreset.label['zh-CN'])
+          : (t.exprNames[id] ?? basePreset?.nameZh ?? id);
+        pushHistory(label);
+      }
       Object.assign(manualParamsRef.current, targetExprRef.current);
       setActiveExpressionId(id);
       setActiveVowelId(null);
-      if (preset) {
-        targetExprRef.current = { ...preset.params };
+      if (params) {
+        targetExprRef.current = { ...params };
         if (petOpenRef.current) {
-          for (const [k, v] of Object.entries(preset.params)) {
+          for (const [k, v] of Object.entries(params)) {
             if (typeof v === 'number') manualParamsRef.current[k as ParamId] = v;
           }
         }
       }
-      pushSharedControl({ expressionId: id });
+
+      // Sync fx_* overlay layers automatically: hide other fx_* overlays, show this expression's fxParts
+      const desiredFx = new Set(packPreset?.fxParts ?? []);
+      const curParts = partStatesRef.current;
+      const fxKeys = Object.keys(curParts).filter((partId) => partId.startsWith('fx_'));
+      const visPatch: Record<string, boolean> = {};
+      if (fxKeys.length > 0) {
+        setPartStates((prev) => {
+          let changed = false;
+          const next = { ...prev };
+          for (const fxId of fxKeys) {
+            const shouldShow = desiredFx.has(fxId);
+            const cur = prev[fxId] ?? { visible: false, opacity: 1 };
+            if (cur.visible !== shouldShow) {
+              next[fxId] = { ...cur, visible: shouldShow };
+              visPatch[fxId] = shouldShow;
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
+      pushSharedControl({
+        expressionId: id,
+        ...(Object.keys(visPatch).length > 0 ? { partVisibility: visPatch } : {}),
+      });
     },
-    [manualParamsRef, pushHistory, pushSharedControl, t.exprNames]
+    [activePack.expressions, locale, manualParamsRef, pushHistory, pushSharedControl, t.exprNames]
+  );
+  applyExpressionRef.current = applyExpression;
+
+  const handleSelectExpression = useCallback(
+    (id: string) => applyExpression(id, true),
+    [applyExpression]
+  );
+
+  const handleToggleExpressionFx = useCallback(
+    (partId: string) => {
+      const cur = partStatesRef.current[partId] ?? { visible: false, opacity: 1 };
+      const nextVisible = !cur.visible;
+      pushHistory(partId);
+      setPartStates((prev) => ({
+        ...prev,
+        [partId]: { ...(prev[partId] ?? { visible: false, opacity: 1 }), visible: nextVisible },
+      }));
+      pushSharedControl({ partVisibility: { [partId]: nextVisible } });
+    },
+    [pushHistory, pushSharedControl]
+  );
+
+  const applyPose = useCallback(
+    (poseId: string, recordHistory = true) => {
+      const poses = activePack.poses ?? [];
+      const spec = poses.find((p) => p.id === poseId);
+      if (!spec) return;
+      if (recordHistory) {
+        const label = spec.label[locale] ?? spec.label.en ?? spec.label['zh-CN'];
+        pushHistory(label);
+      }
+      setActivePoseId(spec.id);
+
+      const allHideParts = new Set<string>();
+      const allPoseParts = new Set<string>();
+      for (const p of poses) {
+        if (p.partId) allPoseParts.add(p.partId);
+        if (p.hideParts) {
+          for (const h of p.hideParts) allHideParts.add(h);
+        }
+      }
+
+      const visPatch: Record<string, boolean> = {};
+      setPartStates((prev) => {
+        const next = { ...prev };
+        for (const posePartId of allPoseParts) {
+          const shouldShow = spec.partId === posePartId;
+          next[posePartId] = { ...(prev[posePartId] ?? { visible: false, opacity: 1 }), visible: shouldShow };
+          visPatch[posePartId] = shouldShow;
+        }
+        const hideForThisPose = new Set(spec.partId ? (spec.hideParts ?? []) : []);
+        for (const defaultArmId of allHideParts) {
+          const shouldShow = !hideForThisPose.has(defaultArmId);
+          next[defaultArmId] = { ...(prev[defaultArmId] ?? { visible: true, opacity: 1 }), visible: shouldShow };
+          visPatch[defaultArmId] = shouldShow;
+        }
+        return next;
+      });
+      if (Object.keys(visPatch).length > 0) {
+        pushSharedControl({ partVisibility: visPatch });
+      }
+    },
+    [activePack.poses, locale, pushHistory, pushSharedControl]
+  );
+  applyPoseRef.current = applyPose;
+
+  const handleSelectPose = useCallback(
+    (poseId: string) => applyPose(poseId, true),
+    [applyPose]
+  );
+
+  const handlePlayMotion = useCallback(
+    (clipId: MotionClipSpec['id']) => {
+      if (motionRunnerRef.current.play(clipId)) {
+        setActiveMotionId(clipId);
+      }
+    },
+    [motionRunnerRef]
   );
 
   const handleSelectVowel = useCallback((vowel: VowelPreset) => {
@@ -2841,8 +3002,25 @@ export function App() {
     manualParamsRef.current = def;
     targetExprRef.current = null;
     physicsRef.current.reset();
+    motionRunnerRef.current.stop();
+    setActiveMotionId(null);
     setActiveExpressionId('default');
     setActiveVowelId('REST');
+    // Clear any active fx_* overlay parts and restore default pose arms
+    if (activePack.poses?.length) {
+      applyPose('default', false);
+    }
+    setPartStates((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const partId of Object.keys(prev)) {
+        if (partId.startsWith('fx_') && prev[partId]?.visible) {
+          next[partId] = { ...prev[partId], visible: false };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
     setUiParams(def);
     if (petOpenRef.current) {
       petSocketRef.current?.send({
@@ -3663,9 +3841,6 @@ export function App() {
     renderOptions.panY,
     renderOptions.zoom,
   ]);
-
-  const activePackRef = useRef(activePack);
-  activePackRef.current = activePack;
 
   // Local dev Agent Driver WebSocket bridge (Issue #54: AI Agent as Live2D Nakanohito).
   // When OBS is actively mirrored by Studio (or still probing the OBS bridge), let Studio be
@@ -4601,6 +4776,13 @@ export function App() {
               <TrackingDock
                 activeExpressionId={activeExpressionId}
                 onSelectExpression={handleSelectExpression}
+                characterExpressions={activePack.expressions}
+                onToggleExpressionFx={handleToggleExpressionFx}
+                characterPoses={activePack.poses}
+                activePoseId={activePoseId}
+                onSelectPose={handleSelectPose}
+                activeMotionId={activeMotionId}
+                onPlayMotion={handlePlayMotion}
                 activeVowelId={activeVowelId}
                 onSelectVowel={handleSelectVowel}
                 characterProps={activePack.props}
@@ -4697,6 +4879,13 @@ export function App() {
           onToggleSarCard={handleToggleSarCard}
           activeExpressionId={activeExpressionId}
           onSelectExpression={handleSelectExpression}
+          characterExpressions={activePack.expressions}
+          onToggleExpressionFx={handleToggleExpressionFx}
+          characterPoses={activePack.poses}
+          activePoseId={activePoseId}
+          onSelectPose={handleSelectPose}
+          activeMotionId={activeMotionId}
+          onPlayMotion={handlePlayMotion}
           activeVowelId={activeVowelId}
           onSelectVowel={handleSelectVowel}
           trackingConfig={trackingConfig}

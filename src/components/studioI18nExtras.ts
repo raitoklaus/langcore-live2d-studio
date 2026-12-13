@@ -47,6 +47,9 @@ export interface StudioExtrasDict {
   outfitAccessoriesOn: string;
   toastOutfitAccessoriesOff: string;
   toastOutfitAccessoriesOn: string;
+  posesTitle: string;
+  actionsTitle: string;
+  angerFxToggle: string;
 }
 
 const EXTRAS: Record<Locale, StudioExtrasDict> = {
@@ -117,6 +120,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     outfitAccessoriesOn: '一键戴回',
     toastOutfitAccessoriesOff: '已拆下衣服上的配饰',
     toastOutfitAccessoriesOn: '已戴回衣服上的配饰',
+    posesTitle: '手势姿势',
+    actionsTitle: '演出动作',
+    angerFxToggle: '青筋特效',
   },
   'zh-TW': {
     advancedTuning: '進階微調',
@@ -185,6 +191,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     outfitAccessoriesOn: '一鍵戴回',
     toastOutfitAccessoriesOff: '已拆下衣服上的配飾',
     toastOutfitAccessoriesOn: '已戴回衣服上的配飾',
+    posesTitle: '手勢姿勢',
+    actionsTitle: '演出動作',
+    angerFxToggle: '青筋特效',
   },
   en: {
     advancedTuning: 'Advanced Tuning',
@@ -253,6 +262,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     outfitAccessoriesOn: 'Put Back',
     toastOutfitAccessoriesOff: 'Outfit accessories taken off',
     toastOutfitAccessoriesOn: 'Outfit accessories put back',
+    posesTitle: 'Poses',
+    actionsTitle: 'Actions',
+    angerFxToggle: 'Anger Mark',
   },
   ja: {
     advancedTuning: '詳細調整',
@@ -321,6 +333,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     outfitAccessoriesOn: '付け直す',
     toastOutfitAccessoriesOff: '衣装アクセサリーを外しました',
     toastOutfitAccessoriesOn: '衣装アクセサリーを付け直しました',
+    posesTitle: 'ポーズ',
+    actionsTitle: 'アクション',
+    angerFxToggle: '怒りマーク',
   },
   ko: {
     advancedTuning: '고급 미세 조정',
@@ -389,6 +404,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     outfitAccessoriesOn: '다시 착용',
     toastOutfitAccessoriesOff: '의상 액세서리를 뗐습니다',
     toastOutfitAccessoriesOn: '의상 액세서리를 다시 착용했습니다',
+    posesTitle: '포즈',
+    actionsTitle: '액션',
+    angerFxToggle: '화남 마크',
   },
 };
 

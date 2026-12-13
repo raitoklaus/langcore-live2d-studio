@@ -89,6 +89,8 @@ const enum PartRole {
   PROP_FLOAT = 49,
   FALLBACK_HEAD = 50,
   FALLBACK_BODY = 51,
+  FX_OVERLAY = 53,
+  ARM_POSE = 54,
 }
 
 const PARAM_KEYS: readonly ParamId[] = PARAM_DEFINITIONS.map((d) => d.id);
@@ -408,7 +410,13 @@ function classifyPartRole(meta: Live2DPartMeta): {
   const id = meta.id;
   let sideSign = detectSideSign(id);
 
-  // 0. Declarative interactive props (prop_*)
+  // 0. Declarative interactive props (prop_*), FX expression overlays (fx_*), and swappable arm poses (pose_*)
+  if (id.startsWith('fx_')) {
+    return { role: PartRole.FX_OVERLAY, sideSign: 0, isExactId: false };
+  }
+  if (id.startsWith('pose_')) {
+    return { role: PartRole.ARM_POSE, sideSign: 0, isExactId: false };
+  }
   if (id.startsWith('prop_')) {
     if (id.includes('hat') || id.includes('helmet')) {
       return { role: PartRole.PROP_HEAD, sideSign: 0, isExactId: true };
@@ -899,6 +907,8 @@ export class Live2DWebGLRenderer {
   private fMouthScaleY = 1;
   private fMouthShiftX = 0;
   private fTailTravelActive = false;
+  private fShockActive = false;
+  private fFlusteredActive = false;
   private fTimeSec = 0;
   private fBustActive = false;
   private fBustDX = 0;
@@ -1092,7 +1102,9 @@ export class Live2DWebGLRenderer {
     this.browParts = entry.browParts;
     this.anchors = entry.anchors;
     this.hasVisibleAnimatedProp = entry.parts.some(
-      (p) => p.meta.visible && (p.role === PartRole.PROP_FLOAT || p.role === PartRole.PROP_HAND)
+      (p) =>
+        p.meta.visible &&
+        (p.role === PartRole.PROP_FLOAT || p.role === PartRole.PROP_HAND || p.role === PartRole.FX_OVERLAY)
     );
     this.lastParamsValid = false;
     this.resetGlStateCache();
@@ -1428,13 +1440,17 @@ export class Live2DWebGLRenderer {
           p.meta.visible = st.visible;
           if (st.visible) p.needsDeform = true;
           else this.lastParamsValid = false;
+          if (p.role === PartRole.FX_OVERLAY) this.lastParamsValid = false;
         }
         if (p.meta.opacity !== st.opacity) {
           p.meta.opacity = st.opacity;
           p.needsDeform = true;
         }
       }
-      if (p.meta.visible && (p.role === PartRole.PROP_FLOAT || p.role === PartRole.PROP_HAND)) {
+      if (
+        p.meta.visible &&
+        (p.role === PartRole.PROP_FLOAT || p.role === PartRole.PROP_HAND || p.role === PartRole.FX_OVERLAY)
+      ) {
         anyAnimProp = true;
       }
     }
@@ -1690,6 +1706,10 @@ export class Live2DWebGLRenderer {
       0.24 + this.fMouthOpen * 0.92 + this.fMouthFunnel * 0.24 - this.fMouthPucker * 0.16;
     this.fMouthShiftX = this.fMouthX * 7.5;
     this.fTailTravelActive = Math.abs(p.ParamTailSway) > 0.002;
+    const shockPart = this.partMap.get('fx_shock');
+    this.fShockActive = Boolean(shockPart && shockPart.meta.visible && shockPart.meta.opacity > 0.05);
+    const blushFxPart = this.partMap.get('fx_blush');
+    this.fFlusteredActive = Boolean(blushFxPart && blushFxPart.meta.visible && blushFxPart.meta.opacity > 0.05);
 
     // Bust field (amplitudes in px, scaled by the rig's own amount)
     const bust = manifest.bust;
@@ -1889,6 +1909,9 @@ export class Live2DWebGLRenderer {
       sparkleBoost = 0.42 + (smileL + smileR) * 0.25 + starry * 0.35;
     } else if (part.isTailGlow) {
       sparkleBoost = 0.22 + Math.abs(p.ParamTailSway) * 0.25;
+    }
+    if (role === PartRole.FX_OVERLAY && part.meta.id.includes('sparkle')) {
+      sparkleBoost = 0.48 + 0.24 * Math.sin(timeSec * 4.2);
     }
     if (role === PartRole.NECK_SHADOW) {
       opacity *= Math.max(0.35, Math.min(1.0, 0.72 - ay * 0.35));
@@ -2359,15 +2382,18 @@ export class Live2DWebGLRenderer {
           const gazeY =
             -p.ParamEyeBallY * irisScaleY * anchors.eyeGazeScaleY +
             p.ParamEyeJellyY * jellyY * Math.max(0.55, anchors.eyeGazeScaleY);
-          const pupilScale = open > 1.02 ? 1 - (open - 1.02) * 0.20 : 1.0;
+          const pupilScale =
+            (open > 1.02 ? 1 - (open - 1.02) * 0.20 : 1.0) * (this.fShockActive ? 0.78 : 1.0);
           const jellySquashX = hasIndependentPupil
             ? 1 + p.ParamEyeJellyX * 0.032 - p.ParamEyeJellyY * 0.024
             : 1 + p.ParamEyeJellyX * 0.038 - p.ParamEyeJellyY * 0.028;
           const jellySquashY = hasIndependentPupil
             ? 1 - p.ParamEyeJellyX * 0.024 + p.ParamEyeJellyY * 0.036
             : 1 - p.ParamEyeJellyX * 0.028 + p.ParamEyeJellyY * 0.042;
-          x = boxCx + (x - boxCx) * pupilScale * jellySquashX + gazeX;
-          y = boxCy + (y - boxCy) * pupilScale * jellySquashY + gazeY;
+          const shockJitterX = this.fShockActive ? Math.sin(timeSec * 36 + (isLeftPart ? 1.4 : 0)) * 0.55 : 0;
+          const wavyY = this.fFlusteredActive ? Math.sin(timeSec * 10.5 + u * 5.2 + (isLeftPart ? 1.1 : 0)) * 0.65 : 0;
+          x = boxCx + (x - boxCx) * pupilScale * jellySquashX + gazeX + shockJitterX;
+          y = boxCy + (y - boxCy) * pupilScale * jellySquashY + gazeY + wavyY;
           const sideSign = isLeftPart ? 1 : -1;
           x = boxCx + (x - boxCx) * (1 - Math.max(0, -ax * sideSign) * 0.09);
           this.applyHeadTransformInPlace(x, y, 0.74, 0.69, 0.05);
@@ -2385,7 +2411,8 @@ export class Live2DWebGLRenderer {
           const gazeY =
             -p.ParamEyeBallY * pupilScaleY * anchors.eyeGazeScaleY +
             p.ParamEyeJellyY * 1.25 * Math.max(0.55, anchors.eyeGazeScaleY);
-          const blinkScale = open > 1.02 ? 1 - (open - 1.02) * 0.24 : 1.0;
+          const blinkScale =
+            (open > 1.02 ? 1 - (open - 1.02) * 0.24 : 1.0) * (this.fShockActive ? 0.72 : 1.0);
           const gazeForeshortenX = 1 - Math.abs(p.ParamEyeBallX) * 0.08;
           const gazeForeshortenY = 1 - Math.abs(p.ParamEyeBallY) * 0.06;
           const jellySquashX = 1 + p.ParamEyeJellyX * 0.042 - p.ParamEyeJellyY * 0.030;
@@ -2410,8 +2437,10 @@ export class Live2DWebGLRenderer {
             p.ParamEyeJellyY * 3.0 * Math.max(0.55, anchors.eyeGazeScaleY);
           const blinkSquishY = 0.68 + Math.min(1, open) * 0.32;
           const blinkSpreadX = 1 + (1 - Math.min(1, open)) * 0.18;
-          x = boxCx + (x - boxCx) * blinkSpreadX + gazeX;
-          y = boxCy + (y - boxCy) * blinkSquishY + gazeY;
+          const hlScale = this.fShockActive ? 0.78 : 1.0;
+          const hlWaveY = this.fFlusteredActive ? Math.sin(timeSec * 10.5 + (isLeftPart ? 1.1 : 0)) * 0.85 : 0;
+          x = boxCx + (x - boxCx) * blinkSpreadX * hlScale + gazeX;
+          y = boxCy + (y - boxCy) * blinkSquishY * hlScale + gazeY + hlWaveY;
           const sideSign = isLeftPart ? 1 : -1;
           x = boxCx + (x - boxCx) * (1 - Math.max(0, -ax * sideSign) * 0.09);
           this.applyHeadTransformInPlace(x, y, 0.76, 0.70, 0.05);
@@ -2674,6 +2703,48 @@ export class Live2DWebGLRenderer {
           this.rotate2DInPlace(x, y, rootX, rootY, tilt);
           x = this.tmpX + drift + this.fAx * 0.26;
           y = this.tmpY + bob + this.fAy * 0.16;
+          break;
+        }
+        case PartRole.FX_OVERLAY: {
+          const fxId = part.meta.id;
+          if (fxId.includes('blush')) {
+            this.applyHeadTransformInPlace(x, y, 0.72, 0.68, 0.05);
+            x = this.tmpX;
+            y = this.tmpY;
+          } else if (fxId.includes('shock')) {
+            const tremorX = Math.sin(timeSec * 28) * 0.55;
+            this.applyHeadTransformInPlace(x + tremorX, y, 0.78, 0.72, 0.05);
+            x = this.tmpX;
+            y = this.tmpY;
+          } else if (fxId.includes('sparkle')) {
+            const pulse = 1 + Math.sin(timeSec * 3.8) * 0.032;
+            const floatY = Math.sin(timeSec * 2.5) * 3.2;
+            const sx = boxCx + (x - boxCx) * pulse;
+            const sy = boxCy + (y - boxCy) * pulse + floatY;
+            this.applyHeadTransformInPlace(sx, sy, 0.45, 0.40, 0.03);
+            x = this.tmpX;
+            y = this.tmpY;
+          } else if (fxId.includes('anger')) {
+            const throb = 1 + Math.sin(timeSec * 8.5) * 0.065;
+            const sx = rootX + (x - rootX) * throb;
+            const sy = rootY + (y - rootY) * throb;
+            this.applyHeadTransformInPlace(sx, sy, 0.84, 0.78, 0.06);
+            x = this.tmpX;
+            y = this.tmpY;
+          } else {
+            this.applyHeadTransformInPlace(x, y, 0.74, 0.70, 0.05);
+            x = this.tmpX;
+            y = this.tmpY;
+          }
+          break;
+        }
+        case PartRole.ARM_POSE: {
+          // Ride the exact same body transform as JACKET_TORSO so cold-shoulder straps & sleeves stay 100% locked!
+          const breatheSpread = (u - 0.5) * (breath * 4.4 + Math.abs(bx) * 2.2) * (0.35 + v * 0.45);
+          x += breatheSpread;
+          this.evalBodyPointInPlace(x, y, 1.1, true);
+          x = this.tmpX;
+          y = this.tmpY;
           break;
         }
         case PartRole.FALLBACK_HEAD: {

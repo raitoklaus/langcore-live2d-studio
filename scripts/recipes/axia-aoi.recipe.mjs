@@ -132,6 +132,22 @@ const cleanBody = normalizeSheetTo2x(bodyRaw, 'sheet_body_nohair.png');
 const happySheet = normalizeSheetTo2x(happyRaw, 'sheet_expr_happy_open.png');
 const poutSheet = normalizeSheetTo2x(poutRaw, 'sheet_expr_pout_starry.png');
 
+// Optional 2x RGBA extras (expression FX overlays & swappable arm poses)
+const EXTRAS_DIR = path.join(SRC_DIR, 'extras');
+function loadOptionalExtra(filename) {
+  const full = path.join(EXTRAS_DIR, filename);
+  if (!fs.existsSync(full)) return null;
+  const raw = PNG.sync.read(fs.readFileSync(full));
+  return normalizeSheetTo2x(raw, `extras/${filename}`);
+}
+const fxBlush = loadOptionalExtra('fx_blush.png');
+const fxShock = loadOptionalExtra('fx_shock.png');
+const fxSparkle = loadOptionalExtra('fx_sparkle.png');
+const fxAnger = loadOptionalExtra('fx_anger.png');
+const poseCheer = loadOptionalExtra('pose_cheer.png');
+const poseMic = loadOptionalExtra('pose_mic.png');
+const poseThink = loadOptionalExtra('pose_think.png');
+
 console.log(
   `Validated & normalized all 7 native-RGBA 2x NB3 sheets in ${SRC_DIR} -> ${W}x${H} (nativeAlpha=${hasNativeAlpha(bodyRaw)}).`
 );
@@ -1419,6 +1435,9 @@ try {
   writer.registerPart({ id: 'ear_L', name: 'Left Ear (Rear Parallax)', nameZh: '左耳（反视差景深）', group: 'head', png: earL, pivotPx: [520, 266], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'face_base', name: 'Earless Face (4x4 Bezier)', nameZh: '无耳脸部底模（四阶贝塞尔）', group: 'head', png: faceClean, pivotPx: HEAD_PIVOT, meshCols: 14, meshRows: 14 });
   writer.registerPart({ id: 'nose', name: 'Nose (+2.5D Parallax)', nameZh: '鼻尖（高景深视差）', group: 'face', png: nose, pivotPx: [431, 266], meshCols: 2, meshRows: 2 });
+  if (fxBlush) {
+    writer.registerPart({ id: 'fx_blush', name: 'Flustered Blush Overlay', nameZh: '害羞红晕特效', group: 'face', png: fxBlush, pivotPx: [432, 276], meshCols: 8, meshRows: 4, visible: false, includeInSanity: false });
+  }
 
   // 7-Layer Jelly Eyes
   writer.registerPart({ id: 'eye_R_sclera', name: 'Right Sclera (Mask)', nameZh: '右眼眼白（蒙版）', group: 'face', png: eyeR.sclera, pivotPx: EYE_R_CENTER, meshCols: 8, meshRows: 4 });
@@ -1451,11 +1470,34 @@ try {
   // Brows & Layered Hair
   writer.registerPart({ id: 'brow_R', name: 'Right Eyebrow', nameZh: '右眉（三段贝塞尔）', group: 'face', png: browR, pivotPx: [387, 216], meshCols: 8, meshRows: 2 });
   writer.registerPart({ id: 'brow_L', name: 'Left Eyebrow', nameZh: '左眉（三段贝塞尔）', group: 'face', png: browL, pivotPx: [475, 216], meshCols: 8, meshRows: 2 });
+
+  // Swappable Arm Poses (in front of torso/skirt/chin edge, behind side hair & front bangs)
+  if (poseCheer) {
+    writer.registerPart({ id: 'pose_cheer', name: 'Cheer Arm Pose', nameZh: '元气应援手势', group: 'body', png: poseCheer, pivotPx: [432, 460], meshCols: 14, meshRows: 12, visible: false, includeInSanity: false });
+  }
+  if (poseMic) {
+    writer.registerPart({ id: 'pose_mic', name: 'Welcome Mic Arm Pose', nameZh: '舞台麦克风手势', group: 'body', png: poseMic, pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+  }
+  if (poseThink) {
+    writer.registerPart({ id: 'pose_think', name: 'Thinking Arm Pose', nameZh: '托腮思考手势', group: 'body', png: poseThink, pivotPx: [432, 460], meshCols: 12, meshRows: 12, visible: false, includeInSanity: false });
+  }
+
   writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair', nameZh: '右侧内扣鬓发', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 10, meshRows: 14 });
   writer.registerPart({ id: 'hair_side_L', name: 'Left Side Bob Hair', nameZh: '左侧内扣鬓发', group: 'hair', png: hair.sideL, pivotPx: [524, 172], meshCols: 10, meshRows: 14 });
   writer.registerPart({ id: 'hair_bangs', name: 'Front Bangs & Crown', nameZh: '前刘海与顶发', group: 'hair', png: hair.bangs, pivotPx: [432, 128], meshCols: 14, meshRows: 12 });
   writer.registerPart({ id: 'hair_bangs_clips', name: 'Twin Blue Hair Clips', nameZh: '双枚蔚蓝发卡', group: 'accessory', png: hair.clips, pivotPx: [361, 178], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'ahoge', name: 'Top-Left Stray Ahoge', nameZh: '呆毛（高弹物理）', group: 'hair', png: hair.ahoge, pivotPx: [360, 88], meshCols: 6, meshRows: 6 });
+
+  // Foreground Expression FX Overlays (above hair_bangs so dread shadow, sparkles & anger vein read clearly)
+  if (fxShock) {
+    writer.registerPart({ id: 'fx_shock', name: 'Shocked Gloom & Sweat Overlay', nameZh: '惊吓阴影与冷汗特效', group: 'face', png: fxShock, pivotPx: [432, 232], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
+  }
+  if (fxSparkle) {
+    writer.registerPart({ id: 'fx_sparkle', name: 'Hype Cyan Sparkles Overlay', nameZh: '高能星光闪耀特效', group: 'face', png: fxSparkle, pivotPx: [432, 240], meshCols: 8, meshRows: 6, visible: false, includeInSanity: false });
+  }
+  if (fxAnger) {
+    writer.registerPart({ id: 'fx_anger', name: 'Teasing Anger Vein Overlay', nameZh: '挑逗青筋特效', group: 'face', png: fxAnger, pivotPx: [512, 150], meshCols: 4, meshRows: 4, visible: false, includeInSanity: false });
+  }
 
   writer.writeAvatar(buildPortraitAvatar(master));
 

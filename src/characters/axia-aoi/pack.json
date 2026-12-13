@@ -27,6 +27,191 @@
       "highlightSubY": 3.4
     }
   },
+  "expressions": [
+    {
+      "id": "flustered",
+      "accent": "#F472B6",
+      "label": {
+        "zh-CN": "慌张害羞",
+        "zh-TW": "慌張害羞",
+        "en": "Flustered",
+        "ja": "照れ",
+        "ko": "당황"
+      },
+      "description": "Wide wavy eyes + small pout + cheek blush lines",
+      "fxParts": ["fx_blush"],
+      "params": {
+        "ParamEyeLOpen": 1.14,
+        "ParamEyeROpen": 1.14,
+        "ParamEyeLSmile": 0.12,
+        "ParamEyeRSmile": 0.12,
+        "ParamEyeStarry": 0,
+        "ParamBrowLY": 0.35,
+        "ParamBrowRY": 0.35,
+        "ParamBrowLAngle": 0.65,
+        "ParamBrowRAngle": 0.65,
+        "ParamBrowLForm": 0.45,
+        "ParamBrowRForm": 0.45,
+        "ParamMouthOpenY": 0.16,
+        "ParamMouthForm": -0.42,
+        "ParamMouthFunnel": 0.35,
+        "ParamMouthPucker": 0.85,
+        "ParamMouthX": -0.15,
+        "ParamCheekPuff": 0.35,
+        "ParamCheek": 0.95
+      }
+    },
+    {
+      "id": "shocked",
+      "accent": "#6366F1",
+      "label": {
+        "zh-CN": "惊吓呆住",
+        "zh-TW": "驚嚇呆住",
+        "en": "Shocked",
+        "ja": "ショック",
+        "ko": "충격"
+      },
+      "description": "Shrunk pupils + wide eyes + open O mouth + gloom & sweatdrop",
+      "fxParts": ["fx_shock"],
+      "params": {
+        "ParamEyeLOpen": 1.25,
+        "ParamEyeROpen": 1.25,
+        "ParamEyeLSmile": 0,
+        "ParamEyeRSmile": 0,
+        "ParamEyeStarry": 0,
+        "ParamBrowLY": 0.92,
+        "ParamBrowRY": 0.92,
+        "ParamBrowLAngle": 0.48,
+        "ParamBrowRAngle": 0.48,
+        "ParamBrowLForm": 0.65,
+        "ParamBrowRForm": 0.65,
+        "ParamMouthOpenY": 0.86,
+        "ParamMouthForm": -0.35,
+        "ParamMouthFunnel": 0.95,
+        "ParamMouthPucker": 0.55,
+        "ParamMouthX": 0,
+        "ParamCheekPuff": 0,
+        "ParamCheek": 0.08
+      }
+    },
+    {
+      "id": "hype",
+      "accent": "#38BDF8",
+      "label": {
+        "zh-CN": "高能打call",
+        "zh-TW": "高能應援",
+        "en": "Hype",
+        "ja": "ハイテンション",
+        "ko": "하이텐션"
+      },
+      "description": "Happy eye-smile + wide smile + cyan sparkles",
+      "fxParts": ["fx_sparkle"],
+      "params": {
+        "ParamEyeLOpen": 0.0,
+        "ParamEyeROpen": 0.0,
+        "ParamEyeLSmile": 1.0,
+        "ParamEyeRSmile": 1.0,
+        "ParamEyeStarry": 0.4,
+        "ParamBrowLY": 0.65,
+        "ParamBrowRY": 0.65,
+        "ParamBrowLAngle": 0.25,
+        "ParamBrowRAngle": 0.25,
+        "ParamBrowLForm": 0.4,
+        "ParamBrowRForm": 0.4,
+        "ParamMouthOpenY": 0.92,
+        "ParamMouthForm": 1.0,
+        "ParamMouthFunnel": 0.08,
+        "ParamMouthPucker": 0,
+        "ParamMouthX": 0,
+        "ParamCheekPuff": 0,
+        "ParamCheek": 0.88
+      }
+    },
+    {
+      "id": "teasing",
+      "accent": "#EF4444",
+      "label": {
+        "zh-CN": "挑逗坏笑",
+        "zh-TW": "挑逗壞笑",
+        "en": "Teasing",
+        "ja": "からかい",
+        "ko": "놀리기"
+      },
+      "description": "Smug playful brows + slight wink + toggleable anger mark",
+      "fxParts": ["fx_anger"],
+      "toggleFxPart": "fx_anger",
+      "params": {
+        "ParamEyeLOpen": 0.16,
+        "ParamEyeROpen": 0.88,
+        "ParamEyeLSmile": 0.88,
+        "ParamEyeRSmile": 0.35,
+        "ParamEyeStarry": 0,
+        "ParamBrowLY": 0.42,
+        "ParamBrowRY": -0.26,
+        "ParamBrowLAngle": -0.38,
+        "ParamBrowRAngle": -0.18,
+        "ParamBrowLForm": 0.35,
+        "ParamBrowRForm": -0.25,
+        "ParamMouthOpenY": 0.14,
+        "ParamMouthForm": 0.9,
+        "ParamMouthFunnel": 0,
+        "ParamMouthPucker": 0,
+        "ParamMouthX": 0.58,
+        "ParamCheekPuff": 0,
+        "ParamCheek": 0.45
+      }
+    }
+  ],
+  "poses": [
+    {
+      "id": "default",
+      "partId": null,
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "默认",
+        "zh-TW": "預設",
+        "en": "Default",
+        "ja": "標準",
+        "ko": "기본"
+      }
+    },
+    {
+      "id": "cheer",
+      "partId": "pose_cheer",
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "应援",
+        "zh-TW": "應援",
+        "en": "Cheer",
+        "ja": "チア",
+        "ko": "응원"
+      }
+    },
+    {
+      "id": "welcome",
+      "partId": "pose_mic",
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "欢迎麦",
+        "zh-TW": "歡迎麥",
+        "en": "Welcome",
+        "ja": "マイク",
+        "ko": "환영"
+      }
+    },
+    {
+      "id": "thinking",
+      "partId": "pose_think",
+      "hideParts": ["arm_R", "arm_L"],
+      "label": {
+        "zh-CN": "思考",
+        "zh-TW": "思考",
+        "en": "Thinking",
+        "ja": "考え中",
+        "ko": "고민"
+      }
+    }
+  ],
   "license": "CC-BY-NC-ND-4.0",
   "i18n": {
     "zh-CN": {

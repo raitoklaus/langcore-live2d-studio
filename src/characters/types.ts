@@ -1,5 +1,5 @@
 import type { Creator } from './creator';
-import type { Live2DPartMeta } from '../types/live2d';
+import type { Live2DPartMeta, ParamValues } from '../types/live2d';
 
 declare const CHARACTER_ID_BRAND: unique symbol;
 
@@ -55,6 +55,33 @@ export interface CharacterPropSpec {
   readonly keywords: string;
 }
 
+export interface CharacterExpressionSpec {
+  readonly id: string;
+  readonly accent: string;
+  readonly label: Partial<Record<PackLocale, string>> & {
+    readonly 'zh-CN': string;
+    readonly en: string;
+  };
+  readonly description?: string;
+  readonly params: Partial<ParamValues>;
+  /** Overlay part IDs (e.g. `fx_blush`, `fx_shock`) activated while this expression is selected. */
+  readonly fxParts?: readonly string[];
+  /** Optional overlay part ID that can be toggled independently while this expression is active. */
+  readonly toggleFxPart?: string;
+}
+
+export interface CharacterPoseSpec {
+  readonly id: string;
+  /** Active pose part ID (`null` for the default rig arms). */
+  readonly partId: string | null;
+  /** Default arm part IDs hidden whenever this pose is active (e.g. `['arm_R', 'arm_L']`). */
+  readonly hideParts?: readonly string[];
+  readonly label: Partial<Record<PackLocale, string>> & {
+    readonly 'zh-CN': string;
+    readonly en: string;
+  };
+}
+
 export interface CharacterRemoteSource {
   readonly repoSpec: string;
   readonly repoUrl: string;
@@ -77,6 +104,8 @@ export interface CharacterPack {
   readonly avatar: CharacterAvatarConfig;
   readonly render: CharacterRenderConfig;
   readonly props: readonly CharacterPropSpec[];
+  readonly expressions?: readonly CharacterExpressionSpec[];
+  readonly poses?: readonly CharacterPoseSpec[];
   readonly license: string;
   readonly i18n: Partial<Record<PackLocale, CharacterPackCopy>> & {
     readonly 'zh-CN': CharacterPackCopy;

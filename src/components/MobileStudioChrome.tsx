@@ -44,8 +44,9 @@ import {
   type TrackingTelemetry,
   type VowelPreset,
 } from '../types/live2d';
-import type { CharacterPropSpec } from '../characters/types';
-import { resolvePropLabel } from '../characters/registry';
+import type { CharacterExpressionSpec, CharacterPoseSpec, CharacterPropSpec } from '../characters/types';
+import { resolveExpressionLabel, resolvePoseLabel, resolvePropLabel } from '../characters/registry';
+import { MOTION_CLIPS, resolveMotionClipLabel, type MotionClipSpec } from '../engine/motionClips';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
 import { CharacterSwitcher } from './CharacterSwitcher';
 import { useStudioExtras } from './studioI18nExtras';
@@ -94,6 +95,13 @@ interface MobileStudioChromeProps {
   // Expressions & vowels
   activeExpressionId: string;
   onSelectExpression: (id: string) => void;
+  characterExpressions?: readonly CharacterExpressionSpec[];
+  onToggleExpressionFx?: (partId: string) => void;
+  characterPoses?: readonly CharacterPoseSpec[];
+  activePoseId?: string;
+  onSelectPose?: (poseId: string) => void;
+  activeMotionId?: MotionClipSpec['id'] | null;
+  onPlayMotion?: (clipId: MotionClipSpec['id']) => void;
   activeVowelId: VowelPreset['id'] | null;
   onSelectVowel: (vowel: VowelPreset) => void;
   // Face tracking
@@ -184,6 +192,13 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
   onToggleSarCard,
   activeExpressionId,
   onSelectExpression,
+  characterExpressions = [],
+  onToggleExpressionFx,
+  characterPoses = [],
+  activePoseId = 'default',
+  onSelectPose,
+  activeMotionId = null,
+  onPlayMotion,
   activeVowelId,
   onSelectVowel,
   trackingConfig,
@@ -544,7 +559,9 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
           {/* Sheet Scrollable Content */}
           <div key={activeSheet} className="flex-1 overflow-y-auto studio-scroll p-3 overscroll-contain">
             {/* TAB: Expressions & AIUEO */}
-            {activeSheet === 'expr' && (
+            {activeSheet === 'expr' && (() => {
+              const activeCharExpr = characterExpressions.find((e) => e.id === activeExpressionId);
+              return (
               <div className="flex flex-col gap-3">
                 <div className="grid grid-cols-4 gap-1.5">
                   {EXPRESSION_PRESETS.map((preset) => {
@@ -572,7 +589,139 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                       </button>
                     );
                   })}
+                  {characterExpressions.map((spec) => {
+                    const active = activeExpressionId === spec.id;
+                    const label = resolveExpressionLabel(spec, locale);
+                    return (
+                      <button
+                        key={spec.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onSelectExpression(spec.id)}
+                        className="md3-interactive h-10 px-1.5 rounded-[12px] text-[12px] font-medium cursor-pointer flex items-center justify-center gap-1 truncate"
+                        style={{
+                          background: active
+                            ? 'var(--md-sys-color-primary-container)'
+                            : 'var(--md-sys-color-surface-container)',
+                          color: active
+                            ? 'var(--md-sys-color-on-primary-container)'
+                            : 'var(--md-sys-color-on-surface)',
+                          border: active
+                            ? `1px solid ${spec.accent}`
+                            : '1px solid var(--md-sys-color-outline-variant)',
+                        }}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: spec.accent }} />
+                        <span className="truncate">{label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {activeCharExpr?.toggleFxPart && onToggleExpressionFx && (() => {
+                  const fxPartId = activeCharExpr.toggleFxPart;
+                  const fxOn = !!partStates[fxPartId]?.visible;
+                  return (
+                    <div className="flex items-center justify-between gap-2 px-1">
+                      <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                        {extras.angerFxToggle}
+                      </span>
+                      <button
+                        type="button"
+                        aria-pressed={fxOn}
+                        onClick={() => onToggleExpressionFx(fxPartId)}
+                        className="md3-interactive h-7 px-3 rounded-full text-[11px] font-semibold cursor-pointer"
+                        style={{
+                          background: fxOn
+                            ? 'var(--md-sys-color-error-container, rgba(239,68,68,0.18))'
+                            : 'var(--md-sys-color-surface-container)',
+                          color: fxOn
+                            ? 'var(--md-sys-color-on-error-container, #DC2626)'
+                            : 'var(--md-sys-color-on-surface-variant)',
+                          border: fxOn ? '1px solid #EF4444' : '1px solid var(--md-sys-color-outline-variant)',
+                        }}
+                      >
+                        {fxOn ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                {characterPoses.length > 0 && onSelectPose && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                      {extras.posesTitle}
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {characterPoses.map((pose) => {
+                        const active = activePoseId === pose.id;
+                        return (
+                          <button
+                            key={pose.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => onSelectPose(pose.id)}
+                            className="md3-interactive h-9 px-1.5 rounded-[11px] text-[11.5px] font-medium cursor-pointer flex items-center justify-center truncate"
+                            style={{
+                              background: active
+                                ? 'var(--md-sys-color-secondary-container)'
+                                : 'var(--md-sys-color-surface-container)',
+                              color: active
+                                ? 'var(--md-sys-color-on-secondary-container)'
+                                : 'var(--md-sys-color-on-surface)',
+                              border: active
+                                ? '1px solid var(--md-sys-color-secondary)'
+                                : '1px solid var(--md-sys-color-outline-variant)',
+                            }}
+                          >
+                            {resolvePoseLabel(pose, locale)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {onPlayMotion && (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                      {extras.actionsTitle}
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {MOTION_CLIPS.map((clip) => {
+                        const playing = activeMotionId === clip.id;
+                        return (
+                          <button
+                            key={clip.id}
+                            type="button"
+                            aria-pressed={playing}
+                            onClick={() => onPlayMotion(clip.id)}
+                            className="md3-interactive h-9 px-2 rounded-[11px] text-[11.5px] font-medium cursor-pointer flex items-center justify-center gap-1.5 truncate"
+                            style={{
+                              background: playing
+                                ? 'var(--md-sys-color-primary-container)'
+                                : 'var(--md-sys-color-surface-container)',
+                              color: playing
+                                ? 'var(--md-sys-color-on-primary-container)'
+                                : 'var(--md-sys-color-on-surface)',
+                              border: playing
+                                ? `1px solid ${clip.accent}`
+                                : '1px solid var(--md-sys-color-outline-variant)',
+                            }}
+                          >
+                            {playing && (
+                              <span
+                                className="w-1.5 h-1.5 rounded-full animate-ping shrink-0"
+                                style={{ background: clip.accent }}
+                              />
+                            )}
+                            <span className="truncate">{resolveMotionClipLabel(clip, locale)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-col gap-1.5">
                   <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
@@ -698,7 +847,8 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                   );
                 })()}
               </div>
-            )}
+              );
+            })()}
 
             {/* TAB: Real-Time Face Tracking */}
             {activeSheet === 'tracking' && (

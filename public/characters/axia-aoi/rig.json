@@ -284,11 +284,33 @@
       "opacity": 1
     },
     {
+      "id": "fx_blush",
+      "name": "Flustered Blush Overlay",
+      "nameZh": "害羞红晕特效",
+      "group": "face",
+      "zIndex": 11,
+      "pivot": [
+        432,
+        276
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/fx_blush.png",
+      "bounds": {
+        "x": 334,
+        "y": 235,
+        "w": 197,
+        "h": 83
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
       "id": "eye_R_sclera",
       "name": "Right Sclera (Mask)",
       "nameZh": "右眼眼白（蒙版）",
       "group": "face",
-      "zIndex": 11,
+      "zIndex": 12,
       "pivot": [
         386.1,
         250.4
@@ -310,7 +332,7 @@
       "name": "Left Sclera (Mask)",
       "nameZh": "左眼眼白（蒙版）",
       "group": "face",
-      "zIndex": 12,
+      "zIndex": 13,
       "pivot": [
         475.6,
         251
@@ -332,7 +354,7 @@
       "name": "Right Cyan Iris (Jelly)",
       "nameZh": "右眼蔚蓝虹膜（果冻物理）",
       "group": "face",
-      "zIndex": 13,
+      "zIndex": 14,
       "pivot": [
         386.1,
         250.4
@@ -355,7 +377,7 @@
       "name": "Left Cyan Iris (Jelly)",
       "nameZh": "左眼蔚蓝虹膜（果冻物理）",
       "group": "face",
-      "zIndex": 14,
+      "zIndex": 15,
       "pivot": [
         475.6,
         251
@@ -378,7 +400,7 @@
       "name": "Right Cyan Sub-Glow",
       "nameZh": "右眼青光次高光",
       "group": "face",
-      "zIndex": 15,
+      "zIndex": 16,
       "pivot": [
         386.1,
         250.4
@@ -401,7 +423,7 @@
       "name": "Left Cyan Sub-Glow",
       "nameZh": "左眼青光次高光",
       "group": "face",
-      "zIndex": 16,
+      "zIndex": 17,
       "pivot": [
         475.6,
         251
@@ -424,7 +446,7 @@
       "name": "Right V-Sparkle Highlight",
       "nameZh": "右眼果冻主高光",
       "group": "face",
-      "zIndex": 17,
+      "zIndex": 18,
       "pivot": [
         386.1,
         250.4
@@ -447,7 +469,7 @@
       "name": "Left V-Sparkle Highlight",
       "nameZh": "左眼果冻主高光",
       "group": "face",
-      "zIndex": 18,
+      "zIndex": 19,
       "pivot": [
         475.6,
         251
@@ -470,7 +492,7 @@
       "name": "Right Azure Starry Overlay",
       "nameZh": "右眼星芒（星星眼）",
       "group": "face",
-      "zIndex": 19,
+      "zIndex": 20,
       "pivot": [
         386.1,
         250.4
@@ -493,7 +515,7 @@
       "name": "Left Azure Starry Overlay",
       "nameZh": "左眼星芒（星星眼）",
       "group": "face",
-      "zIndex": 20,
+      "zIndex": 21,
       "pivot": [
         475.6,
         251
@@ -516,7 +538,7 @@
       "name": "Right Lower Lash",
       "nameZh": "右眼下睫毛",
       "group": "face",
-      "zIndex": 21,
+      "zIndex": 22,
       "pivot": [
         386.1,
         250.4
@@ -538,7 +560,7 @@
       "name": "Left Lower Lash",
       "nameZh": "左眼下睫毛",
       "group": "face",
-      "zIndex": 22,
+      "zIndex": 23,
       "pivot": [
         475.6,
         251
@@ -560,7 +582,7 @@
       "name": "Right Upper Lash",
       "nameZh": "右眼上睫毛（路径变形）",
       "group": "face",
-      "zIndex": 23,
+      "zIndex": 24,
       "pivot": [
         386.1,
         250.4
@@ -582,7 +604,7 @@
       "name": "Left Upper Lash",
       "nameZh": "左眼上睫毛（路径变形）",
       "group": "face",
-      "zIndex": 24,
+      "zIndex": 25,
       "pivot": [
         475.6,
         251
@@ -604,7 +626,7 @@
       "name": "Right Double Eyelid",
       "nameZh": "右眼双眼皮褶皱",
       "group": "face",
-      "zIndex": 25,
+      "zIndex": 26,
       "pivot": [
         386.1,
         250.4
@@ -626,7 +648,7 @@
       "name": "Left Double Eyelid",
       "nameZh": "左眼双眼皮褶皱",
       "group": "face",
-      "zIndex": 26,
+      "zIndex": 27,
       "pivot": [
         475.6,
         251
@@ -648,7 +670,7 @@
       "name": "Right Closed Smile",
       "nameZh": "右眼微笑闭眼",
       "group": "face",
-      "zIndex": 27,
+      "zIndex": 28,
       "pivot": [
         386.1,
         250.4
@@ -670,7 +692,7 @@
       "name": "Left Closed Smile",
       "nameZh": "左眼微笑闭眼",
       "group": "face",
-      "zIndex": 28,
+      "zIndex": 29,
       "pivot": [
         475.6,
         251
@@ -692,7 +714,7 @@
       "name": "Mouth Cavity (Mask)",
       "nameZh": "口腔内腔（蒙版）",
       "group": "face",
-      "zIndex": 29,
+      "zIndex": 30,
       "pivot": [
         432,
         312
@@ -714,7 +736,7 @@
       "name": "Mouth Tongue",
       "nameZh": "口腔舌头",
       "group": "face",
-      "zIndex": 30,
+      "zIndex": 31,
       "pivot": [
         432,
         312
@@ -737,7 +759,7 @@
       "name": "Upper Teeth",
       "nameZh": "上排牙齿",
       "group": "face",
-      "zIndex": 31,
+      "zIndex": 32,
       "pivot": [
         432,
         312
@@ -760,7 +782,7 @@
       "name": "Open Mouth Lips",
       "nameZh": "张嘴唇线（AIUEO）",
       "group": "face",
-      "zIndex": 32,
+      "zIndex": 33,
       "pivot": [
         432,
         312
@@ -782,7 +804,7 @@
       "name": "O/U Pout Mouth",
       "nameZh": "嘟嘴口型（O/U）",
       "group": "face",
-      "zIndex": 33,
+      "zIndex": 34,
       "pivot": [
         432,
         312
@@ -804,7 +826,7 @@
       "name": "Closed Smile Mouth",
       "nameZh": "闭口微笑唇线",
       "group": "face",
-      "zIndex": 34,
+      "zIndex": 35,
       "pivot": [
         432,
         312
@@ -826,7 +848,7 @@
       "name": "Right Eyebrow",
       "nameZh": "右眉（三段贝塞尔）",
       "group": "face",
-      "zIndex": 35,
+      "zIndex": 36,
       "pivot": [
         387,
         216
@@ -848,7 +870,7 @@
       "name": "Left Eyebrow",
       "nameZh": "左眉（三段贝塞尔）",
       "group": "face",
-      "zIndex": 36,
+      "zIndex": 37,
       "pivot": [
         475,
         216
@@ -866,11 +888,77 @@
       "opacity": 1
     },
     {
+      "id": "pose_cheer",
+      "name": "Cheer Arm Pose",
+      "nameZh": "元气应援手势",
+      "group": "body",
+      "zIndex": 38,
+      "pivot": [
+        432,
+        460
+      ],
+      "meshCols": 14,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/pose_cheer.png",
+      "bounds": {
+        "x": 106,
+        "y": 295,
+        "w": 614,
+        "h": 486
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
+      "id": "pose_mic",
+      "name": "Welcome Mic Arm Pose",
+      "nameZh": "舞台麦克风手势",
+      "group": "body",
+      "zIndex": 39,
+      "pivot": [
+        432,
+        460
+      ],
+      "meshCols": 12,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/pose_mic.png",
+      "bounds": {
+        "x": 213,
+        "y": 349,
+        "w": 438,
+        "h": 349
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
+      "id": "pose_think",
+      "name": "Thinking Arm Pose",
+      "nameZh": "托腮思考手势",
+      "group": "body",
+      "zIndex": 40,
+      "pivot": [
+        432,
+        460
+      ],
+      "meshCols": 12,
+      "meshRows": 12,
+      "src": "./characters/axia-aoi/parts/pose_think.png",
+      "bounds": {
+        "x": 221,
+        "y": 336,
+        "w": 562,
+        "h": 606
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
       "id": "hair_side_R",
       "name": "Right Side Bob Hair",
       "nameZh": "右侧内扣鬓发",
       "group": "hair",
-      "zIndex": 37,
+      "zIndex": 41,
       "pivot": [
         340,
         172
@@ -892,7 +980,7 @@
       "name": "Left Side Bob Hair",
       "nameZh": "左侧内扣鬓发",
       "group": "hair",
-      "zIndex": 38,
+      "zIndex": 42,
       "pivot": [
         524,
         172
@@ -914,7 +1002,7 @@
       "name": "Front Bangs & Crown",
       "nameZh": "前刘海与顶发",
       "group": "hair",
-      "zIndex": 39,
+      "zIndex": 43,
       "pivot": [
         432,
         128
@@ -936,7 +1024,7 @@
       "name": "Twin Blue Hair Clips",
       "nameZh": "双枚蔚蓝发卡",
       "group": "accessory",
-      "zIndex": 40,
+      "zIndex": 44,
       "pivot": [
         361,
         178
@@ -958,7 +1046,7 @@
       "name": "Top-Left Stray Ahoge",
       "nameZh": "呆毛（高弹物理）",
       "group": "hair",
-      "zIndex": 41,
+      "zIndex": 45,
       "pivot": [
         360,
         88
@@ -973,6 +1061,72 @@
         "h": 21
       },
       "visible": true,
+      "opacity": 1
+    },
+    {
+      "id": "fx_shock",
+      "name": "Shocked Gloom & Sweat Overlay",
+      "nameZh": "惊吓阴影与冷汗特效",
+      "group": "face",
+      "zIndex": 46,
+      "pivot": [
+        432,
+        232
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/fx_shock.png",
+      "bounds": {
+        "x": 342,
+        "y": 160,
+        "w": 180,
+        "h": 136
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
+      "id": "fx_sparkle",
+      "name": "Hype Cyan Sparkles Overlay",
+      "nameZh": "高能星光闪耀特效",
+      "group": "face",
+      "zIndex": 47,
+      "pivot": [
+        432,
+        240
+      ],
+      "meshCols": 8,
+      "meshRows": 6,
+      "src": "./characters/axia-aoi/parts/fx_sparkle.png",
+      "bounds": {
+        "x": 151,
+        "y": 43,
+        "w": 538,
+        "h": 367
+      },
+      "visible": false,
+      "opacity": 1
+    },
+    {
+      "id": "fx_anger",
+      "name": "Teasing Anger Vein Overlay",
+      "nameZh": "挑逗青筋特效",
+      "group": "face",
+      "zIndex": 48,
+      "pivot": [
+        512,
+        150
+      ],
+      "meshCols": 4,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/fx_anger.png",
+      "bounds": {
+        "x": 454,
+        "y": 90,
+        "w": 108,
+        "h": 117
+      },
+      "visible": false,
       "opacity": 1
     }
   ]

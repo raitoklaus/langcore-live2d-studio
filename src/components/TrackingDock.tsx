@@ -20,6 +20,8 @@ import {
   Unlock,
   Wifi,
   WifiOff,
+  Sparkles,
+  Hand,
 } from 'lucide-react';
 import type { ObsBridgeStatus } from '../types/obsBridge';
 import {
@@ -33,8 +35,9 @@ import {
 } from '../types/live2d';
 import { StudioSlider } from './StudioSlider';
 import { useI18n } from '../i18n/translations';
-import type { CharacterPropSpec } from '../characters/types';
-import { resolvePropLabel } from '../characters/registry';
+import type { CharacterExpressionSpec, CharacterPoseSpec, CharacterPropSpec } from '../characters/types';
+import { resolveExpressionLabel, resolvePoseLabel, resolvePropLabel } from '../characters/registry';
+import { MOTION_CLIPS, resolveMotionClipLabel, type MotionClipSpec } from '../engine/motionClips';
 import { useStudioExtras } from './studioI18nExtras';
 import { isDockSourceTelemetryActive } from '../engine/trackingSourceState';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
@@ -42,6 +45,13 @@ import { countWornOutfitAccessories } from '../characters/outfitAccessories';
 interface TrackingDockProps {
   activeExpressionId: string;
   onSelectExpression: (id: string) => void;
+  characterExpressions?: readonly CharacterExpressionSpec[];
+  onToggleExpressionFx?: (partId: string) => void;
+  characterPoses?: readonly CharacterPoseSpec[];
+  activePoseId?: string;
+  onSelectPose?: (poseId: string) => void;
+  activeMotionId?: MotionClipSpec['id'] | null;
+  onPlayMotion?: (clipId: MotionClipSpec['id']) => void;
   activeVowelId: VowelPreset['id'] | null;
   onSelectVowel: (vowel: VowelPreset) => void;
   characterProps: readonly CharacterPropSpec[];
@@ -81,6 +91,13 @@ interface TrackingDockProps {
 export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
   activeExpressionId,
   onSelectExpression,
+  characterExpressions = [],
+  onToggleExpressionFx,
+  characterPoses = [],
+  activePoseId = 'default',
+  onSelectPose,
+  activeMotionId = null,
+  onPlayMotion,
   activeVowelId,
   onSelectVowel,
   characterProps,
@@ -120,7 +137,11 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
   const extras = useStudioExtras(locale);
   const [expressionsOpen, setExpressionsOpen] = useState(true);
   const [trackingOpen, setTrackingOpen] = useState(true);
-  const expressionName = t.exprNames[activeExpressionId] ?? activeExpressionId;
+  const activeCharExpr = characterExpressions.find((e) => e.id === activeExpressionId);
+  const expressionName =
+    activeCharExpr
+      ? resolveExpressionLabel(activeCharExpr, locale)
+      : (t.exprNames[activeExpressionId] ?? activeExpressionId);
   const cameraActive = webcamActive ?? telemetry.active;
   const trackingOn = isDockSourceTelemetryActive({
     trackingSource,
@@ -138,7 +159,7 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
       className="fixed top-[76px] bottom-[76px] left-3 z-20 w-[264px] max-w-[calc(100vw-1.5rem)] flex flex-col gap-2.5 pointer-events-none"
     >
       {expressionsOpen ? (
-      <section className="pointer-events-auto rounded-[20px] hig-material p-3 flex flex-col gap-2.5">
+      <section className="pointer-events-auto rounded-[20px] hig-material p-3 flex flex-col gap-2.5 max-h-[52vh] overflow-y-auto studio-scroll">
         <div className="flex items-center gap-1.5">
           <Smile className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
           <h2 className="text-[12.5px] font-semibold tracking-[-0.01em] flex-1">{t.expressions}</h2>
@@ -180,7 +201,161 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
               </button>
             );
           })}
+          {characterExpressions.map((spec) => {
+            const active = activeExpressionId === spec.id;
+            const label = resolveExpressionLabel(spec, locale);
+            return (
+              <button
+                key={spec.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSelectExpression(spec.id)}
+                className="md3-interactive h-8 px-2.5 rounded-[11px] text-[12px] font-medium cursor-pointer flex items-center justify-center gap-1 truncate"
+                style={{
+                  background: active
+                    ? 'var(--md-sys-color-primary-container)'
+                    : 'var(--md-sys-color-surface-container)',
+                  color: active
+                    ? 'var(--md-sys-color-on-primary-container)'
+                    : 'var(--md-sys-color-on-surface)',
+                  border: active
+                    ? `1px solid ${spec.accent}`
+                    : '1px solid var(--md-sys-color-outline-variant)',
+                }}
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ background: spec.accent }}
+                />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Optional Expression FX Toggle (e.g. Teasing anger-mark overlay) */}
+        {activeCharExpr?.toggleFxPart && onToggleExpressionFx && (() => {
+          const fxPartId = activeCharExpr.toggleFxPart;
+          const fxOn = !!partStates[fxPartId]?.visible;
+          return (
+            <div className="flex items-center justify-between gap-1.5 px-1">
+              <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                {extras.angerFxToggle}
+              </span>
+              <button
+                type="button"
+                aria-pressed={fxOn}
+                onClick={() => onToggleExpressionFx(fxPartId)}
+                className="md3-interactive h-6.5 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer"
+                style={{
+                  background: fxOn
+                    ? 'var(--md-sys-color-error-container, rgba(239,68,68,0.18))'
+                    : 'var(--md-sys-color-surface-container)',
+                  color: fxOn
+                    ? 'var(--md-sys-color-on-error-container, #DC2626)'
+                    : 'var(--md-sys-color-on-surface-variant)',
+                  border: fxOn
+                    ? '1px solid #EF4444'
+                    : '1px solid var(--md-sys-color-outline-variant)',
+                }}
+              >
+                {fxOn ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          );
+        })()}
+
+        {/* Swappable Arm Poses (shown when character pack declares poses) */}
+        {characterPoses.length > 0 && onSelectPose && (
+          <div
+            className="pt-2 border-t flex flex-col gap-1.5"
+            style={{ borderColor: 'var(--hig-separator)' }}
+          >
+            <div className="flex items-center gap-1">
+              <Hand className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
+              <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                {extras.posesTitle}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {characterPoses.map((pose) => {
+                const active = activePoseId === pose.id;
+                const label = resolvePoseLabel(pose, locale);
+                return (
+                  <button
+                    key={pose.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onSelectPose(pose.id)}
+                    className="md3-interactive h-7.5 px-2 rounded-[10px] text-[11.5px] font-medium cursor-pointer flex items-center justify-center truncate"
+                    style={{
+                      background: active
+                        ? 'var(--md-sys-color-secondary-container)'
+                        : 'var(--md-sys-color-surface-container)',
+                      color: active
+                        ? 'var(--md-sys-color-on-secondary-container)'
+                        : 'var(--md-sys-color-on-surface)',
+                      border: active
+                        ? '1px solid var(--md-sys-color-secondary)'
+                        : '1px solid var(--md-sys-color-outline-variant)',
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Project SEKAI-Style Keyframed Motion Actions */}
+        {onPlayMotion && (
+          <div
+            className="pt-2 border-t flex flex-col gap-1.5"
+            style={{ borderColor: 'var(--hig-separator)' }}
+          >
+            <div className="flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
+              <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                {extras.actionsTitle}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {MOTION_CLIPS.map((clip) => {
+                const playing = activeMotionId === clip.id;
+                const label = resolveMotionClipLabel(clip, locale);
+                return (
+                  <button
+                    key={clip.id}
+                    type="button"
+                    aria-pressed={playing}
+                    onClick={() => onPlayMotion(clip.id)}
+                    className="md3-interactive h-7.5 px-2 rounded-[10px] text-[11px] font-medium cursor-pointer flex items-center justify-center gap-1 truncate"
+                    style={{
+                      background: playing
+                        ? 'var(--md-sys-color-primary-container)'
+                        : 'var(--md-sys-color-surface-container)',
+                      color: playing
+                        ? 'var(--md-sys-color-on-primary-container)'
+                        : 'var(--md-sys-color-on-surface)',
+                      border: playing
+                        ? `1px solid ${clip.accent}`
+                        : '1px solid var(--md-sys-color-outline-variant)',
+                    }}
+                  >
+                    {playing && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full animate-ping shrink-0"
+                        style={{ background: clip.accent }}
+                      />
+                    )}
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* AIUEO Vowel Quick Row */}
         <div

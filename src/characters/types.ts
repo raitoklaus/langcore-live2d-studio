@@ -151,6 +151,8 @@ export interface ParsedRigManifest {
   readonly canvasHeight: number;
   readonly headPivot: readonly [number, number];
   readonly neckPivot: readonly [number, number];
+  readonly hipPivot?: readonly [number, number];
+  readonly floorY?: number;
   readonly eyeLCenter: readonly [number, number];
   readonly eyeRCenter: readonly [number, number];
   readonly mouthCenter: readonly [number, number];

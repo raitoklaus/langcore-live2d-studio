@@ -660,37 +660,8 @@ function extractHairLayers() {
     }
   }
 
-  // Tone-match bright pale shine spots inside Region 1 (lx=316..544, ly=114..175) on frontHairClean
-  // into natural chestnut hair brown while keeping dark strand lines & blue hairclips 100% untouched.
-  for (let y = 114 * SCALE; y <= 175 * SCALE; y++) {
-    const ly = y / SCALE;
-    const yEnv = smoothstep(114, 120, ly) * (1 - smoothstep(168, 175, ly));
-    for (let x = 316 * SCALE; x <= 544 * SCALE; x++) {
-      const lx = x / SCALE;
-      const i = (y * W + x) * 4;
-      const a = frontHairClean.data[i + 3];
-      if (a < 40) continue;
-      const r = frontHairClean.data[i], g = frontHairClean.data[i + 1], b = frontHairClean.data[i + 2];
-      // Skip blue hairclips or dark hair strand lineart
-      if (b - r > 12) continue;
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum > 98) {
-        const xEnv = smoothstep(316, 324, lx) * (1 - smoothstep(536, 544, lx));
-        const t = smoothstep(98, 118, lum) * yEnv * xEnv;
-        // Natural chestnut brown matching surrounding bangs (seamless zero-ring transition)
-        const crownShade = smoothstep(115, 165, ly);
-        const tr = 113 + crownShade * 5;
-        const tg = 80 + crownShade * 5;
-        const tb = 73 + crownShade * 4;
-        frontHairClean.data[i] = clamp(Math.round(r * (1 - t) + tr * t), 0, 255);
-        frontHairClean.data[i + 1] = clamp(Math.round(g * (1 - t) + tg * t), 0, 255);
-        frontHairClean.data[i + 2] = clamp(Math.round(b * (1 - t) + tb * t), 0, 255);
-      }
-    }
-  }
-
   // C. Split frontHairClean into:
-  //    - 3 overlapping zero-seam feather-masked bangs strands: hair_bangs_R, hair_bangs (center+crown), hair_bangs_L
+  //    - 3 overlapping zero-seam bangs strands: hair_bangs_R, hair_bangs (center+crown), hair_bangs_L
   //    - 2-segment side bob hair + tips: hair_side_R + hair_side_R_tip, hair_side_L + hair_side_L_tip
   for (let y = 58 * SCALE; y <= 406 * SCALE; y++) {
     const ly = y / SCALE;
@@ -718,16 +689,16 @@ function extractHairLayers() {
       }
 
       if (bw > 0.01) {
-        // Partition bangs below crown (ly > 142) into 3 overlapping zero-seam strands!
-        // Center bangs (hair_bangs) owns crown + center (lx=392..472) with generous 16px overlap under R/L
-        const strandActive = smoothstep(138, 162, ly);
-        // Viewer-left strand (hair_bangs_R): lx <= 410, feathered 396..414
-        const wR = strandActive * (1 - smoothstep(396, 414, lx));
-        // Viewer-right strand (hair_bangs_L): lx >= 454, feathered 450..468
-        const wL = strandActive * smoothstep(450, 468, lx);
-        // Center + crown (hair_bangs): covers full crown & center, overlapping +10px behind R/L so alpha-over has ZERO gap
-        const cLeft = 1 - strandActive * (1 - smoothstep(386, 404, lx));
-        const cRight = 1 - strandActive * smoothstep(460, 478, lx);
+        // Porter-Duff zero-bleed 3-strand bangs split:
+        // Front strands (hair_bangs_R / hair_bangs_L) fade in cleanly over ly=138..162, while
+        // the backing layer (hair_bangs) stays 100% OPAQUE (wC=1) until ly>=166 where R/L are already 100% opaque!
+        // Result: a_front + a_back*(1 - a_front) == 1.000 everywhere -> ZERO forehead skin bleed-through!
+        const frontActive = smoothstep(138, 162, ly);
+        const backCutActive = smoothstep(166, 186, ly);
+        const wR = frontActive * (1 - smoothstep(396, 414, lx));
+        const wL = frontActive * smoothstep(450, 468, lx);
+        const cLeft = 1 - backCutActive * (1 - smoothstep(384, 396, lx));
+        const cRight = 1 - backCutActive * smoothstep(468, 480, lx);
         const wC = Math.min(cLeft, cRight);
 
         if (wC > 0.01) setPx(bangsC, x, y, r, g, b, a * bw * wC);

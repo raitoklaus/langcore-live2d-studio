@@ -83,7 +83,7 @@
       "bounds": {
         "x": 82,
         "y": 378,
-        "w": 317,
+        "w": 293,
         "h": 564
       },
       "visible": true,
@@ -103,9 +103,9 @@
       "meshRows": 14,
       "src": "./characters/axia-aoi/parts/arm_L.png",
       "bounds": {
-        "x": 465,
+        "x": 489,
         "y": 378,
-        "w": 318,
+        "w": 294,
         "h": 564
       },
       "visible": true,

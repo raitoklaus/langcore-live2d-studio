@@ -1073,39 +1073,41 @@ function extractBodyLayers() {
         dst.data[i + 3] = a;
       }
     }
-    // Extend inner puff-sleeve & shoulder backing +26 logical px inward behind jacket_torso (stopping cleanly above dark cuff at y=608!)
-    for (let y = 390 * SCALE; y <= 608 * SCALE; y++) {
-      // Right arm (viewer left): find rightmost opaque pixel of armR on this row
+    // Extend clean solid white puff-sleeve backing +22 logical px inward strictly behind jacket_torso
+    // (y=462..585, zero row-smear / zero cuff motion-blur streaks!) so ParamArmL/R = ±1.0 stays seamless!
+    for (let y = 462 * SCALE; y <= 585 * SCALE; y++) {
+      const ly = y / SCALE;
+      const yFade = smoothstep(462, 474, ly) * (1 - smoothstep(568, 585, ly));
+      if (yFade <= 0.01) continue;
+      // Clean soft white puff-sleeve cloth shading (matches blouse_clean / arms_clean interior)
+      const clothR = 238, clothG = 240, clothB = 248;
+
       let maxRx = -1;
       for (let x = 420 * SCALE; x >= 240 * SCALE; x--) {
         if (armR.data[(y * W + x) * 4 + 3] > 210) { maxRx = x; break; }
       }
       if (maxRx > 0) {
-        const sampleX = Math.max(0, maxRx - 6 * SCALE);
-        const [lr, lg, lb, la] = getPx(armR, sampleX, y);
-        if (la > 200) {
-          for (let dx = 1; dx <= 28 * SCALE; dx++) {
-            const tx = maxRx + dx;
-            if (tx >= 430 * SCALE) break;
-            const fade = clamp(1 - (dx / SCALE - 20) / 8, 0, 1);
-            if (armR.data[(y * W + tx) * 4 + 3] < 220) setPx(armR, tx, y, lr, lg, lb, 255 * fade);
+        for (let dx = 1; dx <= 22 * SCALE; dx++) {
+          const tx = maxRx + dx;
+          if (tx >= 425 * SCALE) break;
+          const fade = yFade * clamp(1 - (dx / SCALE - 14) / 8, 0, 1);
+          if (armR.data[(y * W + tx) * 4 + 3] < 220 && fade > 0.02) {
+            setPx(armR, tx, y, clothR, clothG, clothB, 255 * fade);
           }
         }
       }
-      // Left arm (viewer right): find leftmost opaque pixel of armL on this row
+
       let minLx = -1;
       for (let x = 444 * SCALE; x <= 624 * SCALE; x++) {
         if (armL.data[(y * W + x) * 4 + 3] > 210) { minLx = x; break; }
       }
       if (minLx > 0) {
-        const sampleX = Math.min(W - 1, minLx + 6 * SCALE);
-        const [rr, rg, rb, ra] = getPx(armL, sampleX, y);
-        if (ra > 200) {
-          for (let dx = 1; dx <= 28 * SCALE; dx++) {
-            const tx = minLx - dx;
-            if (tx <= 434 * SCALE) break;
-            const fade = clamp(1 - (dx / SCALE - 20) / 8, 0, 1);
-            if (armL.data[(y * W + tx) * 4 + 3] < 220) setPx(armL, tx, y, rr, rg, rb, 255 * fade);
+        for (let dx = 1; dx <= 22 * SCALE; dx++) {
+          const tx = minLx - dx;
+          if (tx <= 439 * SCALE) break;
+          const fade = yFade * clamp(1 - (dx / SCALE - 14) / 8, 0, 1);
+          if (armL.data[(y * W + tx) * 4 + 3] < 220 && fade > 0.02) {
+            setPx(armL, tx, y, clothR, clothG, clothB, 255 * fade);
           }
         }
       }

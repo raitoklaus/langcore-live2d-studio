@@ -50,6 +50,9 @@ export interface StudioExtrasDict {
   posesTitle: string;
   actionsTitle: string;
   angerFxToggle: string;
+  fukkiretaDance: string;
+  fukkiretaBpm: string;
+  fukkiretaIntensity: string;
 }
 
 const EXTRAS: Record<Locale, StudioExtrasDict> = {
@@ -123,6 +126,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: '手势姿势',
     actionsTitle: '演出动作',
     angerFxToggle: '青筋特效',
+    fukkiretaDance: 'おちゃめ機能摇摆',
+    fukkiretaBpm: 'BPM',
+    fukkiretaIntensity: '幅度',
   },
   'zh-TW': {
     advancedTuning: '進階微調',
@@ -194,6 +200,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: '手勢姿勢',
     actionsTitle: '演出動作',
     angerFxToggle: '青筋特效',
+    fukkiretaDance: 'おちゃめ機能搖擺',
+    fukkiretaBpm: 'BPM',
+    fukkiretaIntensity: '幅度',
   },
   en: {
     advancedTuning: 'Advanced Tuning',
@@ -265,6 +274,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: 'Poses',
     actionsTitle: 'Actions',
     angerFxToggle: 'Anger Mark',
+    fukkiretaDance: 'Fukkireta Dance',
+    fukkiretaBpm: 'BPM',
+    fukkiretaIntensity: 'Intensity',
   },
   ja: {
     advancedTuning: '詳細調整',
@@ -336,6 +348,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: 'ポーズ',
     actionsTitle: 'アクション',
     angerFxToggle: '怒りマーク',
+    fukkiretaDance: 'おちゃめ機能ダンス',
+    fukkiretaBpm: 'BPM',
+    fukkiretaIntensity: '強さ',
   },
   ko: {
     advancedTuning: '고급 미세 조정',
@@ -407,6 +422,9 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: '포즈',
     actionsTitle: '액션',
     angerFxToggle: '화남 마크',
+    fukkiretaDance: '후키레타 댄스',
+    fukkiretaBpm: 'BPM',
+    fukkiretaIntensity: '강도',
   },
 };
 

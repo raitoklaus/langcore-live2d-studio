@@ -1,10 +1,15 @@
 import {
   buildVisemeTimeline,
-  findSegmentAt,
+  parseSpeechEmotionTags,
   scaleTimeline,
-  type Viseme,
   type VisemeTimeline,
 } from './viseme.ts';
+import {
+  OVERHAULED_VISEME_SHAPES,
+  VowelCoarticulator,
+  sampleCoarticulatedViseme,
+  type VowelMouthShape,
+} from './vowelCoarticulation.ts';
 import {
   evaluateAgentKeyframes,
   getKeyframesDurationSec,
@@ -22,22 +27,6 @@ import type {
   AgentSemanticState,
   AgentStateRequest,
 } from '../types/agentDriver.ts';
-
-interface MouthShape {
-  open: number;
-  form: number;
-  funnel: number;
-  pucker: number;
-}
-
-const VISEME_SHAPES: Record<Viseme, MouthShape> = {
-  REST: { open: 0, form: 0.25, funnel: 0, pucker: 0 },
-  A: { open: 0.95, form: 0.45, funnel: 0.15, pucker: 0 },
-  I: { open: 0.34, form: 1.0, funnel: 0, pucker: 0 },
-  U: { open: 0.42, form: -0.45, funnel: 0.55, pucker: 0.92 },
-  E: { open: 0.62, form: 0.65, funnel: 0.05, pucker: 0 },
-  O: { open: 0.82, form: -0.35, funnel: 0.95, pucker: 0.48 },
-};
 
 const BLEND_OUT_SEC = 0.35;
 const MAX_RECONNECT_MS = 8000;
@@ -134,7 +123,7 @@ export class AgentDriverEngine {
   private stateStartedAtMs = performance.now();
   private persistentStateParams: Partial<Record<ParamId, number>> = {};
 
-  private smoothedMouth: MouthShape = { ...VISEME_SHAPES.REST };
+  private readonly mouthCoarticulator = new VowelCoarticulator();
   private smoothedRms = 0;
   private lastAppliedParams: Partial<Record<ParamId, number>> = {};
   private blendOutParams: Partial<Record<ParamId, number>> | null = null;
@@ -492,16 +481,20 @@ export class AgentDriverEngine {
     // Build viseme timeline asynchronously if speech text is provided
     let visemeTimeline: VisemeTimeline | null = null;
     if (payload.speech?.text && payload.speech.text.trim().length > 0) {
-      try {
-        visemeTimeline = await buildVisemeTimeline(
-          payload.speech.text,
-          payload.speech.rate ?? 1
-        );
-      } catch {
-        visemeTimeline = null;
+      const parsedSpeech = parseSpeechEmotionTags(payload.speech.text);
+      const cleanSpeechText = parsedSpeech.cleanText.trim();
+      if (cleanSpeechText.length > 0) {
+        try {
+          visemeTimeline = await buildVisemeTimeline(
+            cleanSpeechText,
+            payload.speech.rate ?? 1
+          );
+        } catch {
+          visemeTimeline = null;
+        }
+        // Guard against interrupt/dispose while awaiting pinyin/viseme build
+        if (this.disposed || seq !== this.clipSeq) return;
       }
-      // Guard against interrupt/dispose while awaiting pinyin/viseme build
-      if (this.disposed || seq !== this.clipSeq) return;
     }
 
     const keyframes = payload.keyframes ?? [];
@@ -548,7 +541,7 @@ export class AgentDriverEngine {
 
     this.blendOutParams = null;
     this.blendOutRemaining = 0;
-    this.smoothedMouth = { ...VISEME_SHAPES.REST };
+    this.mouthCoarticulator.reset();
     this.smoothedRms = 0;
     this.active = clip;
     this.startingClip = false;
@@ -733,18 +726,20 @@ export class AgentDriverEngine {
       }
     }
 
-    // 3. Lip-sync: fuse Web Audio AnalyserNode RMS + AIUEO viseme timeline
+    // 3. Lip-sync: fuse Web Audio AnalyserNode RMS + coarticulated AIUEO viseme timeline
     const hasSpeech = Boolean(clip.visemeTimeline || clip.analyser);
     if (hasSpeech) {
-      const mouthTarget: MouthShape = { ...VISEME_SHAPES.REST };
+      const mouthTarget: VowelMouthShape = { ...OVERHAULED_VISEME_SHAPES.REST, mouthX: 0 };
+      let isSilenceRelease = true;
 
       if (clip.visemeTimeline) {
-        const seg = findSegmentAt(clip.visemeTimeline, elapsedSec * 1000);
-        const shape = seg ? VISEME_SHAPES[seg.viseme] : VISEME_SHAPES.REST;
-        mouthTarget.open = shape.open;
-        mouthTarget.form = shape.form;
-        mouthTarget.funnel = shape.funnel;
-        mouthTarget.pucker = shape.pucker;
+        const coart = sampleCoarticulatedViseme(clip.visemeTimeline, elapsedSec * 1000, 45);
+        mouthTarget.open = coart.open;
+        mouthTarget.form = coart.form;
+        mouthTarget.funnel = coart.funnel;
+        mouthTarget.pucker = coart.pucker;
+        mouthTarget.mouthX = coart.mouthX ?? 0;
+        isSilenceRelease = coart.isSilence;
       }
 
       if (clip.analyser && clip.analyserBuf) {
@@ -768,6 +763,7 @@ export class AgentDriverEngine {
           );
           if (this.smoothedRms < 0.04) {
             mouthTarget.open *= 0.25;
+            isSilenceRelease = true;
           }
         } else {
           // Pure audio-only clip without text transcript
@@ -775,19 +771,16 @@ export class AgentDriverEngine {
           mouthTarget.form = 0.25 + this.smoothedRms * 0.25;
           mouthTarget.funnel = this.smoothedRms * 0.35;
           mouthTarget.pucker = 0;
+          isSilenceRelease = this.smoothedRms < 0.04;
         }
       }
 
-      const mAlpha = 1 - Math.exp(-20 * dt);
-      this.smoothedMouth.open = lerp(this.smoothedMouth.open, mouthTarget.open, mAlpha);
-      this.smoothedMouth.form = lerp(this.smoothedMouth.form, mouthTarget.form, mAlpha);
-      this.smoothedMouth.funnel = lerp(this.smoothedMouth.funnel, mouthTarget.funnel, mAlpha);
-      this.smoothedMouth.pucker = lerp(this.smoothedMouth.pucker, mouthTarget.pucker, mAlpha);
+      const nextMouth = this.mouthCoarticulator.step(mouthTarget, dt, { isSilenceRelease });
 
-      working.ParamMouthOpenY = this.smoothedMouth.open;
-      working.ParamMouthForm = this.smoothedMouth.form;
-      working.ParamMouthFunnel = this.smoothedMouth.funnel;
-      working.ParamMouthPucker = this.smoothedMouth.pucker;
+      working.ParamMouthOpenY = nextMouth.open;
+      working.ParamMouthForm = nextMouth.form;
+      working.ParamMouthFunnel = nextMouth.funnel;
+      working.ParamMouthPucker = nextMouth.pucker;
 
       frameApplied.ParamMouthOpenY = working.ParamMouthOpenY;
       frameApplied.ParamMouthForm = working.ParamMouthForm;

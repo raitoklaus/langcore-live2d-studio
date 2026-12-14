@@ -2310,22 +2310,9 @@ try {
 
   writer.writeAvatar(buildPortraitAvatar(master));
 
-  // Measured 9-axis bob-hair volume grids countering faceTurn's long-hair keyform pull (-26px on side bob,
-  // +39px inward pinch on far back_hair, +30px crown/back_hair separation) so Axia's rounded bob stays unified on ±30° yaw.
-  const makeBobGrid = (colDx, rowWeights) => {
-    const dx = [];
-    const dy = new Array(16).fill(0);
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        dx.push(Number((colDx[c] * rowWeights[r]).toFixed(2)));
-      }
-    }
-    return { dx, dy };
-  };
-  const bobRowW = [0.45, 0.85, 1.0, 1.0];
-  const crownRowW = [0.85, 1.0, 0.85, 0.7];
-  const backRowW = [0.7, 0.9, 1.0, 1.0];
-
+  // Clean, Axia-native 9-axis head deformation (gentle 3/4 cheek & jaw turn without smushing her round face
+  // or pulling her bob hair inward like LangCore's long-hair faceTurn tables).
+  const makeGrid = (dx, dy) => ({ dx, dy });
   const sharedAnchors = {
     headPivot: HEAD_PIVOT,
     neckPivot: NECK_PIVOT,
@@ -2340,29 +2327,29 @@ try {
       radius: [48, 52],
       amount: 0.65,
     },
-    faceTurn: { chinHeight: 1.132 },
     head9Axis: {
       version: 1,
       parallaxScale: 1,
       groups: {},
       parts: {
-        back_hair: {
-          left: makeBobGrid([-20, -14, -12, -14], backRowW),
-          right: makeBobGrid([14, 12, 14, 20], backRowW),
-        },
-        hair_side_R: {
-          // Uniform outward counter-shift across ALL columns (including inner cheek edge c=2,3)
-          // so side bob frames the face cleanly instead of pulling inward into the cheek/eye!
-          left: makeBobGrid([-18, -16, -14, -12], bobRowW),
-          right: makeBobGrid([-24, -22, -20, -18], bobRowW),
-        },
-        hair_side_L: {
-          left: makeBobGrid([18, 20, 22, 24], bobRowW),
-          right: makeBobGrid([12, 14, 16, 18], bobRowW),
-        },
-        hair_bangs: {
-          left: makeBobGrid([-4, 2, 10, 16], crownRowW),
-          right: makeBobGrid([-16, -10, -2, 4], crownRowW),
+        face_base: {
+          // Subtle 3/4 jawline/cheek turn (±4px) — keeps Axia's round face cute & un-smushed
+          left: makeGrid(
+            [0, 0, 0, 0, -2, -1, 0, -2, -3, -2, -1, -4, -2, -4, -3, -2],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, -1, -1]
+          ),
+          right: makeGrid(
+            [0, 0, 0, 0, 2, 0, 1, 2, 4, 1, 2, 3, 2, 3, 4, 2],
+            [0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, -1, -1, 0, 0]
+          ),
+          up: makeGrid(
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [-2, -2, -2, -2, -2, -2, -2, -2, -1, -1, -1, -1, 1, 2, 2, 1]
+          ),
+          down: makeGrid(
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, -1],
+            [2, 2, 2, 2, 1, 1, 1, 1, 0, 1, 1, 0, -1, -2, -2, -1]
+          ),
         },
       },
     },

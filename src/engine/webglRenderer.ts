@@ -1581,6 +1581,13 @@ export class Live2DWebGLRenderer {
     this.tmpY = y + sdy;
   }
 
+  private evalBodyRollTheta(uw: number): number {
+    // At uw = 0 (hips): 0.52 * 0.32 = 0.1664 (exact match to computeFullBodyHipKinematics hipBaseRoll -> 0.00px seam).
+    // Rises smoothly through the ribcage & shoulders up to 0.72 * fBzRad at the shoulder/neck line so shoulder tilts read cleanly.
+    const clampedUw = uw < 0 ? 0 : uw > 1.0 ? 1.0 : uw;
+    return this.fBzRad * (0.1664 + 0.5536 * clampedUw);
+  }
+
   private evalBodyPointInPlace(
     xIn: number,
     yIn: number,
@@ -1592,11 +1599,10 @@ export class Live2DWebGLRenderer {
     let nx = xIn + this.fBx * 16 * uw * depthParallax;
     const ny =
       yIn -
-      this.fBy * 8.5 * uw * depthParallax -
+      this.fBy * (8.5 * depthParallax + 5.5) * uw -
       (applyBreathLift ? this.fBreath * 7.2 * uw : 0);
     nx = this.fBodyPivotX + (nx - this.fBodyPivotX) * (1 - Math.abs(this.fBx) * 0.05 * uw);
-    const uwRoll = 0.32 + 0.68 * uw;
-    const rollTheta = this.fBzRad * 0.52 * (uwRoll < 1 ? uwRoll : 1);
+    const rollTheta = this.evalBodyRollTheta(uw);
     this.rotate2DInPlace(nx, ny, this.fBodyPivotX, this.fBodyPivotY, rollTheta);
     this.tmpX += this.fHipShiftX;
     this.tmpY += this.fKneeSquatY;
@@ -1708,8 +1714,7 @@ export class Live2DWebGLRenderer {
     this.fLiveNeckBaseY = this.tmpY;
     const neckBaseUWRaw = (this.fBodyPivotY - this.fNeckBase0Y) / this.fUpperSpan;
     const neckBaseUW = neckBaseUWRaw < 0 ? 0 : neckBaseUWRaw > 1.05 ? 1.05 : neckBaseUWRaw;
-    const neckRollW = 0.32 + 0.68 * neckBaseUW;
-    this.fLiveBodyRollAtNeck = this.fBzRad * 0.52 * (neckRollW < 1 ? neckRollW : 1);
+    this.fLiveBodyRollAtNeck = this.evalBodyRollTheta(neckBaseUW);
 
     // 2. Live Head Joint at top of neck (0.00px disconnect!)
     this.fNeckRoll = this.fAzRad * 0.32;
@@ -1901,7 +1906,6 @@ export class Live2DWebGLRenderer {
     const ax = this.fAx;
     const ay = this.fAy;
     const bx = this.fBx;
-    const bzRad = this.fBzRad;
     const breath = this.fBreath;
     const openL = this.fOpenL;
     const openR = this.fOpenR;
@@ -2281,8 +2285,7 @@ export class Live2DWebGLRenderer {
           const liveShY = this.tmpY;
           const shUwRaw = (this.fBodyPivotY - armShY) / this.fUpperSpan;
           const shUw = shUwRaw < 0 ? 0 : shUwRaw > 1.05 ? 1.05 : shUwRaw;
-          const shRollW = 0.32 + 0.68 * shUw;
-          const shRoll = bzRad * 0.52 * (shRollW < 1 ? shRollW : 1);
+          const shRoll = this.evalBodyRollTheta(shUw);
           this.rotate2DInPlace(armLocalX, armLocalY, 0, 0, shRoll);
           x = liveShX + this.tmpX;
           y = liveShY + this.tmpY;

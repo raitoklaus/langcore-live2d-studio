@@ -364,7 +364,7 @@ export function computeFullBodyHipKinematics(
     return { hipShiftX: 0, kneeSquatY: 0, hipBaseRoll };
   }
   const hipShiftX = bx * 9.5 + bzRad * 24.0;
-  const kneeSquatY = -by * 10.5 - (breath - 0.5) * 2.8 + Math.abs(bx) * 2.2;
+  const kneeSquatY = -by * 14.0 - (breath - 0.5) * 2.8 + Math.abs(bx) * 2.2;
   return { hipShiftX, kneeSquatY, hipBaseRoll };
 }
 

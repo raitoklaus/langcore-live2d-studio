@@ -71,12 +71,6 @@ import {
   MotionClipRunner,
   type MotionClipSpec,
 } from './engine/motionClips';
-import {
-  DEFAULT_FUKKIRETA_CONFIG,
-  FukkiretaDanceEngine,
-  applyFukkiretaToParams,
-  type FukkiretaConfig,
-} from './engine/fukkiretaDance';
 import { VowelCoarticulator } from './engine/vowelCoarticulation';
 import {
   DEFAULT_NEURO_LIVE_CONFIG,
@@ -616,8 +610,6 @@ export function App() {
   const motionRunnerRef = useLazyRef(() => new MotionClipRunner());
   const [activeMotionId, setActiveMotionId] = useState<MotionClipSpec['id'] | null>(null);
   const [activePoseId, setActivePoseId] = useState<string>('default');
-  const fukkiretaRef = useLazyRef(() => new FukkiretaDanceEngine());
-  const [fukkiretaConfig, setFukkiretaConfig] = useState<FukkiretaConfig>({ ...DEFAULT_FUKKIRETA_CONFIG });
   const neuroLiveRef = useLazyRef(() => new NeuroLiveEngine());
   const [neuroConfig, setNeuroConfig] = useState<NeuroLiveConfig>(() => ({ ...DEFAULT_NEURO_LIVE_CONFIG }));
   const [activeNeuroMood, setActiveNeuroMood] = useState<ActiveNeuroMood>('chatty');
@@ -2300,21 +2292,6 @@ export function App() {
         setActiveMotionId(null);
       }
 
-      // Fukkireta Dance (おちゃめ機能) rhythmic loop: 1x sway + 2x U-bounce + Physics3 follow-through
-      const fukFrame = fukkiretaRef.current.step(dt);
-      if (!isPetOpen && fukFrame.active) {
-        const audioLipOverride = audioActiveRef.current && audioRef.current.getMouthOpen() > 0.03;
-        applyFukkiretaToParams(working, fukFrame, audioLipOverride);
-        if (Math.abs(fukFrame.impulseX) > 0.002 || Math.abs(fukFrame.impulseY) > 0.002) {
-          effectiveExternalForce = {
-            gravityX: effectiveExternalForce?.gravityX ?? 0,
-            gravityY: effectiveExternalForce?.gravityY ?? 0,
-            impulseX: (effectiveExternalForce?.impulseX ?? 0) + fukFrame.impulseX,
-            impulseY: (effectiveExternalForce?.impulseY ?? 0) + fukFrame.impulseY,
-          };
-        }
-      }
-
       if (isPetOpen) {
         uiSyncAccum += dt;
         if (uiSyncAccum >= 0.08) {
@@ -3137,14 +3114,6 @@ export function App() {
     [motionRunnerRef]
   );
 
-  const handleChangeFukkiretaConfig = useCallback(
-    (patch: Partial<FukkiretaConfig>) => {
-      fukkiretaRef.current.setConfig(patch);
-      setFukkiretaConfig(fukkiretaRef.current.getConfig());
-    },
-    [fukkiretaRef]
-  );
-
   const handleChangeNeuroConfig = useCallback(
     (patch: Partial<NeuroLiveConfig>) => {
       neuroLiveRef.current.setConfig(patch);
@@ -3255,8 +3224,6 @@ export function App() {
     physicsRef.current.reset();
     motionRunnerRef.current.stop();
     setActiveMotionId(null);
-    fukkiretaRef.current.setConfig({ enabled: false });
-    setFukkiretaConfig(fukkiretaRef.current.getConfig());
     setActiveExpressionId('default');
     setActiveVowelId('REST');
     // Clear any active fx_* overlay parts and restore default pose arms
@@ -5051,8 +5018,6 @@ export function App() {
                 onSelectPose={handleSelectPose}
                 activeMotionId={activeMotionId}
                 onPlayMotion={handlePlayMotion}
-                fukkiretaConfig={fukkiretaConfig}
-                onChangeFukkiretaConfig={handleChangeFukkiretaConfig}
                 activeVowelId={activeVowelId}
                 onSelectVowel={handleSelectVowel}
                 characterProps={activePack.props}
@@ -5165,8 +5130,6 @@ export function App() {
           onSelectPose={handleSelectPose}
           activeMotionId={activeMotionId}
           onPlayMotion={handlePlayMotion}
-          fukkiretaConfig={fukkiretaConfig}
-          onChangeFukkiretaConfig={handleChangeFukkiretaConfig}
           activeVowelId={activeVowelId}
           onSelectVowel={handleSelectVowel}
           trackingConfig={trackingConfig}

@@ -49,7 +49,6 @@ import {
 import type { CharacterExpressionSpec, CharacterPoseSpec, CharacterPropSpec } from '../characters/types';
 import { resolveExpressionLabel, resolvePoseLabel, resolvePropLabel } from '../characters/registry';
 import { MOTION_CLIPS, resolveMotionClipLabel, type MotionClipSpec } from '../engine/motionClips';
-import type { FukkiretaConfig } from '../engine/fukkiretaDance';
 import type { ActiveNeuroMood, NeuroLiveConfig, NeuroMood } from '../engine/neuroLiveEngine';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
 import { CharacterSwitcher } from './CharacterSwitcher';
@@ -111,8 +110,6 @@ interface MobileStudioChromeProps {
   onSelectPose?: (poseId: string) => void;
   activeMotionId?: MotionClipSpec['id'] | null;
   onPlayMotion?: (clipId: MotionClipSpec['id']) => void;
-  fukkiretaConfig?: FukkiretaConfig;
-  onChangeFukkiretaConfig?: (patch: Partial<FukkiretaConfig>) => void;
   activeVowelId: VowelPreset['id'] | null;
   onSelectVowel: (vowel: VowelPreset) => void;
   // Face tracking
@@ -218,8 +215,6 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
   onSelectPose,
   activeMotionId = null,
   onPlayMotion,
-  fukkiretaConfig,
-  onChangeFukkiretaConfig,
   activeVowelId,
   onSelectVowel,
   trackingConfig,
@@ -760,65 +755,6 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                         );
                       })}
                     </div>
-                    {fukkiretaConfig && onChangeFukkiretaConfig && (
-                      <div className="flex flex-col gap-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          aria-pressed={fukkiretaConfig.enabled}
-                          onClick={() => onChangeFukkiretaConfig({ enabled: !fukkiretaConfig.enabled })}
-                          className="md3-interactive h-9 px-3 rounded-[11px] text-[12px] font-semibold cursor-pointer flex items-center justify-center gap-1.5"
-                          style={{
-                            background: fukkiretaConfig.enabled
-                              ? 'var(--md-sys-color-primary)'
-                              : 'var(--md-sys-color-surface-container)',
-                            color: fukkiretaConfig.enabled
-                              ? 'var(--md-sys-color-on-primary)'
-                              : 'var(--md-sys-color-on-surface)',
-                            border: fukkiretaConfig.enabled
-                              ? '1px solid var(--md-sys-color-primary)'
-                              : '1px solid var(--md-sys-color-outline-variant)',
-                          }}
-                        >
-                          <span className="truncate">{extras.fukkiretaDance}</span>
-                          {fukkiretaConfig.enabled && (
-                            <span
-                              className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0"
-                              style={{ background: '#6EF24C' }}
-                            />
-                          )}
-                        </button>
-                        {fukkiretaConfig.enabled && (
-                          <div
-                            className="rounded-[12px] px-2.5 py-2 flex flex-col gap-1.5"
-                            style={{
-                              background: 'var(--md-sys-color-surface-container)',
-                              border: '1px solid var(--md-sys-color-outline-variant)',
-                            }}
-                          >
-                            <StudioSlider
-                              label={extras.fukkiretaBpm}
-                              value={fukkiretaConfig.bpm}
-                              min={90}
-                              max={180}
-                              step={1}
-                              defaultValue={150}
-                              unit=" BPM"
-                              onChange={(v) => onChangeFukkiretaConfig({ bpm: Math.round(v) })}
-                            />
-                            <StudioSlider
-                              label={extras.fukkiretaIntensity}
-                              value={fukkiretaConfig.intensity}
-                              min={0.25}
-                              max={1.5}
-                              step={0.05}
-                              defaultValue={1.0}
-                              unit="×"
-                              onChange={(v) => onChangeFukkiretaConfig({ intensity: v })}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
                 )}
 

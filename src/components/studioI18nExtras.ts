@@ -51,9 +51,6 @@ export interface StudioExtrasDict {
   posesTitle: string;
   actionsTitle: string;
   angerFxToggle: string;
-  fukkiretaDance: string;
-  fukkiretaBpm: string;
-  fukkiretaIntensity: string;
   aiLiveTitle: string;
   aiLiveLiveliness: string;
   aiLiveMoods: Record<NeuroMood, string>;
@@ -133,9 +130,6 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: '手势姿势',
     actionsTitle: '演出动作',
     angerFxToggle: '青筋特效',
-    fukkiretaDance: 'おちゃめ機能摇摆',
-    fukkiretaBpm: 'BPM',
-    fukkiretaIntensity: '幅度',
     aiLiveTitle: 'AI 自主演出',
     aiLiveLiveliness: '活跃度',
     aiLiveMoods: {
@@ -220,9 +214,6 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: '手勢姿勢',
     actionsTitle: '演出動作',
     angerFxToggle: '青筋特效',
-    fukkiretaDance: 'おちゃめ機能搖擺',
-    fukkiretaBpm: 'BPM',
-    fukkiretaIntensity: '幅度',
     aiLiveTitle: 'AI 自主演出',
     aiLiveLiveliness: '活躍度',
     aiLiveMoods: {
@@ -307,9 +298,6 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: 'Poses',
     actionsTitle: 'Actions',
     angerFxToggle: 'Anger Mark',
-    fukkiretaDance: 'Fukkireta Dance',
-    fukkiretaBpm: 'BPM',
-    fukkiretaIntensity: 'Intensity',
     aiLiveTitle: 'AI Live',
     aiLiveLiveliness: 'Liveliness',
     aiLiveMoods: {
@@ -394,9 +382,6 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: 'ポーズ',
     actionsTitle: 'アクション',
     angerFxToggle: '怒りマーク',
-    fukkiretaDance: 'おちゃめ機能ダンス',
-    fukkiretaBpm: 'BPM',
-    fukkiretaIntensity: '強さ',
     aiLiveTitle: 'AI 自律',
     aiLiveLiveliness: '活発さ',
     aiLiveMoods: {
@@ -481,9 +466,6 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     posesTitle: '포즈',
     actionsTitle: '액션',
     angerFxToggle: '화남 마크',
-    fukkiretaDance: '후키레타 댄스',
-    fukkiretaBpm: 'BPM',
-    fukkiretaIntensity: '강도',
     aiLiveTitle: 'AI 라이브',
     aiLiveLiveliness: '활발함',
     aiLiveMoods: {

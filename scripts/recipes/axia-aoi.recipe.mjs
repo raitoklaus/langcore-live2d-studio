@@ -1993,6 +1993,7 @@ function createDualPackWriter(hdStageDir, liteStageDir, hdPackId, litePackId) {
   function registerPart({
     id, name, nameZh, group, png, pivotPx, meshCols = 8, meshRows = 8,
     clipBy, opacity = 1, visible = true, includeInSanity = true,
+    angleOpacity, zShiftByAngleX,
   }) {
     const { bounds } = cropAndSaveDual(png, id, 2);
     const zIndex = nextZ++;
@@ -2013,6 +2014,8 @@ function createDualPackWriter(hdStageDir, liteStageDir, hdPackId, litePackId) {
       opacity,
     };
     if (clipBy) hdMeta.clipBy = clipBy;
+    if (angleOpacity) hdMeta.angleOpacity = angleOpacity;
+    if (zShiftByAngleX) hdMeta.zShiftByAngleX = zShiftByAngleX;
     hdPartsMeta.push(hdMeta);
 
     const liteMeta = {
@@ -2140,9 +2143,29 @@ try {
   writer.registerPart({ id: 'jacket_torso', name: 'Sailor Cold-Shoulder Blouse', nameZh: '白色水手露肩上衣', group: 'body', png: body.jacketTorso, pivotPx: [432, 540], meshCols: 14, meshRows: 12 });
   writer.registerPart({ id: 'collar_front', name: 'Sailor Collar V-Flap', nameZh: '深蓝水手领片（蓝条纹）', group: 'body', png: body.collarFront, pivotPx: [432, 412], meshCols: 12, meshRows: 8 });
 
-  // Head Base & Ears
-  writer.registerPart({ id: 'ear_R', name: 'Right Ear (Rear Parallax)', nameZh: '右耳（反视差景深）', group: 'head', png: earR, pivotPx: [344, 266], meshCols: 4, meshRows: 4 });
-  writer.registerPart({ id: 'ear_L', name: 'Left Ear (Rear Parallax)', nameZh: '左耳（反视差景深）', group: 'head', png: earL, pivotPx: [520, 266], meshCols: 4, meshRows: 4 });
+  // Head Base & Ears (angle-driven far-ear fade for clean 9-axis turns)
+  writer.registerPart({
+    id: 'ear_R',
+    name: 'Right Ear (Rear Parallax)',
+    nameZh: '右耳（反视差景深）',
+    group: 'head',
+    png: earR,
+    pivotPx: [344, 266],
+    meshCols: 4,
+    meshRows: 4,
+    angleOpacity: { x: { minOpacity: 0.15, maxOpacity: 1, fadeInStart: -29, fadeInEnd: -16 } },
+  });
+  writer.registerPart({
+    id: 'ear_L',
+    name: 'Left Ear (Rear Parallax)',
+    nameZh: '左耳（反视差景深）',
+    group: 'head',
+    png: earL,
+    pivotPx: [520, 266],
+    meshCols: 4,
+    meshRows: 4,
+    angleOpacity: { x: { minOpacity: 0.15, maxOpacity: 1, fadeOutStart: 16, fadeOutEnd: 29 } },
+  });
   writer.registerPart({ id: 'face_base', name: 'Earless Face (4x4 Bezier)', nameZh: '无耳脸部底模（四阶贝塞尔）', group: 'head', png: faceClean, pivotPx: HEAD_PIVOT, meshCols: 14, meshRows: 14 });
   writer.registerPart({ id: 'nose', name: 'Nose (+2.5D Parallax)', nameZh: '鼻尖（高景深视差）', group: 'face', png: nose, pivotPx: [431, 266], meshCols: 4, meshRows: 4 });
   if (fxBlush) {
@@ -2240,8 +2263,28 @@ try {
   }
 
   // Unified Continuous High-Density Side Bob Hair & Bangs (zero split seams when swaying!) + Independent Clips & Ahoge
-  writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair', nameZh: '右侧鬓发（连体网格）', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 12, meshRows: 18 });
-  writer.registerPart({ id: 'hair_side_L', name: 'Left Side Bob Hair', nameZh: '左侧鬓发（连体网格）', group: 'hair', png: hair.sideL, pivotPx: [524, 172], meshCols: 12, meshRows: 18 });
+  writer.registerPart({
+    id: 'hair_side_R',
+    name: 'Right Side Bob Hair',
+    nameZh: '右侧鬓发（连体网格）',
+    group: 'hair',
+    png: hair.sideR,
+    pivotPx: [340, 172],
+    meshCols: 12,
+    meshRows: 18,
+    zShiftByAngleX: { neg: -2, pos: 2, threshold: 14 },
+  });
+  writer.registerPart({
+    id: 'hair_side_L',
+    name: 'Left Side Bob Hair',
+    nameZh: '左侧鬓发（连体网格）',
+    group: 'hair',
+    png: hair.sideL,
+    pivotPx: [524, 172],
+    meshCols: 12,
+    meshRows: 18,
+    zShiftByAngleX: { neg: 2, pos: -2, threshold: 14 },
+  });
   writer.registerPart({ id: 'hair_bangs', name: 'Front Bangs & Crown', nameZh: '前刘海与顶发（连体网格）', group: 'hair', png: hair.bangsC, pivotPx: [432, 128], meshCols: 18, meshRows: 14 });
   writer.registerPart({ id: 'hairclip_top', name: 'Upper Blue Hair Clip', nameZh: '上枚蔚蓝发卡', group: 'accessory', png: hair.clipTop, pivotPx: [362, 170], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'hairclip_bot', name: 'Lower Blue Hair Clip', nameZh: '下枚蔚蓝发卡', group: 'accessory', png: hair.clipBot, pivotPx: [360, 185], meshCols: 4, meshRows: 4 });
@@ -2257,6 +2300,18 @@ try {
 
   writer.writeAvatar(buildPortraitAvatar(master));
 
+  // 9-axis head perspective micro-keyforms for twin blue hairclips (complements 3D faceTurn projection)
+  const makeUniformGrid = (dx, dy) => ({
+    dx: new Array(16).fill(dx),
+    dy: new Array(16).fill(dy),
+  });
+  const clip9AxisGrid = {
+    left: makeUniformGrid(-4, 1.5),
+    right: makeUniformGrid(5, -1),
+    up: makeUniformGrid(0, -4.5),
+    down: makeUniformGrid(0, 4.5),
+  };
+
   const sharedAnchors = {
     headPivot: HEAD_PIVOT,
     neckPivot: NECK_PIVOT,
@@ -2270,6 +2325,16 @@ try {
       right: [384, 520],
       radius: [48, 52],
       amount: 0.65,
+    },
+    faceTurn: { chinHeight: 1.132 },
+    head9Axis: {
+      version: 1,
+      parallaxScale: 1,
+      groups: {},
+      parts: {
+        hairclip_top: clip9AxisGrid,
+        hairclip_bot: clip9AxisGrid,
+      },
     },
   };
 

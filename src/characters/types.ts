@@ -176,6 +176,10 @@ export interface ParsedRigManifest {
   readonly faceTurn?: {
     readonly chinHeight: number;
     readonly neckJoin?: readonly [number, number];
+    /** Optional yaw scale in [0.5, 1.2] (default 1.0) to calibrate 3D head turn for rounder anime faces. */
+    readonly turnScale?: number;
+    /** Optional hair projection mode: 'reference' (LangCore/DeepSeek tables, default) or 'dome' (3D ellipsoidal bob dome). */
+    readonly hairMode?: 'reference' | 'dome';
   };
   readonly schema: 2;
   readonly packId: CharacterId;

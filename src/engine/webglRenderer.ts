@@ -347,6 +347,7 @@ class SkullSurface {
   private cosY = 1;
   private yaw = 0;
   private pitch = 0;
+  private hairMode: 'reference' | 'dome' = 'reference';
   private du = 0;
   private dv = 0;
   profile: FaceProfile | null = null;
@@ -436,11 +437,14 @@ class SkullSurface {
     this.mouth = Math.max(0.35, ((m.mouthCenter[1]-this.cy)*this.c -
         (m.mouthCenter[0]-this.cx)*this.s)/span);
     this.eyeAngle = angle;
-    this.yaw = yaw;
+    const turnScale = m.faceTurn?.turnScale ?? 1;
+    this.hairMode = m.faceTurn?.hairMode ?? 'reference';
+    const scaledYaw = yaw * turnScale;
+    this.yaw = scaledYaw;
     this.pitch = pitch;
     const lift = pitch * 0.295;
-    const turn = Math.min(1, Math.abs(yaw));
-    this.sinX = Math.sin(TURN_RAD) * Math.sign(yaw) * turn;
+    const turn = Math.min(1, Math.abs(scaledYaw));
+    this.sinX = Math.sin(TURN_RAD) * Math.sign(scaledYaw) * turn;
     this.cosX = 1 - (1 - TURN_SQUEEZE) * turn;
     this.sinY = Math.sin(lift);
     this.cosY = Math.cos(lift);
@@ -523,6 +527,55 @@ class SkullSurface {
     this.yaw = yaw;
   }
 
+  private evalHairOffset(kind: HairKind, u: number, v: number, anchored: boolean): void {
+    if (this.hairMode !== 'dome') {
+      // Offsets are measured on the canvas; the neck has already carried the head. An anchored
+      // part stands on the edge of the crown: its band runs down the side of the head, so
+      // turning it with the middle of the crown would swing that band out past the fringe.
+      hairKeyformOffset(HAIR_KEYFORMS[kind], u, v, this.yaw, this.pitch, this.hair, anchored);
+      this.hair.du -= this.neckU;
+      this.hair.dv -= this.neckV;
+      return;
+    }
+    // Unified 3D ellipsoidal dome for bob/short hair rigs: all layers converge to one shared
+    // crown cap at the top of the head so bangs, side bob, back hair, and ahoge rotate
+    // smoothly in 3D across all 9 head angles with zero crown step and zero inward cheek pull.
+    const side = Math.min(1.6, Math.abs(u));
+    const crownBlend = this.smooth((-0.85 - v) / 0.85);
+    const crownZ = 0.16;
+    const crownFlatten = 0.22;
+    let z: number;
+    let flatten: number;
+    if (kind === 'bangs') {
+      const zFront = Math.max(0.16, 0.86 - 0.42 * side * side);
+      const rim = this.smooth((side - 0.50) / 0.65);
+      const flatFront = 0.56 - 0.34 * rim;
+      z = zFront + (crownZ - zFront) * crownBlend;
+      flatten = flatFront + (crownFlatten - flatFront) * crownBlend;
+    } else if (kind === 'side') {
+      const zSide = Math.max(0.06, 0.36 - 0.14 * side * side);
+      const flatSide = 0.16;
+      z = zSide + (crownZ - zSide) * crownBlend;
+      flatten = flatSide + (crownFlatten - flatSide) * crownBlend;
+    } else if (kind === 'back') {
+      // Wide, continuous spherical falloff from crown down to nape prevents any upper-temple
+      // shoulder bulge on diagonal pitch+yaw poses while preserving 3D back-hair parallax.
+      const backCrown = this.smooth((-0.10 - v) / 1.75);
+      const zBack = -0.18;
+      const flatBack = 0.16;
+      z = zBack + (crownZ - zBack) * backCrown;
+      flatten = flatBack + (crownFlatten - flatBack) * backCrown;
+    } else {
+      z = 0.22 + (crownZ - 0.22) * crownBlend;
+      flatten = 0.24 + (crownFlatten - 0.24) * crownBlend;
+    }
+    const h = v + 0.34;
+    const dz = z * this.cosY + h * this.sinY * 0.24;
+    const tilt = -this.sinX * (TILT_UP * Math.max(0, this.sinY) + TILT_DOWN * Math.max(0, -this.sinY));
+    this.hair.du = u * (this.cosX - 1) * flatten + dz * this.sinX + this.pivotU;
+    this.hair.dv = h * (this.cosY - 1) * 0.65 - z * this.sinY + tilt * u * 0.74;
+  }
+
   private offset(u: number, v: number, role: PartRole, feature: boolean): void {
     const kind = hairKindOf(role);
     if (kind) {
@@ -531,12 +584,9 @@ class SkullSurface {
         u = this.anchorU;
         v = this.anchorV;
       }
-      // Offsets are measured on the canvas; the neck has already carried the head. An anchored
-      // part stands on the edge of the crown: its band runs down the side of the head, so
-      // turning it with the middle of the crown would swing that band out past the fringe.
-      hairKeyformOffset(HAIR_KEYFORMS[kind], u, v, this.yaw, this.pitch, this.hair, anchored);
-      this.du = this.hair.du - this.neckU;
-      this.dv = this.hair.dv - this.neckV;
+      this.evalHairOffset(kind, u, v, anchored);
+      this.du = this.hair.du;
+      this.dv = this.hair.dv;
       return;
     }
     const cap = 1-this.smooth((v+1.0)/0.85);
@@ -641,9 +691,9 @@ class SkullSurface {
       // so it never shows past the crown.
       const under = this.smooth((-0.95 - v)/0.65);
       if (under > 0) {
-        hairKeyformOffset(HAIR_KEYFORMS.bangs, u, v, this.yaw, this.pitch, this.hair);
-        du += (this.hair.du - this.neckU - du)*under;
-        dv += (this.hair.dv - this.neckV - dv)*under;
+        this.evalHairOffset('bangs', u, v, false);
+        du += (this.hair.du - du)*under;
+        dv += (this.hair.dv - dv)*under;
       }
     }
     this.du = du;
@@ -2820,8 +2870,9 @@ export class Live2DWebGLRenderer {
     this.skull.prepare(manifest, this.poseSpan, skullAx, skullAy);
     this.skull.profile = this.faceProfileFor(manifest);
     this.shoulderLift = this.poseSpan * 0.06 * this.fAy * (1 - 0.65 * Math.min(1, Math.abs(this.fBy)));
+    const skullTurnScale = manifest.faceTurn?.turnScale ?? 1;
     // The face slides toward the turn on its own; the shoulders stay where they are.
-    this.skull.pivotU = this.poseSpan ? 0.075 * skullAx : 0;
+    this.skull.pivotU = this.poseSpan ? 0.075 * skullAx * skullTurnScale : 0;
     this.shoulderSlope = this.fAzRad * 0.135 * (1 - Math.min(1, Math.abs(this.fBzRad) * 4));
 
     // 1. Live Neck Base & Body Roll
@@ -4519,7 +4570,7 @@ export class Live2DWebGLRenderer {
       const b = part.meta.bounds, unit = this.poseSpan;
       gl.uniform2f(
         this.uHeadAngles,
-        this.fAx * this.fHead9AxisParallaxScale,
+        this.fAx * this.fHead9AxisParallaxScale * (this.manifest.faceTurn?.turnScale ?? 1),
         this.fAy * this.fHead9AxisParallaxScale
       );
       gl.uniform3f(this.uFaceAxis,b.w/unit,b.h/unit,this.skull.eyeAngle);

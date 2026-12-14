@@ -831,3 +831,35 @@ test('all bundled character rigs parse cleanly with head9Axis fallback preserved
     assert.equal(typeof parsed.capabilities.head9Axis, 'boolean');
   }
 });
+
+test('parseRigManifest parses optional faceTurn.turnScale and faceTurn.hairMode safely', () => {
+  const withDome = parseRigManifest(
+    sampleRig({
+      faceTurn: { chinHeight: 1.132, turnScale: 0.76, hairMode: 'dome' },
+    }),
+    'test-faceturn-dome'
+  );
+  assert.deepEqual(withDome.faceTurn, {
+    chinHeight: 1.132,
+    neckJoin: undefined,
+    turnScale: 0.76,
+    hairMode: 'dome',
+  });
+
+  // Omitted optional fields stay undefined so reference rigs remain bit-identical.
+  const plain = parseRigManifest(
+    sampleRig({ faceTurn: { chinHeight: 1.05 } }),
+    'test-faceturn-plain'
+  );
+  assert.equal(plain.faceTurn?.chinHeight, 1.05);
+  assert.equal(plain.faceTurn?.turnScale, undefined);
+  assert.equal(plain.faceTurn?.hairMode, undefined);
+
+  // Out-of-range turnScale or unknown hairMode are safely ignored without breaking parse.
+  const clamped = parseRigManifest(
+    sampleRig({ faceTurn: { chinHeight: 1.05, turnScale: 99, hairMode: 'bogus' } }),
+    'test-faceturn-invalid-opts'
+  );
+  assert.equal(clamped.faceTurn?.turnScale, undefined);
+  assert.equal(clamped.faceTurn?.hairMode, undefined);
+});

@@ -669,6 +669,15 @@ export function parseRigManifest(
         neckJoin: raw.faceTurn.neckJoin === undefined
           ? undefined
           : asPair(raw.faceTurn.neckJoin, 'faceTurn.neckJoin'),
+        ...(typeof raw.faceTurn.turnScale === 'number' &&
+          Number.isFinite(raw.faceTurn.turnScale) &&
+          raw.faceTurn.turnScale >= 0.5 &&
+          raw.faceTurn.turnScale <= 1.2
+          ? { turnScale: raw.faceTurn.turnScale }
+          : {}),
+        ...(raw.faceTurn.hairMode === 'reference' || raw.faceTurn.hairMode === 'dome'
+          ? { hairMode: raw.faceTurn.hairMode as 'reference' | 'dome' }
+          : {}),
       }
     : undefined;
 

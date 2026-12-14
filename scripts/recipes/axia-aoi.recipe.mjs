@@ -2310,9 +2310,10 @@ try {
 
   writer.writeAvatar(buildPortraitAvatar(master));
 
-  // Clean, Axia-native 9-axis head deformation (gentle 3/4 cheek & jaw turn without smushing her round face
-  // or pulling her bob hair inward like LangCore's long-hair faceTurn tables).
-  const makeGrid = (dx, dy) => ({ dx, dy });
+  // Full 9-axis 3D head projection calibrated for Axia Aoi's round anime face & bob dome:
+  // - chinHeight: 1.132 (measured from face_base alpha chin)
+  // - turnScale: 0.76 (authentic 30° 3/4 turn without over-squashing her far eye)
+  // - hairMode: 'dome' (unified 3D bob dome so bangs, hairclips, side bob, and back hair rotate seamlessly across all 9 angles)
   const sharedAnchors = {
     headPivot: HEAD_PIVOT,
     neckPivot: NECK_PIVOT,
@@ -2327,31 +2328,10 @@ try {
       radius: [48, 52],
       amount: 0.65,
     },
-    head9Axis: {
-      version: 1,
-      parallaxScale: 1,
-      groups: {},
-      parts: {
-        face_base: {
-          // Subtle 3/4 jawline/cheek turn (±4px) — keeps Axia's round face cute & un-smushed
-          left: makeGrid(
-            [0, 0, 0, 0, -2, -1, 0, -2, -3, -2, -1, -4, -2, -4, -3, -2],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, -1, -1]
-          ),
-          right: makeGrid(
-            [0, 0, 0, 0, 2, 0, 1, 2, 4, 1, 2, 3, 2, 3, 4, 2],
-            [0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, -1, -1, 0, 0]
-          ),
-          up: makeGrid(
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [-2, -2, -2, -2, -2, -2, -2, -2, -1, -1, -1, -1, 1, 2, 2, 1]
-          ),
-          down: makeGrid(
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, -1],
-            [2, 2, 2, 2, 1, 1, 1, 1, 0, 1, 1, 0, -1, -2, -2, -1]
-          ),
-        },
-      },
+    faceTurn: {
+      chinHeight: 1.132,
+      turnScale: 0.76,
+      hairMode: 'dome',
     },
   };
 

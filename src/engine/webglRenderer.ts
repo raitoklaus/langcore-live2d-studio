@@ -209,6 +209,7 @@ const CAT_EAR_SEAT = 0.5;
 function hairKindOf(role: PartRole): HairKind | null {
   switch (role) {
     case PartRole.HAIR_BANGS:
+    case PartRole.HAIR_CLIP:
     case PartRole.CAT_EAR: return 'bangs';
     case PartRole.HAIR_SIDE: return 'side';
     case PartRole.BACK_HAIR_WARP:
@@ -4249,15 +4250,15 @@ export class Live2DWebGLRenderer {
         }
         case PartRole.HAIR_CLIP: {
           const clipGv = anchors.hasBangsBounds
-            ? Math.max(0, Math.min(1, (rootY - anchors.bangsTopY) / anchors.bangsH))
+            ? Math.max(0, Math.min(1, (by0 - anchors.bangsTopY) / anchors.bangsH))
             : 0.25;
           const clipTipW = Math.pow(Math.max(0, (clipGv - 0.18) / 0.82), 1.65);
-          x += p.ParamHairFront * 15 * clipTipW;
-          y -= Math.abs(p.ParamHairFront) * 2.8 * clipTipW - p.ParamCatEarBounce * 1.2;
+          x += p.ParamHairFront * 15 * clipTipW * (this.skull.active ? this.skull.strandWeight(bx0, by0) : 1);
+          y -= Math.abs(p.ParamHairFront) * 2.8 * clipTipW;
           this.applyHairTransformInPlace(
             x,
             y,
-            hairRootWeight(anchors.hairRoots, rootY, clipGv),
+            hairRootWeight(anchors.hairRoots, by0, clipGv),
             0.88,
             0.82,
             0.05

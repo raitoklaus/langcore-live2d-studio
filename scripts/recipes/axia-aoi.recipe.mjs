@@ -2280,18 +2280,6 @@ try {
 
   writer.writeAvatar(buildPortraitAvatar(master));
 
-  // 9-axis head perspective micro-keyforms for twin blue hairclips (complements 3D faceTurn projection)
-  const makeUniformGrid = (dx, dy) => ({
-    dx: new Array(16).fill(dx),
-    dy: new Array(16).fill(dy),
-  });
-  const clip9AxisGrid = {
-    left: makeUniformGrid(-4, 1.5),
-    right: makeUniformGrid(5, -1),
-    up: makeUniformGrid(0, -4.5),
-    down: makeUniformGrid(0, 4.5),
-  };
-
   const sharedAnchors = {
     headPivot: HEAD_PIVOT,
     neckPivot: NECK_PIVOT,
@@ -2307,15 +2295,6 @@ try {
       amount: 0.65,
     },
     faceTurn: { chinHeight: 1.132 },
-    head9Axis: {
-      version: 1,
-      parallaxScale: 1,
-      groups: {},
-      parts: {
-        hairclip_top: clip9AxisGrid,
-        hairclip_bot: clip9AxisGrid,
-      },
-    },
   };
 
   const { hdRig, liteRig, hdPngBytes, litePngBytes } = writer.commit(

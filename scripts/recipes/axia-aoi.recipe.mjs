@@ -2310,8 +2310,8 @@ try {
 
   writer.writeAvatar(buildPortraitAvatar(master));
 
-  // Calibrated 9-axis bob-hair volume grids so side bob hair & crown stay full and rounded on ±30° yaw
-  // instead of pulling inward relative to back_hair under faceTurn.
+  // Measured 9-axis bob-hair volume grids countering faceTurn's long-hair keyform pull (-26px on side bob,
+  // +39px inward pinch on far back_hair, +30px crown/back_hair separation) so Axia's rounded bob stays unified on ±30° yaw.
   const makeBobGrid = (colDx, rowWeights) => {
     const dx = [];
     const dy = new Array(16).fill(0);
@@ -2322,8 +2322,9 @@ try {
     }
     return { dx, dy };
   };
-  const bobRowW = [0.25, 0.75, 1.0, 0.95];
-  const crownRowW = [0.65, 1.0, 0.65, 0.2];
+  const bobRowW = [0.35, 0.8, 1.0, 1.0];
+  const crownRowW = [0.85, 1.0, 0.55, 0.15];
+  const backRowW = [0.7, 0.9, 1.0, 1.0];
 
   const sharedAnchors = {
     headPivot: HEAD_PIVOT,
@@ -2345,17 +2346,21 @@ try {
       parallaxScale: 1,
       groups: {},
       parts: {
+        back_hair: {
+          left: makeBobGrid([-20, -14, -12, -14], backRowW),
+          right: makeBobGrid([14, 12, 14, 20], backRowW),
+        },
         hair_side_R: {
-          left: makeBobGrid([-12, -9, -5, -2], bobRowW),
-          right: makeBobGrid([-11, -8, -4, -1], bobRowW),
+          left: makeBobGrid([-18, -14, -8, -4], bobRowW),
+          right: makeBobGrid([-22, -18, -12, -6], bobRowW),
         },
         hair_side_L: {
-          left: makeBobGrid([1, 4, 8, 11], bobRowW),
-          right: makeBobGrid([2, 5, 9, 12], bobRowW),
+          left: makeBobGrid([6, 12, 18, 22], bobRowW),
+          right: makeBobGrid([4, 8, 14, 18], bobRowW),
         },
         hair_bangs: {
-          left: makeBobGrid([0, 1, 4, 8], crownRowW),
-          right: makeBobGrid([-8, -4, -1, 0], crownRowW),
+          left: makeBobGrid([-2, 2, 10, 16], crownRowW),
+          right: makeBobGrid([-16, -10, -2, 2], crownRowW),
         },
       },
     },

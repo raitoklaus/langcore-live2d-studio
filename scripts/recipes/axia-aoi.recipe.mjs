@@ -2310,6 +2310,21 @@ try {
 
   writer.writeAvatar(buildPortraitAvatar(master));
 
+  // Calibrated 9-axis bob-hair volume grids so side bob hair & crown stay full and rounded on ±30° yaw
+  // instead of pulling inward relative to back_hair under faceTurn.
+  const makeBobGrid = (colDx, rowWeights) => {
+    const dx = [];
+    const dy = new Array(16).fill(0);
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        dx.push(Number((colDx[c] * rowWeights[r]).toFixed(2)));
+      }
+    }
+    return { dx, dy };
+  };
+  const bobRowW = [0.25, 0.75, 1.0, 0.95];
+  const crownRowW = [0.65, 1.0, 0.65, 0.2];
+
   const sharedAnchors = {
     headPivot: HEAD_PIVOT,
     neckPivot: NECK_PIVOT,
@@ -2325,6 +2340,25 @@ try {
       amount: 0.65,
     },
     faceTurn: { chinHeight: 1.132 },
+    head9Axis: {
+      version: 1,
+      parallaxScale: 1,
+      groups: {},
+      parts: {
+        hair_side_R: {
+          left: makeBobGrid([-12, -9, -5, -2], bobRowW),
+          right: makeBobGrid([-11, -8, -4, -1], bobRowW),
+        },
+        hair_side_L: {
+          left: makeBobGrid([1, 4, 8, 11], bobRowW),
+          right: makeBobGrid([2, 5, 9, 12], bobRowW),
+        },
+        hair_bangs: {
+          left: makeBobGrid([0, 1, 4, 8], crownRowW),
+          right: makeBobGrid([-8, -4, -1, 0], crownRowW),
+        },
+      },
+    },
   };
 
   const { hdRig, liteRig, hdPngBytes, litePngBytes } = writer.commit(

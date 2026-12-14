@@ -2322,8 +2322,8 @@ try {
     }
     return { dx, dy };
   };
-  const bobRowW = [0.35, 0.8, 1.0, 1.0];
-  const crownRowW = [0.85, 1.0, 0.55, 0.15];
+  const bobRowW = [0.45, 0.85, 1.0, 1.0];
+  const crownRowW = [0.85, 1.0, 0.85, 0.7];
   const backRowW = [0.7, 0.9, 1.0, 1.0];
 
   const sharedAnchors = {
@@ -2351,16 +2351,18 @@ try {
           right: makeBobGrid([14, 12, 14, 20], backRowW),
         },
         hair_side_R: {
-          left: makeBobGrid([-18, -14, -8, -4], bobRowW),
-          right: makeBobGrid([-22, -18, -12, -6], bobRowW),
+          // Uniform outward counter-shift across ALL columns (including inner cheek edge c=2,3)
+          // so side bob frames the face cleanly instead of pulling inward into the cheek/eye!
+          left: makeBobGrid([-18, -16, -14, -12], bobRowW),
+          right: makeBobGrid([-24, -22, -20, -18], bobRowW),
         },
         hair_side_L: {
-          left: makeBobGrid([6, 12, 18, 22], bobRowW),
-          right: makeBobGrid([4, 8, 14, 18], bobRowW),
+          left: makeBobGrid([18, 20, 22, 24], bobRowW),
+          right: makeBobGrid([12, 14, 16, 18], bobRowW),
         },
         hair_bangs: {
-          left: makeBobGrid([-2, 2, 10, 16], crownRowW),
-          right: makeBobGrid([-16, -10, -2, 2], crownRowW),
+          left: makeBobGrid([-4, 2, 10, 16], crownRowW),
+          right: makeBobGrid([-16, -10, -2, 4], crownRowW),
         },
       },
     },

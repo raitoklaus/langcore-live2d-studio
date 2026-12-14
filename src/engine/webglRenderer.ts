@@ -455,6 +455,10 @@ class SkullSurface {
     return t*t*(3-2*t);
   }
 
+  isDomeHair(): boolean {
+    return this.active && this.hairMode === 'dome';
+  }
+
   strandWeight(x: number, y: number): number {
     return this.smooth(((-(x-this.cx)*this.s+(y-this.cy)*this.c)/this.size + 0.55) / 1.4);
   }
@@ -537,43 +541,44 @@ class SkullSurface {
       this.hair.dv -= this.neckV;
       return;
     }
-    // Unified 3D ellipsoidal dome for bob/short hair rigs: all layers converge to one shared
-    // crown cap at the top of the head so bangs, side bob, back hair, and ahoge rotate
-    // smoothly in 3D across all 9 head angles with zero crown step and zero inward cheek pull.
-    const side = Math.min(1.6, Math.abs(u));
-    const crownBlend = this.smooth((-0.85 - v) / 0.85);
-    const crownZ = 0.16;
-    const crownFlatten = 0.22;
-    let z: number;
-    let flatten: number;
+    // True 3D spherical-dome projection for bob/short hair rigs:
+    // Depth z follows sqrt(1 - (r/R)^2) on the upper skull hemisphere (and cylinder below
+    // the equator), vanishing smoothly to 0 along the entire outer silhouette and crown rim.
+    // Diagonal pitch+yaw uses a rigid 2D rotation around the skull center (never pure vertical
+    // shear dv += tilt*u), keeping the bob silhouette 100% round with zero top-back denting,
+    // zero strand bending, and zero inward cheek pull across all 9 head angles.
+    const hc = -0.53;
+    const R = 1.60;
+    const h = v - hc;
+    const hTop = Math.min(0, h);
+    const rNorm = Math.min(1, Math.hypot(u, hTop) / R);
+    const sphereDepth = Math.sqrt(Math.max(0, 1 - rNorm * rNorm));
+    let z = 0;
+    let flatten = 0;
     if (kind === 'bangs') {
-      const zFront = Math.max(0.16, 0.86 - 0.42 * side * side);
-      const rim = this.smooth((side - 0.50) / 0.65);
-      const flatFront = 0.56 - 0.34 * rim;
-      z = zFront + (crownZ - zFront) * crownBlend;
-      flatten = flatFront + (crownFlatten - flatFront) * crownBlend;
+      z = 0.86 * sphereDepth;
+      flatten = 0.56 * sphereDepth * sphereDepth;
     } else if (kind === 'side') {
-      const zSide = Math.max(0.06, 0.36 - 0.14 * side * side);
-      const flatSide = 0.16;
-      z = zSide + (crownZ - zSide) * crownBlend;
-      flatten = flatSide + (crownFlatten - flatSide) * crownBlend;
+      z = 0.28 * sphereDepth;
+      flatten = 0.12 * sphereDepth;
     } else if (kind === 'back') {
-      // Wide, continuous spherical falloff from crown down to nape prevents any upper-temple
-      // shoulder bulge on diagonal pitch+yaw poses while preserving 3D back-hair parallax.
-      const backCrown = this.smooth((-0.10 - v) / 1.75);
-      const zBack = -0.18;
-      const flatBack = 0.16;
-      z = zBack + (crownZ - zBack) * backCrown;
-      flatten = flatBack + (crownFlatten - flatBack) * backCrown;
+      const lower = this.smooth((v + 0.85) / 0.90);
+      z = -0.24 * sphereDepth * lower;
+      flatten = 0.08 * sphereDepth;
     } else {
-      z = 0.22 + (crownZ - 0.22) * crownBlend;
-      flatten = 0.24 + (crownFlatten - 0.24) * crownBlend;
+      z = 0.14 * sphereDepth;
+      flatten = 0.10 * sphereDepth;
     }
-    const h = v + 0.34;
-    const dz = z * this.cosY + h * this.sinY * 0.24;
+    const shiftU = u * (this.cosX - 1) * flatten + z * this.cosY * this.sinX + this.pivotU;
+    const shiftV = h * (this.cosY - 1) * 0.25 * sphereDepth - z * this.sinY;
     const tilt = -this.sinX * (TILT_UP * Math.max(0, this.sinY) + TILT_DOWN * Math.max(0, -this.sinY));
-    this.hair.du = u * (this.cosX - 1) * flatten + dz * this.sinX + this.pivotU;
-    this.hair.dv = h * (this.cosY - 1) * 0.65 - z * this.sinY + tilt * u * 0.74;
+    const roll = tilt * 0.38;
+    const cR = Math.cos(roll);
+    const sR = Math.sin(roll);
+    const u1 = u + shiftU;
+    const h1 = h + shiftV;
+    this.hair.du = (u1 * cR - h1 * sR) - u;
+    this.hair.dv = (u1 * sR + h1 * cR) + hc - v;
   }
 
   private offset(u: number, v: number, role: PartRole, feature: boolean): void {
@@ -3661,8 +3666,9 @@ export class Live2DWebGLRenderer {
         }
         case PartRole.BACK_HAIR_WARP: {
           evalCubicWarpDeltaInto(u, v, this.backHairWarpDx, this.backHairWarpDy, this.warpOut);
-          x += this.warpOut[0];
-          y += this.warpOut[1];
+          const bobBackScale = this.skull.isDomeHair() ? 0.48 : 1;
+          x += this.warpOut[0] * bobBackScale;
+          y += this.warpOut[1] * bobBackScale;
           if (this.skull.active) {
             const free = 1 - (1-this.skull.strandWeight(bx0, by0)) * Math.min(1, 4*(Math.abs(p.ParamHairBack1)+Math.abs(p.ParamHairBack2)));
             x = bx0 + (x - bx0) * free;
@@ -4271,12 +4277,13 @@ export class Live2DWebGLRenderer {
           const midW = Math.sin(gv * Math.PI * 0.85);
           const tipW = Math.pow(gv, 1.75);
           const asym = (isLeftPart ? 1.05 : 0.95) * (1 + strandLag * 0.35);
-          const swayX = (p.ParamHairSide1 * 15 * midW + p.ParamHairSide2 * 30 * tipW) * asym;
-          const liftY = -Math.abs(p.ParamHairSide2) * 6.0 * tipW;
+          const bobSideScale = this.skull.isDomeHair() ? 0.42 : 1;
+          const swayX = (p.ParamHairSide1 * 15 * midW + p.ParamHairSide2 * 30 * tipW) * asym * bobSideScale;
+          const liftY = -Math.abs(p.ParamHairSide2) * 6.0 * tipW * bobSideScale;
           const free = this.skull.active ? this.skull.strandWeight(bx0, by0) : 1;
           x += swayX * free;
           y += liftY * free;
-          this.rotate2DInPlace(x, y, sideParentRootX, sideParentRootY, -p.ParamHairSide1 * 0.05 * free);
+          this.rotate2DInPlace(x, y, sideParentRootX, sideParentRootY, -p.ParamHairSide1 * 0.05 * free * bobSideScale);
           const sideSign = isLeftPart ? 1 : -1;
           const parallaxX = 0.76 + axParallax * sideSign * 0.12;
           const rootWeight = hairRootWeight(anchors.hairRoots, by0, hasSideParent ? gv : 0);

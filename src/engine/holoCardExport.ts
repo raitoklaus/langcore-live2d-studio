@@ -71,7 +71,9 @@ export function buildStandaloneHoloCardHtml(payload: StandaloneHoloCardPayload):
   const displayMode: 'flat' | 'slab' =
     payload.displayMode ?? (rawThickness > 0 ? 'slab' : 'flat');
   const thickness = displayMode === 'slab' ? Math.max(8, rawThickness) : rawThickness;
-  const transparentAcrylic = payload.transparentAcrylic ?? displayMode === 'slab';
+  const transparentAcrylic =
+    payload.transparentAcrylic ??
+    (displayMode === 'slab' && !payload.backgroundDataUrl && !payload.backDataUrl);
   const contourGlow = clampFinite(payload.contourGlow, 0, 3, 0.45);
   const foilPower = clampFinite(payload.foilPower, 0, 1.5, 1.0);
 
@@ -95,6 +97,14 @@ export function buildStandaloneHoloCardHtml(payload: StandaloneHoloCardPayload):
   });
 
   const initialSlabPx = displayMode === 'slab' ? Math.round(thickness) : 0;
+  const initialBackdropZ =
+    displayMode === 'slab'
+      ? (-initialSlabPx * 0.5 + Math.min(2, initialSlabPx * 0.08)).toFixed(2)
+      : '0';
+  const initialCardClass =
+    displayMode === 'slab'
+      ? `card slab-mode ${transparentAcrylic ? 'slab-clear' : 'slab-opaque'}`
+      : 'card';
 
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(payload.locale ?? 'en')}">
@@ -113,7 +123,17 @@ html,body{margin:0;width:100%;height:100%;background:#101219;color:#dfe6ee;font-
 .face{position:absolute;inset:0;border-radius:4.5%/3.2%;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .char-plane{transform:translateZ(0.25px);overflow:visible;background:transparent;box-shadow:0 0 0 1px #ffffff16,0 30px 65px #000b}
 .char-plane canvas{position:absolute;width:160%;height:160%;max-width:none;left:-30%;top:-30%;pointer-events:none}
-.front-glass{display:none;pointer-events:none;border-radius:4px;transform:translateZ(calc(var(--slab,28px)/2));background:linear-gradient(140deg,#ffffff14,#bae6fd04 52%,#e0f2fe12);box-shadow:inset 0 0 0 1.5px #f0faff94,inset 0 1px 20px #c8eeff29,inset 0 -1px 16px #ffffff1f}
+.front-glass{display:none;pointer-events:none;border-radius:4px;overflow:hidden;transform:translateZ(calc(var(--slab,28px)/2));background:linear-gradient(140deg,#ffffff14,#bae6fd04 52%,#e0f2fe12);box-shadow:inset 0 0 0 1.5px #f0faff94,inset 0 1px 20px #c8eeff29,inset 0 -1px 16px #ffffff1f}
+.front-ui{width:100%;height:100%;object-fit:fill;display:block}
+.slab-interior{display:none;position:absolute;inset:0;pointer-events:none;transform-style:preserve-3d}
+.slab-backdrop{position:absolute;inset:2px;border-radius:2px;overflow:hidden;pointer-events:none;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(var(--backdrop-z,-12px));background:radial-gradient(circle at 50% 44%,#131d47,#080c1f 78%);box-shadow:0 36px 76px #000b}
+.slab-backdrop::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 28px #0000008f}
+.slab-backdrop-img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.06)}
+.chamber{position:absolute;pointer-events:none;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.chamber-l{left:2px;top:2px;width:calc(var(--slab,28px) - 2px);height:calc(100% - 4px);transform:translateX(-50%) rotateY(90deg);background:linear-gradient(90deg,#1f2a4c,#0e1630 56%,#070b1a);box-shadow:inset 1px 0 6px #7dd3fc40}
+.chamber-r{left:calc(100% - 2px);top:2px;width:calc(var(--slab,28px) - 2px);height:calc(100% - 4px);transform:translateX(-50%) rotateY(-90deg);background:linear-gradient(270deg,#1f2a4c,#0e1630 56%,#070b1a);box-shadow:inset -1px 0 6px #7dd3fc40}
+.chamber-t{left:2px;top:2px;width:calc(100% - 4px);height:calc(var(--slab,28px) - 2px);transform:translateY(-50%) rotateX(-90deg);background:linear-gradient(180deg,#1f2a4c,#0e1630 56%,#070b1a);box-shadow:inset 0 1px 6px #fef08a47}
+.chamber-b{left:2px;top:calc(100% - 2px);width:calc(100% - 4px);height:calc(var(--slab,28px) - 2px);transform:translateY(-50%) rotateX(90deg);background:linear-gradient(0deg,#1f2a4c,#0e1630 56%,#070b1a);box-shadow:inset 0 -1px 6px #7dd3fc3d}
 .back{visibility:hidden;transform:rotateY(180deg) translateZ(0.25px);overflow:hidden;background:radial-gradient(circle at 50% 44%,#1b2d68,#0c1538 78%);box-shadow:inset 0 0 0 1.5px #fde68a55,0 30px 65px #000b}
 .back img{width:100%;height:100%;object-fit:fill;display:block}
 .back-fallback{display:grid;place-items:center;width:100%;height:100%;color:#fde68a;font:700 13px/1.4 ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase;text-align:center;padding:24px}
@@ -123,11 +143,15 @@ html,body{margin:0;width:100%;height:100%;background:#101219;color:#dfe6ee;font-
 .wall-t{top:0;left:0;width:100%;height:var(--slab,28px);transform:translateY(-50%) rotateX(90deg);background:linear-gradient(0deg,#ffffffb8,#bae8ff56 8%,#c4e4ff1c 28%,#e2f6ff3d 50%,#acd8ff16 78%,#ffffffad)}
 .wall-b{top:100%;left:0;width:100%;height:var(--slab,28px);transform:translateY(-50%) rotateX(-90deg);background:linear-gradient(180deg,#ffffffb8,#bae8ff56 8%,#c4e4ff1c 28%,#e2f6ff3d 50%,#acd8ff16 78%,#ffffffad)}
 .wall-label{writing-mode:vertical-rl;font:700 9px ui-monospace,monospace;letter-spacing:.24em;text-transform:uppercase;color:#f0f9ffb8;white-space:nowrap}
-.slab-mode .wall{display:flex;backface-visibility:visible;-webkit-backface-visibility:visible}
-.slab-mode .front-glass{display:block;backface-visibility:visible;-webkit-backface-visibility:visible}
-.slab-mode .char-plane{border-radius:4px;box-shadow:none;transform:translateZ(var(--char-z,0px));backface-visibility:visible;-webkit-backface-visibility:visible}
-.slab-mode .back{border-radius:4px;transform:rotateY(180deg) translateZ(calc(var(--slab,28px)/2));backface-visibility:visible;-webkit-backface-visibility:visible;visibility:visible!important;background:linear-gradient(142deg,#e8f6ff17,#bae6fd05 48%,#ffffff17);box-shadow:inset 0 0 0 1.25px #e2f4ff70,inset 0 0 22px #bae6fd14,0 32px 72px #0006}
-.slab-mode .back img,.slab-mode .back-fallback{display:none}
+.slab-mode .wall{display:flex;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.slab-mode .front-glass{display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.slab-mode .char-plane{border-radius:4px;box-shadow:none;transform:translateZ(var(--char-z,0px));backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.slab-mode .back{border-radius:4px;transform:rotateY(180deg) translateZ(calc(var(--slab,28px)/2));backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.slab-mode.slab-opaque .slab-interior{display:block}
+.slab-mode.slab-opaque .front-glass{background:transparent;box-shadow:inset 0 0 0 1.5px #e0f2fe70,inset 0 1px 16px #bae6fd33,inset 0 -1px 14px #fef08a24}
+.slab-mode.slab-clear .wall,.slab-mode.slab-clear .front-glass,.slab-mode.slab-clear .char-plane{backface-visibility:visible;-webkit-backface-visibility:visible}
+.slab-mode.slab-clear .back{backface-visibility:visible;-webkit-backface-visibility:visible;visibility:visible!important;background:linear-gradient(142deg,#e8f6ff17,#bae6fd05 48%,#ffffff17);box-shadow:inset 0 0 0 1.25px #e2f4ff70,inset 0 0 22px #bae6fd14,0 32px 72px #0006}
+.slab-mode.slab-clear .back img,.slab-mode.slab-clear .back-fallback{display:none}
 .controls{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(416px,92vw);display:grid;grid-template-columns:92px 1fr 48px;gap:8px 12px;align-items:center;padding:14px 16px;background:#161a23de;border:1px solid #ffffff1c;border-radius:20px;font-size:12px;backdrop-filter:blur(14px)}
 .mode-tabs{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:999px;background:#ffffff12;border:1px solid #ffffff14;margin-bottom:2px}
 .mode-tabs button{height:28px;border:none;border-radius:999px;background:transparent;color:#cbd5e1;font:600 11.5px system-ui,sans-serif;cursor:pointer}
@@ -168,14 +192,21 @@ html,body{margin:0;width:100%;height:100%;background:#101219;color:#dfe6ee;font-
 <div class="room">
   <button id="immersive" class="eye" type="button" aria-pressed="false" aria-label="${label('immersive')}" title="${label('immersive')}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <div class="stage">
-    <div class="card ${displayMode === 'slab' ? 'slab-mode' : ''}" tabindex="0" role="button" aria-label="${safeName} ${label('title')}" style="--slab:${initialSlabPx}px">
+    <div class="${initialCardClass}" tabindex="0" role="button" aria-label="${safeName} ${label('title')}" style="--slab:${initialSlabPx}px;--backdrop-z:${initialBackdropZ}px">
       <div class="face back">${payload.backDataUrl ? `<img alt="${label('back')}" />` : `<div class="back-fallback">✦ ${safeName} ✦</div>`}</div>
       <div class="wall wall-r"><span class="wall-label" id="wallLabelR">LIVE2D CRYSTAL · ${Math.round(Math.max(8, thickness || 28))}MM</span></div>
       <div class="wall wall-l"><span class="wall-label" style="transform:rotate(180deg)">${safeName} · ACRYLIC EDITION</span></div>
       <div class="wall wall-t"></div>
       <div class="wall wall-b"></div>
+      <div class="slab-interior" aria-hidden="true">
+        <div class="chamber chamber-l"></div>
+        <div class="chamber chamber-r"></div>
+        <div class="chamber chamber-t"></div>
+        <div class="chamber chamber-b"></div>
+        <div class="slab-backdrop">${payload.backgroundDataUrl ? '<img class="slab-backdrop-img" alt="" draggable="false" />' : ''}</div>
+      </div>
       <div class="face char-plane"><canvas></canvas></div>
-      <div class="face front-glass"></div>
+      <div class="face front-glass" aria-hidden="true">${payload.uiDataUrl ? '<img class="front-ui" alt="" draggable="false" />' : ''}</div>
     </div>
   </div>
   <div class="controls">
@@ -208,6 +239,10 @@ const labels = ${safeJsonInline(labels)};
 const canvas = document.querySelector('canvas');
 const card = document.querySelector('.card');
 const charPlane = document.querySelector('.char-plane');
+const frontGlass = document.querySelector('.front-glass');
+const frontUiImg = frontGlass.querySelector('img');
+const slabInterior = document.querySelector('.slab-interior');
+const slabBackdropImg = slabInterior.querySelector('.slab-backdrop img');
 const back = document.querySelector('.back');
 const backImg = back.querySelector('img');
 const hint = document.querySelector('#hint');
@@ -218,8 +253,11 @@ const wallLabelR = document.querySelector('#wallLabelR');
 const motionBtn = document.querySelector('#motion');
 const immersiveBtn = document.querySelector('#immersive');
 const modeBtns = Array.from(document.querySelectorAll('.mode-tabs button'));
+const isTransparentAcrylic = Boolean(MANIFEST.transparentAcrylic);
 
 if (backImg && MANIFEST.assets.back) backImg.src = MANIFEST.assets.back;
+if (slabBackdropImg && MANIFEST.assets.background) slabBackdropImg.src = MANIFEST.assets.background;
+if (frontUiImg && MANIFEST.assets.ui) frontUiImg.src = MANIFEST.assets.ui;
 
 let mode = MANIFEST.displayMode;
 let depth = MANIFEST.depth;
@@ -231,16 +269,22 @@ let dirty = true;
 function updateCharZ(){
   if (mode !== 'slab') { card.style.setProperty('--char-z', '0.25px'); return; }
   const half = thickness * 0.5;
-  const z = depth <= 0 ? (depth / 3) * Math.max(2, half - 3) : half + depth * Math.max(6, thickness * 0.25);
+  const z = depth <= 0 ? (depth / 3) * Math.max(1.5, half - 3) : half + depth * Math.max(6, thickness * 0.25);
   card.style.setProperty('--char-z', z.toFixed(2) + 'px');
 }
 
 function applyMode(nextMode, animateTilt){
   mode = nextMode;
   const isSlab = mode === 'slab';
+  const isClearSlab = isSlab && isTransparentAcrylic;
+  const isOpaqueSlab = isSlab && !isTransparentAcrylic;
   document.body.classList.toggle('is-slab', isSlab);
   card.classList.toggle('slab-mode', isSlab);
+  card.classList.toggle('slab-clear', isClearSlab);
+  card.classList.toggle('slab-opaque', isOpaqueSlab);
   card.style.setProperty('--slab', (isSlab ? thickness : 0.4) + 'px');
+  const backdropZ = isSlab ? -thickness * 0.5 + Math.min(2, thickness * 0.08) : 0;
+  card.style.setProperty('--backdrop-z', backdropZ.toFixed(2) + 'px');
   modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   if (wallLabelR) wallLabelR.textContent = 'LIVE2D CRYSTAL · ' + Math.round(thickness) + 'MM';
   updateCharZ();
@@ -293,7 +337,7 @@ const FRAG = \`#version 300 es
 precision highp float;
 in vec2 v_uv;
 uniform sampler2D u_art,u_bg,u_ui,u_near,u_wide,u_struct;
-uniform float u_hasStruct,u_hasBg,u_hasUi,u_aspect,u_depth,u_glow,u_foil,u_pass,u_px,u_vol,u_ext;
+uniform float u_hasStruct,u_hasBg,u_hasUi,u_aspect,u_depth,u_glow,u_foil,u_pass,u_px,u_vol,u_ext,u_clear;
 uniform vec2 u_view,u_artTexel;
 out vec4 outColor;
 vec4 encodeHDR(vec3 c){float m=clamp(ceil(max(max(c.r,c.g),c.b)/64.*255.)/255.,1./255.,1.);return vec4(c/(64.*m),m);}
@@ -332,10 +376,13 @@ void main(){
       for(int k=1;k<=6;k++){
         float f=float(k)/6.;vec4 r=sampleArt(a+ev*f);float ha=r.a*fgMask;
         if(ha>.2){
-          float bv=exp(-pow(f-.32,2.)*18.);
-          vec3 ce=mix(r.rgb*.28+vec3(.58,.78,.94),spec*.55+vec3(.55,.75,.92),.5+bv*.35)+vec3(.28,.36,.48)*bv*(.55+light*.55);
-          float sa=clamp(ha*(.62-f*.28),0.,.62);float rem=1.-extA;
-          extRgb+=ce*sa*rem;extA+=sa*rem;if(extA>.86)break;
+          float bd=f-.32;float bv=exp(-(bd*bd)*18.);
+          vec3 de=mix(r.rgb*.42+vec3(.10,.16,.28),spec*.85+vec3(.24,.34,.48),.55+bv*.30);
+          vec3 le=mix(r.rgb*.28+vec3(.58,.78,.94),spec*.55+vec3(.55,.75,.92),.50+bv*.35);
+          vec3 ce=mix(de,le,u_clear)+vec3(.28,.36,.48)*bv*(.55+light*.55);
+          float ma=mix(.86,.62,u_clear);
+          float sa=clamp(ha*(ma-f*.28),0.,ma);float rem=1.-extA;
+          extRgb+=ce*sa*rem;extA+=sa*rem;if(extA>.88)break;
         }
       }
       if(extA>.001)extRgb/=extA;
@@ -425,6 +472,7 @@ applyMode(mode, false);
   gl.uniform1f(gl.getUniformLocation(cardP,'u_hasStruct'),stImg?1:0);
   gl.uniform1f(gl.getUniformLocation(cardP,'u_hasBg'),bgImg?1:0);
   gl.uniform1f(gl.getUniformLocation(cardP,'u_hasUi'),uiImg?1:0);
+  gl.uniform1f(gl.getUniformLocation(cardP,'u_clear'),isTransparentAcrylic?1:0);
   gl.uniform2f(gl.getUniformLocation(cardP,'u_artTexel'),1/Math.max(1,chImg.naturalWidth),1/Math.max(1,chImg.naturalHeight));
   gl.uniform1f(gl.getUniformLocation(cardP,'u_px'),1/canvas.width);
   const uView=gl.getUniformLocation(cardP,'u_view'),uD=gl.getUniformLocation(cardP,'u_depth'),uG=gl.getUniformLocation(cardP,'u_glow'),uF=gl.getUniformLocation(cardP,'u_foil'),uPass=gl.getUniformLocation(cardP,'u_pass'),uVol=gl.getUniformLocation(cardP,'u_vol'),uExt=gl.getUniformLocation(cardP,'u_ext');
@@ -483,10 +531,13 @@ applyMode(mode, false);
     m.x+=(m.tx-m.x)*easing;m.y+=(m.ty-m.y)*easing;
     card.style.transform=\`rotateX(\${m.x}deg) rotateY(\${m.y}deg)\`;
     const isSlab=mode==='slab';
+    const isClearSlab=isSlab&&isTransparentAcrylic;
     const vis=Math.cos(m.y*Math.PI/180)*Math.cos(m.x*Math.PI/180)>.001;
-    charPlane.style.visibility=(vis||isSlab)?'visible':'hidden';
-    back.style.visibility=(!vis||isSlab)?'visible':'hidden';
-    if((vis||isSlab)&&(dirty||Math.abs(m.x-lx)>.015||Math.abs(m.y-ly)>.015)){draw(m.x,m.y);dirty=false;lx=m.x;ly=m.y;}
+    charPlane.style.visibility=(vis||isClearSlab)?'visible':'hidden';
+    frontGlass.style.visibility=(vis||isClearSlab)?'visible':'hidden';
+    slabInterior.style.visibility=(vis&&isSlab&&!isClearSlab)?'visible':'hidden';
+    back.style.visibility=(!vis||isClearSlab)?'visible':'hidden';
+    if((vis||isClearSlab)&&(dirty||Math.abs(m.x-lx)>.015||Math.abs(m.y-ly)>.015)){draw(m.x,m.y);dirty=false;lx=m.x;ly=m.y;}
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

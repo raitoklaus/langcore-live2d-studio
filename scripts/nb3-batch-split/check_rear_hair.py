@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 
 def inspect_rear_hair(back, face, out, insert=None):
-    """检查已配准的全画布图层。暗部数据只用于选取目检位置。"""
+    """Inspect registered full-canvas layers. Shadow data only picks where to look by eye."""
     if back.size != face.size or back.mode != 'RGBA' or face.mode != 'RGBA':
         raise ValueError('Use aligned RGBA sheets on the same canvas, before trimming.')
     alpha = np.asarray(face.getchannel('A'))
@@ -17,7 +17,7 @@ def inspect_rear_hair(back, face, out, insert=None):
         raise ValueError('Face base is empty. Check the face crop and layer order.')
     main = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])
     x, y, w, h = map(int, stats[main, :4])
-    # 排除离散噪点、耳尖和抗锯齿边缘。边缘仍保留在检查图内。
+    # Exclude stray noise, ear tips and antialiased edges. Edges stay in the check image.
     radius = max(1, round(min(w, h) * .05))
     mask = (labels == main).astype('uint8')
     core = cv2.erode(mask, np.ones((2*radius+1, 2*radius+1), np.uint8)).astype(bool)
@@ -31,7 +31,7 @@ def inspect_rear_hair(back, face, out, insert=None):
     if before and insert is not None:
         if insert.mode != 'RGBA' or insert.size != face.size:
             raise ValueError('Rear insert must be RGBA on the same canvas as the face.')
-        # 只接入脸后及其运动余量。保留原有后发外轮廓，不覆盖已经画好的像素。
+        # Insert only behind the face plus its motion margin. Keep the original rear silhouette and never overwrite painted pixels.
         margin = cv2.dilate(mask, np.ones((4*radius+1, 4*radius+1), np.uint8))
         matte = np.asarray(insert.getchannel('A')) * margin
         fill = insert.copy()
@@ -39,7 +39,7 @@ def inspect_rear_hair(back, face, out, insert=None):
         back = Image.alpha_composite(fill, back)
         a = np.asarray(back.getchannel('A'))
         gap = core & (a < 128)
-    # 仅比较下半脸与下颌附近。附近可能混有衣领、发饰或透明背景。
+    # Compare only the lower face and around the jaw. Neighbours may mix in a collar, hair accessory or transparent background.
     chin = np.arange(back.height)[:, None] >= y + .6*h
     around = cv2.dilate(mask, np.ones((4*radius+1, 4*radius+1), np.uint8)).astype(bool)
     inside = core & chin & (a >= 220)
@@ -56,11 +56,11 @@ def inspect_rear_hair(back, face, out, insert=None):
         'core_pixels': int(core.sum()), 'missing_pixels': int(gap.sum()),
         'behind_jaw_luma': median(inside), 'nearby_luma': median(edge),
     }
-    # 数据只供目检，发色渐变或披风都会影响邻近区域的亮度。
+    # Numbers are for visual inspection only: hair gradients or a cape change the nearby luminance.
     inner, outer = report['behind_jaw_luma'], report['nearby_luma']
     report['luma_delta'] = None if inner is None or outer is None else round(inner - outer, 1)
     out.mkdir(parents=True, exist_ok=True)
-    # 检查图用刚性偏移暴露接缝，实际的视差和摆动还需在工作台确认。
+    # The check image uses rigid shifts to expose seams; real parallax and sway still need the workbench.
     side = max(16, round(1.7 * max(w, h)))
     left, top = x + (w-side)//2, y + (h-side)//2
     box = (left, top, left+side, top+side)

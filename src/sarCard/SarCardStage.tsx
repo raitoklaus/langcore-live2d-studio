@@ -1,7 +1,7 @@
 // SAR 3D card: holo-card-3d's single-card renderer driven by the live LangCore Live2D head, or by card art,
 // effects and whole cards from the card library (SarLibraryPanel: built-in, saved in this browser, or followed
 // GitHub repos). Opened from the top toolbar. Owns its own Live2D renderer, so the main stage is untouched.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CardGuide } from '../components/CardGuide';
 import { createPortal } from 'react-dom';
 import { Library, Maximize2, Minimize2, Pause, Play, RotateCcw, Save, Video, X } from 'lucide-react';
@@ -123,7 +123,7 @@ function paletteOf(e: SarEffect): SarPalette {
 
 const idle = (n: number, angle: number): Pose => ({ yaw: angle * 0.96 * sin(T * n), pitch: -angle * 0.54 * cos(T * n), pull: 0, px: 0, py: 0, scale: 1 });
 
-// Reaching arm of the live 语核酱: [swing about the shoulder in radians, reach toward the viewer as a scale].
+// Reaching arm of the live LangCore: [swing about the shoulder in radians, reach toward the viewer as a scale].
 function armPose(n: number, st: Pose, motion: number): [number, number] {
   const t = T * n, a = motion / 80;
   return [
@@ -138,11 +138,18 @@ export interface SarCardStageProps {
   openItemId?: string;
   /** Read-only items from packages loaded with ?pkg= (langcore.json `sarCards`). */
   remoteItems?: readonly SarItem[];
+  /** Mirrors Studio's Params -> Head 9-axis head deformation toggle. */
+  head9AxisEnabled?: boolean;
 }
 
 const NO_REMOTE: readonly SarItem[] = [];
 
-export function SarCardStage({ onClose, openItemId, remoteItems = NO_REMOTE }: SarCardStageProps) {
+export const SarCardStage = memo(function SarCardStage({
+  onClose,
+  openItemId,
+  remoteItems = NO_REMOTE,
+  head9AxisEnabled = true,
+}: SarCardStageProps) {
   const { locale } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -195,6 +202,8 @@ export function SarCardStage({ onClose, openItemId, remoteItems = NO_REMOTE }: S
   effectRef.current = { data: effect.data, palette };
   const playingRef = useRef(playing);
   playingRef.current = playing;
+  const head9AxisEnabledRef = useRef(head9AxisEnabled);
+  head9AxisEnabledRef.current = head9AxisEnabled;
   const busyRef = useRef(false);
   const videoRef = useRef(video);
   videoRef.current = video;
@@ -324,15 +333,22 @@ export function SarCardStage({ onClose, openItemId, remoteItems = NO_REMOTE }: S
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.json() as Promise<unknown>;
         }),
-        loadImage(ASSET_BASE + 'city.png'),
-        loadImage(ASSET_BASE + 'pose.png'),
+        import.meta.env.HAS_SAR_ART ? loadImage(ASSET_BASE + 'city.png') : null,
+        import.meta.env.HAS_SAR_ART ? loadImage(ASSET_BASE + 'pose.png') : null,
       ]);
       if (disposed) return;
       const manifest = parseRigManifest(raw, pack.id);
       renderer = new Live2DWebGLRenderer(actor);
       await renderer.loadRig(manifest, pack.render);
       if (disposed) return;
-      const layers = createSarLayers({ renderer, actor, manifest, city, body });
+      const layers = createSarLayers({
+        renderer,
+        actor,
+        manifest,
+        city,
+        body,
+        head9AxisEnabled: head9AxisEnabledRef.current,
+      });
       const base = paletteOf(BUILTIN_EFFECTS[0]);
       const sar = createSarRenderer(canvas, {
         cardWidth: 0.66,
@@ -404,6 +420,9 @@ export function SarCardStage({ onClose, openItemId, remoteItems = NO_REMOTE }: S
   faceFitRef.current = fd.fit;
   const faceTitleRef = useRef(fd.title);
   faceTitleRef.current = fd.title;
+  useEffect(() => {
+    layersRef.current?.setHead9AxisEnabled(head9AxisEnabled);
+  }, [head9AxisEnabled]);
   useEffect(() => {
     if (!ready) return;
     let stale = false;
@@ -1303,6 +1322,6 @@ export function SarCardStage({ onClose, openItemId, remoteItems = NO_REMOTE }: S
     </dialog>,
     document.body
   );
-}
+});
 
 export default SarCardStage;

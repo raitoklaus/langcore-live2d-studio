@@ -157,7 +157,8 @@ void main() {
         vec4 rear = sampleArtStraight(aSample + extVec * frac);
         float hitA = rear.a * foregroundMask;
         if (hitA > 0.20) {
-          float bevel = exp(-pow(frac - 0.32, 2.0) * 18.0);
+          float bevelDist = frac - 0.32;
+          float bevel = exp(-(bevelDist * bevelDist) * 18.0);
           vec3 darkEdge = mix(
             rear.rgb * 0.42 + vec3(0.10, 0.16, 0.28),
             spectrum * 0.85 + vec3(0.24, 0.34, 0.48),

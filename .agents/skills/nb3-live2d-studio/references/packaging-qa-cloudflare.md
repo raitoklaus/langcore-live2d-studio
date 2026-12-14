@@ -31,12 +31,12 @@ const browser = await chromium.launch({
 ### Mandatory Verification Matrix
 1. **Desktop `1440×900` (`deviceScaleFactor: 1`)**:
    - Neutral idle pose (verify full framing, crisp chrome, zero logo/clutter)
-   - Expression presets (`开心`, `俏皮眨眼`, `星芒惊喜`, `鼓腮害羞`) + AIUEO vowels
+   - Expression presets (`Happy`, `Wink`, `Starry`, `Shy Pout`) + AIUEO vowels
    - Combined head/body tilt (`AngleX ±18°, AngleY ±12°, BodyAngleZ ±10°`) — verify zero head-neck detachment and zero diagonal eye shearing
 2. **Mobile `390×844` (`deviceScaleFactor: 2, isMobile: true, hasTouch: true`)**:
-   - Home view (character full body + floating mode pill + 5-tab dock)
-   - `表情` sheet open (verify ahoge & cat ears stay clear of the top bar; face sits centered above the sheet)
-   - Dark mode + `面捕` sheet idle (verify zero empty PiP card overlapping the character)
+   - Home view (character full body + floating mode pill + 6-tab dock)
+   - `Emotes` sheet open (verify ahoge & cat ears stay clear of the top bar; face sits centered above the sheet)
+   - Dark mode + `Camera` sheet idle (verify zero empty PiP card overlapping the character)
    - Active mock tracking in Privacy Mode (verify compact top-right landmarks PiP + `30 FPS` + `YAW/PITCH/ROLL` telemetry)
 3. **Hard Pass Criteria**:
    - `pageerror === 0`, `console.error === 0`, failed network requests (`status >= 400`) === `0`.
@@ -101,6 +101,6 @@ For sharing a new character without forking the Studio or deploying a Cloudflare
    - `characters/<id>/pack.json` with `"assetBase": "."`, `"rig": "rig.json"`, and `"order": 100`.
    - `characters/<id>/rig.json` (`schema: 2`, `parts[].src` normalized to `"parts/<partId>.png"`), `avatar.png`, `LICENSE.md`, and `parts/*.png` (all ASCII filenames, `<= 128` parts, canvas `<= 4096×4096`).
 2. **Live share URL**:
-   - Track `main` automatically (recommended for ongoing updates): `https://langcore-live2d-studio.togetherconsider.workers.dev/?pkg=<owner>/<repo>` (manifests fetch from `raw.githubusercontent.com`, PNGs from `cdn.jsdelivr.net`).
-   - Pin an immutable release tag: append `@v1.0.0` (both manifests and PNGs serve from jsDelivr immutable cache).
+   - Track `main` automatically (recommended for ongoing updates): `https://langcore-live2d-studio.togetherconsider.workers.dev/?pkg=<owner>/<repo>` (Cloudflare Workers / local dev resolves the floating branch to an immutable commit SHA via `/api/github-ref` with a 60s edge cache so both manifests and PNGs load coherently from `cdn.jsdelivr.net/gh/.../@<sha>`; static deployments without `/api/github-ref` fall back to same-origin `raw.githubusercontent.com` with `?v=<contentHash>` cache tagging — if you repaint PNGs without changing `rig.json` bounds on a static deployment, bump `rig.json`'s `version` field).
+   - Pin an immutable release tag: append `@v1.0.0` (skips branch resolution and loads both manifests and PNGs directly from jsDelivr's immutable cache).
 3. **Smoke test**: Verify `HTTP 200` on `langcore.json`, `characters/<id>/pack.json`, `characters/<id>/rig.json`, `avatar.png`, and a part PNG via GitHub Raw / jsDelivr before sharing.

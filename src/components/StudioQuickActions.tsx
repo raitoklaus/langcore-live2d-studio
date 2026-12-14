@@ -1,8 +1,9 @@
-import { Search, SquareDashedMousePointer } from 'lucide-react';
+import { Download, Search, SquareDashedMousePointer } from 'lucide-react';
 import { useI18n } from '../i18n/translations';
 import { QQLogoIcon } from './BrandLinkWithGuide';
 
 interface Props {
+  onSource: () => void;
   onSearch: () => void;
   onOpenGroup: () => void;
   onFeedback?: () => void;
@@ -11,7 +12,7 @@ interface Props {
   feedbackCount: number;
 }
 
-export function StudioQuickActions({ onSearch, onOpenGroup, onFeedback, feedbackLabel, feedbackOpen, feedbackCount }: Props) {
+export function StudioQuickActions({ onSource, onSearch, onOpenGroup, onFeedback, feedbackLabel, feedbackOpen, feedbackCount }: Props) {
   const { t } = useI18n();
   const apple = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   return (
@@ -33,6 +34,13 @@ export function StudioQuickActions({ onSearch, onOpenGroup, onFeedback, feedback
         <SquareDashedMousePointer size={15} />{feedbackLabel}
         {feedbackCount > 0 && <span className="quick-count">{feedbackCount}</span>}
       </button>
+      {import.meta.env.VITE_SOURCE_ZIP && (
+        <button className="md3-interactive source-zip" type="button" onClick={onSource}
+          aria-haspopup="dialog" aria-label={t.sourceZipHint} data-tooltip={t.sourceZipHint}>
+          <Download size={15} aria-hidden="true" />
+          <span>{t.sourceZip}</span><span className="zip-format">ZIP</span>
+        </button>
+      )}
     </div>
   );
 }

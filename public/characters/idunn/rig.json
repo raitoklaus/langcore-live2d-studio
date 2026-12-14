@@ -1,7 +1,7 @@
 {
   "schema": 2,
-  "modelName": "伊登 Idunn · Commercial NB3 Live2D (50 Parts · Layered Pupils)",
-  "version": "1.2.1-nb3-clean-lashes",
+  "modelName": "伊登 Idunn · 48 Parts (Exact Original Eyes · Slightly Larger)",
+  "version": "3.2.1",
   "canvasWidth": 864,
   "canvasHeight": 1152,
   "headPivot": [
@@ -214,7 +214,8 @@
         "h": 41
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "body_inner"
     },
     {
       "id": "arm_R",
@@ -384,10 +385,10 @@
       "meshRows": 4,
       "src": "./characters/idunn/parts/blush_R.png",
       "bounds": {
-        "x": 387,
-        "y": 191,
-        "w": 37,
-        "h": 26
+        "x": 385,
+        "y": 190,
+        "w": 38,
+        "h": 27
       },
       "visible": true,
       "opacity": 1
@@ -406,10 +407,10 @@
       "meshRows": 4,
       "src": "./characters/idunn/parts/blush_L.png",
       "bounds": {
-        "x": 441,
-        "y": 191,
-        "w": 37,
-        "h": 26
+        "x": 442,
+        "y": 190,
+        "w": 38,
+        "h": 27
       },
       "visible": true,
       "opacity": 1
@@ -443,17 +444,17 @@
       "group": "face",
       "zIndex": 18,
       "pivot": [
-        407.0,
+        406.5,
         189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_R_sclera.png",
       "bounds": {
-        "x": 386,
-        "y": 175,
-        "w": 43,
-        "h": 31
+        "x": 390,
+        "y": 179,
+        "w": 34,
+        "h": 22
       },
       "visible": true,
       "opacity": 1
@@ -465,17 +466,17 @@
       "group": "face",
       "zIndex": 19,
       "pivot": [
-        457.0,
+        457.5,
         189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_L_sclera.png",
       "bounds": {
-        "x": 436,
-        "y": 175,
-        "w": 43,
-        "h": 31
+        "x": 440,
+        "y": 179,
+        "w": 35,
+        "h": 22
       },
       "visible": true,
       "opacity": 1
@@ -487,20 +488,21 @@
       "group": "face",
       "zIndex": 20,
       "pivot": [
-        408.0,
-        190.0
+        406.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 6,
       "src": "./characters/idunn/parts/eye_R_iris.png",
       "bounds": {
-        "x": 393,
-        "y": 174,
-        "w": 31,
-        "h": 33
+        "x": 396,
+        "y": 179,
+        "w": 23,
+        "h": 23
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
     },
     {
       "id": "eye_L_iris",
@@ -509,64 +511,21 @@
       "group": "face",
       "zIndex": 21,
       "pivot": [
-        456.0,
-        190.0
+        457.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 6,
       "src": "./characters/idunn/parts/eye_L_iris.png",
       "bounds": {
-        "x": 441,
-        "y": 174,
-        "w": 31,
-        "h": 33
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "eye_R_pupil",
-      "name": "Right Pupil",
-      "nameZh": "右独立瞳孔",
-      "group": "face",
-      "zIndex": 22,
-      "pivot": [
-        408.0,
-        190.1
-      ],
-      "meshCols": 4,
-      "meshRows": 4,
-      "src": "./characters/idunn/parts/eye_R_pupil.png",
-      "bounds": {
-        "x": 397,
-        "y": 179,
-        "w": 23,
-        "h": 23
-      },
-      "visible": true,
-      "opacity": 1
-    },
-    {
-      "id": "eye_L_pupil",
-      "name": "Left Pupil",
-      "nameZh": "左独立瞳孔",
-      "group": "face",
-      "zIndex": 23,
-      "pivot": [
-        456.0,
-        190.1
-      ],
-      "meshCols": 4,
-      "meshRows": 4,
-      "src": "./characters/idunn/parts/eye_L_pupil.png",
-      "bounds": {
         "x": 445,
         "y": 179,
-        "w": 23,
+        "w": 24,
         "h": 23
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
     },
     {
       "id": "eye_R_highlight_sub",
@@ -575,20 +534,21 @@
       "group": "face",
       "zIndex": 24,
       "pivot": [
-        410.7,
-        192.9
+        406.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_R_highlight_sub.png",
       "bounds": {
-        "x": 402,
-        "y": 184,
-        "w": 19,
-        "h": 19
+        "x": 405,
+        "y": 189,
+        "w": 14,
+        "h": 10
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
     },
     {
       "id": "eye_L_highlight_sub",
@@ -597,20 +557,21 @@
       "group": "face",
       "zIndex": 25,
       "pivot": [
-        458.7,
-        192.9
+        457.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_L_highlight_sub.png",
       "bounds": {
-        "x": 450,
-        "y": 184,
-        "w": 19,
-        "h": 19
+        "x": 454,
+        "y": 189,
+        "w": 14,
+        "h": 10
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
     },
     {
       "id": "eye_R_highlight_main",
@@ -619,20 +580,21 @@
       "group": "face",
       "zIndex": 26,
       "pivot": [
-        405.1,
-        187.5
+        406.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_R_highlight_main.png",
       "bounds": {
-        "x": 395,
-        "y": 178,
-        "w": 21,
-        "h": 20
+        "x": 398,
+        "y": 186,
+        "w": 8,
+        "h": 7
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
     },
     {
       "id": "eye_L_highlight_main",
@@ -641,20 +603,21 @@
       "group": "face",
       "zIndex": 27,
       "pivot": [
-        453.1,
-        187.5
+        457.5,
+        189.0
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_L_highlight_main.png",
       "bounds": {
-        "x": 443,
-        "y": 178,
-        "w": 21,
-        "h": 20
+        "x": 448,
+        "y": 185,
+        "w": 8,
+        "h": 7
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
     },
     {
       "id": "eye_R_starry",
@@ -663,20 +626,21 @@
       "group": "face",
       "zIndex": 28,
       "pivot": [
-        408.0,
-        190.0
+        407.0,
+        189.5
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_R_starry.png",
       "bounds": {
         "x": 395,
-        "y": 177,
-        "w": 27,
-        "h": 27
+        "y": 179,
+        "w": 24,
+        "h": 21
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_R_sclera"
     },
     {
       "id": "eye_L_starry",
@@ -685,20 +649,21 @@
       "group": "face",
       "zIndex": 29,
       "pivot": [
-        456.0,
-        190.0
+        457.0,
+        189.5
       ],
       "meshCols": 4,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_L_starry.png",
       "bounds": {
-        "x": 443,
-        "y": 177,
-        "w": 27,
-        "h": 27
+        "x": 444,
+        "y": 179,
+        "w": 25,
+        "h": 21
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "eye_L_sclera"
     },
     {
       "id": "eye_R_lashes_lower",
@@ -707,17 +672,17 @@
       "group": "face",
       "zIndex": 30,
       "pivot": [
-        407.0,
-        196.5
+        406.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "./characters/idunn/parts/eye_R_lashes_lower.png",
       "bounds": {
-        "x": 388,
-        "y": 187,
-        "w": 38,
-        "h": 19
+        "x": 393,
+        "y": 193,
+        "w": 25,
+        "h": 9
       },
       "visible": true,
       "opacity": 1
@@ -729,17 +694,17 @@
       "group": "face",
       "zIndex": 31,
       "pivot": [
-        457.0,
-        196.5
+        457.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "./characters/idunn/parts/eye_L_lashes_lower.png",
       "bounds": {
-        "x": 438,
-        "y": 187,
-        "w": 38,
-        "h": 19
+        "x": 446,
+        "y": 193,
+        "w": 25,
+        "h": 9
       },
       "visible": true,
       "opacity": 1
@@ -751,17 +716,17 @@
       "group": "face",
       "zIndex": 32,
       "pivot": [
-        407.0,
-        185.0
+        406.5,
+        189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_R_lashes_upper.png",
       "bounds": {
-        "x": 383,
-        "y": 174,
-        "w": 46,
-        "h": 27
+        "x": 385,
+        "y": 177,
+        "w": 38,
+        "h": 17
       },
       "visible": true,
       "opacity": 1
@@ -773,17 +738,17 @@
       "group": "face",
       "zIndex": 33,
       "pivot": [
-        457.0,
-        185.0
+        457.5,
+        189.0
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_L_lashes_upper.png",
       "bounds": {
-        "x": 435,
-        "y": 174,
-        "w": 46,
-        "h": 26
+        "x": 441,
+        "y": 177,
+        "w": 38,
+        "h": 17
       },
       "visible": true,
       "opacity": 1
@@ -795,17 +760,17 @@
       "group": "face",
       "zIndex": 34,
       "pivot": [
-        407.0,
-        177.5
+        406.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "./characters/idunn/parts/eye_R_crease.png",
       "bounds": {
-        "x": 390,
-        "y": 169,
-        "w": 35,
-        "h": 19
+        "x": 392,
+        "y": 173,
+        "w": 30,
+        "h": 10
       },
       "visible": true,
       "opacity": 1
@@ -817,17 +782,17 @@
       "group": "face",
       "zIndex": 35,
       "pivot": [
-        457.0,
-        177.5
+        457.5,
+        189.0
       ],
       "meshCols": 6,
       "meshRows": 2,
       "src": "./characters/idunn/parts/eye_L_crease.png",
       "bounds": {
-        "x": 439,
-        "y": 169,
-        "w": 36,
-        "h": 19
+        "x": 442,
+        "y": 173,
+        "w": 30,
+        "h": 10
       },
       "visible": true,
       "opacity": 1
@@ -840,16 +805,16 @@
       "zIndex": 36,
       "pivot": [
         407.0,
-        189.0
+        189.5
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_R_closed.png",
       "bounds": {
-        "x": 383,
-        "y": 177,
-        "w": 46,
-        "h": 23
+        "x": 389,
+        "y": 179,
+        "w": 36,
+        "h": 19
       },
       "visible": true,
       "opacity": 1
@@ -862,16 +827,16 @@
       "zIndex": 37,
       "pivot": [
         457.0,
-        189.0
+        189.5
       ],
       "meshCols": 8,
       "meshRows": 4,
       "src": "./characters/idunn/parts/eye_L_closed.png",
       "bounds": {
-        "x": 435,
-        "y": 177,
-        "w": 46,
-        "h": 23
+        "x": 442,
+        "y": 179,
+        "w": 35,
+        "h": 19
       },
       "visible": true,
       "opacity": 1
@@ -890,10 +855,10 @@
       "meshRows": 6,
       "src": "./characters/idunn/parts/mouth_cavity.png",
       "bounds": {
-        "x": 413,
-        "y": 209,
-        "w": 39,
-        "h": 30
+        "x": 415,
+        "y": 210,
+        "w": 35,
+        "h": 29
       },
       "visible": true,
       "opacity": 1
@@ -918,7 +883,8 @@
         "h": 23
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "mouth_cavity"
     },
     {
       "id": "mouth_teeth",
@@ -934,13 +900,14 @@
       "meshRows": 2,
       "src": "./characters/idunn/parts/mouth_teeth.png",
       "bounds": {
-        "x": 414,
-        "y": 210,
-        "w": 37,
-        "h": 20
+        "x": 416,
+        "y": 211,
+        "w": 33,
+        "h": 19
       },
       "visible": true,
-      "opacity": 1
+      "opacity": 1,
+      "clipBy": "mouth_cavity"
     },
     {
       "id": "mouth_lip_open",
@@ -956,10 +923,10 @@
       "meshRows": 6,
       "src": "./characters/idunn/parts/mouth_lip_open.png",
       "bounds": {
-        "x": 413,
-        "y": 209,
-        "w": 39,
-        "h": 30
+        "x": 415,
+        "y": 210,
+        "w": 35,
+        "h": 29
       },
       "visible": true,
       "opacity": 1
@@ -1003,7 +970,7 @@
         "x": 414,
         "y": 213,
         "w": 36,
-        "h": 19
+        "h": 21
       },
       "visible": true,
       "opacity": 1

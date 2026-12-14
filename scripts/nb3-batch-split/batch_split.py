@@ -91,13 +91,13 @@ def strip(node):
 
 
 def request_dir(raw_dir, png, prompt, aspect, n_layers):
-    # 输入、模型或提示变化时保留旧版本，禁止旧拆件冒充新结果。
+    # Keep old versions when the input, model or prompt changes: stale splits must never pass as new results.
     settings = json.dumps([MODEL, URL, "2K", aspect, n_layers, prompt]).encode()
     return raw_dir / hashlib.sha256(settings + png).hexdigest()
 
 
 def split_pass(img, tag, aspect, raw, n_layers, name, sem, key):
-    # 请求指纹负责版本隔离，底层缓存继续负责完整性校验和原子写入。
+    # The request hash isolates versions; the underlying cache still handles integrity checks and atomic writes.
     encoded = io.BytesIO()
     img.save(encoded, "PNG")
     prompt = PROMPTS[tag]

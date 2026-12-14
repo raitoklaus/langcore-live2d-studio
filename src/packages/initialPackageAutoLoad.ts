@@ -14,16 +14,23 @@ export type InitialPackageRepoLoader = (
   opts: InitialPackageAutoLoadOptions
 ) => Promise<void | boolean>;
 
+export interface InitialPackageAutoLoadSummary {
+  hadError: boolean;
+}
+
 export interface InitialPackageAutoLoadController {
   /**
    * Runs the initial URL package auto-load sequence (`?pkg=` + legacy `?accessories=`) at most once
    * per completed lifecycle, and returns a cleanup callback.
    *
    * StrictMode-safe: if cleanup aborts an in-flight run before completion, a subsequent mount can
-   * start and finish cleanly. Once completed (or while already running), re-invocations are no-ops
-   * so UI re-renders (e.g. language switches) never re-fetch repos or reset user state.
+   * start and finish cleanly. Once completed (or while already running, including empty spec lists),
+   * re-invocations are no-ops and `onComplete` is not called.
    */
-  start: (loadRepo: InitialPackageRepoLoader) => () => void;
+  start: (
+    loadRepo: InitialPackageRepoLoader,
+    onComplete?: (summary: InitialPackageAutoLoadSummary) => void
+  ) => () => void;
   hasCompleted: () => boolean;
 }
 
@@ -61,7 +68,10 @@ export function createInitialPackageAutoLoadController(
   let activeRunId = 0;
 
   return {
-    start(loadRepo: InitialPackageRepoLoader): () => void {
+    start(
+      loadRepo: InitialPackageRepoLoader,
+      onComplete?: (summary: InitialPackageAutoLoadSummary) => void
+    ): () => void {
       if (status !== 'idle') {
         return () => {};
       }
@@ -72,22 +82,26 @@ export function createInitialPackageAutoLoadController(
       const { signal } = controller;
 
       void (async () => {
+        let hadError = false;
         try {
           for (let i = 0; i < orderedSpecs.length; i++) {
             if (signal.aborted || runId !== activeRunId) return;
             try {
-              await loadRepo(orderedSpecs[i], {
+              const result = await loadRepo(orderedSpecs[i], {
                 autoWear: true,
                 autoSelectCharacter: i === 0,
                 signal,
               });
+              if (result === false) hadError = true;
             } catch {
+              hadError = true;
               // Individual loader errors are surfaced by the caller; keep loading remaining specs.
             }
           }
         } finally {
           if (!signal.aborted && runId === activeRunId && status === 'running') {
             status = 'done';
+            onComplete?.({ hadError });
           }
         }
       })();

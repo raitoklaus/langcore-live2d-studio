@@ -1,9 +1,9 @@
 /**
- * 云端 TTS / 真实音频波形驱动口型分析引擎（Pure WebAudio DSP）
+ * Cloud TTS / real audio waveform-driven lip-sync analysis engine (pure WebAudio DSP)
  *
- * 1. 预播放整段波形分析（AudioBuffer → 10ms 帧包络 + 过零率 + 自适应噪声门限 + 语音岛 VAD）
- * 2. 文本音素时间轴 → 真实语音岛精确对齐（开头/句中换气/结尾静音 100% 闭嘴，不漂移）
- * 3. 实时 2048-pt FFT 语音频谱共振峰提取（识别齿擦音 s/sh/x/f 与低/中/高频元音倾向）
+ * 1. Whole-waveform analysis before playback (AudioBuffer → 10ms frame envelope + zero-crossing rate + adaptive noise gate + speech-island VAD)
+ * 2. Text phoneme timeline → precise alignment to real speech islands (leading / mid-sentence breath / trailing silence keep the mouth 100% closed, no drift)
+ * 3. Real-time 2048-pt FFT formant extraction (detects sibilants s/sh/x/f and low / mid / high vowel tendencies)
  */
 
 import type { VisemeSegment, VisemeTimeline } from './viseme';
@@ -17,13 +17,13 @@ export interface SpeechIsland {
 export interface AudioLipAnalysis {
   durationMs: number;
   hopMs: number;
-  /** 归一化响度包络 [0..1]（静音段严格归 0） */
+  /** Normalized loudness envelope [0..1] (exactly 0 in silence) */
   energy: Float32Array;
-  /** 齿擦/气音比例 [0..1]（高值对应 s/sh/x/f 等清擦音，自动收小下巴开度） */
+  /** Sibilant / breath ratio [0..1] (high for voiceless fricatives like s/sh/x/f; auto-reduces jaw opening) */
   sibilant: Float32Array;
-  /** 经滞回平滑后的有声段标志（0/1） */
+  /** Voiced flag after hysteresis smoothing (0/1) */
   voiced: Uint8Array;
-  /** 真实发声区间（语音岛），已合并极短爆破音停顿、保留真实换气停顿 */
+  /** Real voiced spans (speech islands); very short plosive gaps merged, real breath pauses kept */
   islands: SpeechIsland[];
 }
 
@@ -34,13 +34,13 @@ export interface AudioFrameSample {
 }
 
 export interface LiveFormantCues {
-  /** 清擦音强度 [0..1] */
+  /** Voiceless fricative strength [0..1] */
   sibilance: number;
-  /** 嘴角展唇/收唇倾向 [-1..1]（正偏 I/E，负偏 O/U） */
+  /** Mouth-corner spread / round tendency [-1..1] (positive toward I/E, negative toward O/U) */
   formBias: number;
-  /** 圆唇倾向 [0..1]（偏 O/U） */
+  /** Rounding tendency [0..1] (toward O/U) */
   roundBias: number;
-  /** 频谱有效度 [0..1] */
+  /** Spectral confidence [0..1] */
   confidence: number;
 }
 
@@ -56,7 +56,8 @@ function percentile(values: Float32Array, p: number): number {
 }
 
 /**
- * 播放前一次扫描整段解码音频（通常 <2ms），提取 10ms 响度包络、齿擦音特征与真实发声区间。
+ * Scans the whole decoded audio once before playback (usually <2ms): 10ms loudness envelope,
+ * sibilant features and real voiced spans.
  */
 export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAnalysis {
   const sr = buffer.sampleRate;
@@ -64,7 +65,7 @@ export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAna
   const durationMs = (len / sr) * 1000;
   const chCount = buffer.numberOfChannels;
 
-  // 单声道混缩
+  // Mono downmix
   const mono = new Float32Array(len);
   for (let c = 0; c < chCount; c++) {
     const ch = buffer.getChannelData(c);
@@ -97,13 +98,26 @@ export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAna
       prev = s;
     }
     rawRms[f] = Math.sqrt(sumSq / count);
-    // 过零率换算为近似频率（Hz）
+    // Convert zero-crossing rate to an approximate frequency (Hz)
     rawZcr[f] = (crossings / count) * (sr * 0.5);
   }
 
-  // 自适应噪声底噪与峰值标定（兼容轻声/大声不同云端音色）
-  const noiseFloor = Math.max(0.004, percentile(rawRms, 0.12) * 1.45);
-  const peakCeil = Math.max(noiseFloor + 0.04, percentile(rawRms, 0.94));
+  // Adaptive noise floor and peak calibration (handles quiet / loud cloud voices
+  // as well as compact, tightly trimmed utterances with little or no silent padding).
+  const ABS_NOISE_FLOOR = 0.004;
+  // Above ~-32 dBFS, a sustained low-percentile frame is voiced speech rather than ambient noise.
+  const MAX_AMBIENT_NOISE_RMS = 0.025;
+  const p05 = percentile(rawRms, 0.05);
+  const p94 = percentile(rawRms, 0.94);
+
+  let noiseFloor = ABS_NOISE_FLOOR;
+  if (p94 <= MAX_AMBIENT_NOISE_RMS) {
+    noiseFloor = Math.max(ABS_NOISE_FLOOR, p05 * 1.45);
+  } else if (p05 <= MAX_AMBIENT_NOISE_RMS && p05 <= p94 * 0.25) {
+    // Low percentile sits within ambient-noise range and >=12 dB below speech peak.
+    noiseFloor = Math.max(ABS_NOISE_FLOOR, p05 * 1.45);
+  }
+  const peakCeil = Math.max(noiseFloor + 0.04, p94);
   const dynSpan = Math.max(0.03, peakCeil - noiseFloor);
 
   const energy = new Float32Array(frameCount);
@@ -111,14 +125,14 @@ export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAna
 
   for (let f = 0; f < frameCount; f++) {
     const norm = clamp((rawRms[f] - noiseFloor) / dynSpan, 0, 1);
-    // 软膝压缩：轻声字也有清晰动作，静音严格归 0
+    // Soft-knee compression: quiet syllables still move clearly, silence stays exactly 0
     energy[f] = norm > 0.015 ? Math.pow(norm, 0.76) : 0;
-    // ZCR > 2800Hz 且能量中等偏低通常是 s/sh/x/f 齿擦音
+    // ZCR above ~2800Hz with low-to-mid energy is usually an s/sh/x/f sibilant
     const sibScore = clamp((rawZcr[f] - 2600) / 3200, 0, 1);
     sibilant[f] = energy[f] > 0.04 ? sibScore : 0;
   }
 
-  // 轻度 3 点平滑，避免单帧毛刺
+  // Light 3-point smoothing to remove single-frame spikes
   const smoothEnergy = new Float32Array(frameCount);
   for (let f = 0; f < frameCount; f++) {
     const prev = f > 0 ? energy[f - 1] : energy[f];
@@ -126,7 +140,7 @@ export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAna
     smoothEnergy[f] = prev * 0.22 + energy[f] * 0.56 + next * 0.22;
   }
 
-  // 滞回 VAD（双阈值避免临界闪烁）
+  // Hysteresis VAD (two thresholds avoid flicker at the boundary)
   const voiced = new Uint8Array(frameCount);
   let active = false;
   for (let f = 0; f < frameCount; f++) {
@@ -136,7 +150,7 @@ export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAna
     voiced[f] = active ? 1 : 0;
   }
 
-  // 合并短于 95ms 的句内微小爆破音/换音间隙，保留 >= 95ms 的真实标点/换气静音
+  // Bridge in-sentence plosive / phoneme gaps shorter than 95ms; keep real punctuation / breath pauses >= 95ms
   const maxBridgeFrames = Math.round(95 / hopMs);
   let gapStart = -1;
   for (let f = 0; f < frameCount; f++) {
@@ -150,7 +164,7 @@ export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAna
     }
   }
 
-  // 过滤极短杂音点击 (< 40ms) 并提取语音岛
+  // Drop very short noise clicks (< 40ms) and collect speech islands
   const minIslandFrames = Math.max(2, Math.round(40 / hopMs));
   const islands: SpeechIsland[] = [];
   let runStart = -1;
@@ -187,7 +201,32 @@ export function analyzeAudioBuffer(buffer: AudioBuffer, hopMs = 10): AudioLipAna
   };
 }
 
-/** 在给定毫秒时刻对预分析包络做线性插值采样（支持提前量 Lookahead！） */
+/**
+ * Returns true when pre-scanned audio contains sustained audible energy (excluding silence or a stray click).
+ * Used to decide whether a zero-island analysis should fall back to a scaled viseme timeline
+ * rather than locking the mouth closed.
+ */
+export function hasAudibleEnergy(analysis: AudioLipAnalysis, minEnergy = 0.045): boolean {
+  const n = analysis.energy.length;
+  if (n === 0) return false;
+  let activeFrames = 0;
+  let run = 0;
+  let maxRun = 0;
+  for (let i = 0; i < n; i++) {
+    if (analysis.energy[i] >= minEnergy) {
+      activeFrames++;
+      run++;
+      if (run > maxRun) maxRun = run;
+    } else {
+      run = 0;
+    }
+  }
+  const hopMs = Number.isFinite(analysis.hopMs) && analysis.hopMs > 0 ? analysis.hopMs : 10;
+  const minFrames = Math.min(n, Math.max(1, Math.round(40 / hopMs)));
+  return maxRun >= minFrames && activeFrames / n >= 0.05;
+}
+
+/** Linearly samples the pre-analysed envelope at a given millisecond (supports lookahead). */
 export function sampleAudioFrame(analysis: AudioLipAnalysis, ms: number): AudioFrameSample {
   const n = analysis.energy.length;
   if (n === 0 || ms < 0 || ms > analysis.durationMs) {
@@ -205,10 +244,10 @@ export function sampleAudioFrame(analysis: AudioLipAnalysis, ms: number): AudioF
 }
 
 /**
- * 将文本推导出的口型时间轴对齐到真实音频的语音岛（VAD Islands）：
- * - 开头静音、句中换气、结尾静音严格填 REST（绝不在没声音时瞎张嘴）
- * - 子句数与语音岛数一致时，逐句一对一贴合真实起止时间
- * - 数量不一致时，按真实有声总时长等比映射，并自动绕开所有真实停顿
+ * Aligns the text-derived viseme timeline to the real speech islands (VAD):
+ * - Leading silence, mid-sentence breaths and trailing silence are strictly REST (never open the mouth without sound)
+ * - When the clause count matches the island count, map them one-to-one onto the real start/end times
+ * - Otherwise map proportionally by total voiced time and skip every real pause
  */
 export function alignTimelineToAudio(
   base: VisemeTimeline,
@@ -220,7 +259,7 @@ export function alignTimelineToAudio(
     return base;
   }
 
-  // 把文本时间轴按长停顿（>= 110ms 的 REST，对应逗号/句号/换行）切成子句
+  // Split the text timeline into clauses at long pauses (REST >= 110ms, i.e. commas / periods / newlines)
   const clauses: VisemeSegment[][] = [];
   let cur: VisemeSegment[] = [];
   for (const seg of base.segments) {
@@ -235,7 +274,7 @@ export function alignTimelineToAudio(
   }
   if (cur.length > 0) clauses.push(cur);
 
-  // 去掉每个子句首尾多余的 REST
+  // Trim extra leading and trailing REST from each clause
   const trimmedClauses = clauses
     .map((cl) => {
       let s = 0;
@@ -262,7 +301,7 @@ export function alignTimelineToAudio(
   };
 
   if (trimmedClauses.length === islands.length) {
-    // 精确子句 ↔ 语音岛 1:1 映射
+    // Exact clause ↔ speech island 1:1 mapping
     for (let k = 0; k < islands.length; k++) {
       const isl = islands[k];
       const cl = trimmedClauses[k];
@@ -281,7 +320,7 @@ export function alignTimelineToAudio(
       cursorMs = isl.endMs;
     }
   } else {
-    // 子句数与音频停顿数不同：把全部口型按累积有声时间映射进各个真实语音岛，严格跳过静音间隙
+    // Clause and pause counts differ: map every viseme into the real speech islands by cumulative voiced time, strictly skipping silent gaps
     const flatSpeech: VisemeSegment[] = [];
     for (const cl of trimmedClauses) {
       for (const s of cl) flatSpeech.push(s);
@@ -290,12 +329,12 @@ export function alignTimelineToAudio(
     const voicedTotal = islands.reduce((acc, isl) => acc + (isl.endMs - isl.startMs), 0);
     if (speechTotal <= 0 || voicedTotal <= 0) return base;
 
-    // 预建累积有声时间 → 实际音频时间映射
+    // Precompute the cumulative voiced-time → real audio-time mapping
     const scale = voicedTotal / speechTotal;
     let islIdx = 0;
-    let islOffset = 0; // 当前语音岛已消耗毫秒数
+    let islOffset = 0; // Milliseconds already consumed in the current island
 
-    // 开头静音
+    // Leading silence
     if (islands[0].startMs > 1) {
       pushSeg('REST', 0, islands[0].startMs, flatSpeech[0].charIndex);
       cursorMs = islands[0].startMs;
@@ -330,7 +369,7 @@ export function alignTimelineToAudio(
     }
   }
 
-  // 结尾静音
+  // Trailing silence
   if (totalMs > cursorMs + 1) {
     const lastChar = out.length > 0 ? out[out.length - 1].charIndex : 0;
     pushSeg('REST', cursorMs, totalMs - cursorMs, lastChar);
@@ -340,8 +379,8 @@ export function alignTimelineToAudio(
 }
 
 /**
- * 实时 2048-pt FFT 频谱共振峰分析（近似 F1/F2 与清擦音能量比）：
- * 用于对云端 TTS 真实语音做轻度声学微调（如 s/sh/x/f 自动收口、低频圆润音微加强圆唇）。
+ * Real-time 2048-pt FFT formant analysis (approximate F1/F2 and voiceless-fricative energy ratio):
+ * applies a light acoustic correction to cloud TTS audio (e.g. close the mouth on s/sh/x/f, add rounding on low, mellow sounds).
  */
 export function extractLiveFormantCues(
   freqDb: Float32Array,
@@ -366,15 +405,15 @@ export function extractLiveFormantCues(
     return sum / Math.max(1, b1 - b0 + 1);
   };
 
-  const pLow = bandPower(220, 580);      // F1 低频（U / I / 鼻音）
-  const pF1Hi = bandPower(580, 1150);    // F1 高频（A / O 开口共振）
-  const pF2Mid = bandPower(1150, 2200);  // F2 中频（A / E）
-  const pF2Hi = bandPower(2200, 3800);   // F2 高频（I / E 展唇）
-  const pSib = bandPower(4200, 8200);    // 清擦音（s / sh / x / f）
+  const pLow = bandPower(220, 580);      // F1 low band (U / I / nasal)
+  const pF1Hi = bandPower(580, 1150);    // F1 high band (A / O open resonance)
+  const pF2Mid = bandPower(1150, 2200);  // F2 mid band (A / E)
+  const pF2Hi = bandPower(2200, 3800);   // F2 high band (I / E spread lips)
+  const pSib = bandPower(4200, 8200);    // Voiceless fricatives (s / sh / x / f)
 
   const vocalTotal = pLow + pF1Hi + pF2Mid + pF2Hi + 1e-10;
   const total = vocalTotal + pSib;
-  // 总功率高于环境底噪时才输出有效声学倾向
+  // Only emit useful acoustic tendencies when total power is above the ambient floor
   const totalDb = 10 * Math.log10(total + 1e-12);
   const confidence = clamp((totalDb + 64) / 26, 0, 1);
   if (confidence <= 0.02) {
@@ -385,7 +424,7 @@ export function extractLiveFormantCues(
   const hiRatio = (pF2Hi + pF2Mid * 0.45) / vocalTotal;
   const loRatio = (pLow + pF1Hi * 0.55) / vocalTotal;
 
-  // 高频能量占优偏向展唇 (I/E)，低频集中偏向圆唇 (O/U)
+  // High-frequency energy favours spread lips (I/E); low-frequency concentration favours rounding (O/U)
   const formBias = clamp((hiRatio - loRatio) * 1.4, -1, 1);
   const roundBias = clamp((pLow / vocalTotal - 0.36) * 2.1, 0, 1);
 

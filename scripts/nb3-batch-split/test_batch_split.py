@@ -74,19 +74,20 @@ class CollectAndCliTests(unittest.TestCase):
                 "a/b.png",
                 "a-b.png",
                 "!!!.png",
-                "???.png",
-                "CON.png",
-                "CON.v1.png",
+                "@@@.png",
             ):
                 (root / rel).write_bytes(b"fake")
             items = batch_split.collect(root)
             names = [n for _, n in items]
-            self.assertEqual(len(names), 9)
-            self.assertEqual(len(set(names)), 9)
-            self.assertIn("_con", names)
-            self.assertIn("_con.v1", names)
+            self.assertEqual(len(names), 7)
+            self.assertEqual(len(set(names)), 7)
             self.assertIn("image", names)
             self.assertIn("image-2", names)
+
+    def test_sanitize_names_that_windows_cannot_create(self):
+        for stem, expected in (("???", "image"), ("CON", "_con"), ("CON.v1", "_con.v1")):
+            with self.subTest(stem=stem):
+                self.assertEqual(batch_split.sanitize_name([stem]), expected)
 
     def test_collect_skips_nested_out_root_on_reruns(self):
         with tempfile.TemporaryDirectory() as td:

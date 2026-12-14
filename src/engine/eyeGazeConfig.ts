@@ -62,3 +62,20 @@ export function resolveStarryEyeGazeY(
   if (!customEyeGaze && !hasIndependentPupil) return LEGACY_STARRY_GAZE_Y;
   return resolveEyeGazeConfig(customEyeGaze, hasIndependentPupil).highlightMainY;
 }
+
+/**
+ * Resolves a single eye's normalized gaze component in [-1, 1] from the binocular base
+ * (`ParamEyeBallX` / `ParamEyeBallY`) and its zero-default differential (`ParamEyeBallDiffX` / `DiffY`).
+ * Avatar `_L` (screen-right) receives `base + diff`; `_R` (screen-left) receives `base - diff`.
+ */
+export function resolveSideEyeGaze(
+  base: number,
+  diff: number,
+  isLeftPart: boolean
+): number {
+  const safeBase = Number.isFinite(base) ? base : 0;
+  const safeDiff = Number.isFinite(diff) ? diff : 0;
+  const raw = isLeftPart ? safeBase + safeDiff : safeBase - safeDiff;
+  const clamped = raw < -1 ? -1 : raw > 1 ? 1 : raw;
+  return clamped === 0 ? 0 : clamped;
+}

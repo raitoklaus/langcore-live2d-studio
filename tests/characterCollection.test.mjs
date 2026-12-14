@@ -75,7 +75,7 @@ for (const entry of readdirSync(packs, { withFileTypes: true })) {
         for (const name of [p.id, p.grip.part]) assert.ok(alpha(name, p.grip.at) > 0, name);
       }
     }
-    // 转头时后发和脸有不同视差，脸后必须有连续的发色，不能留出脸形透明洞。
+    // Rear hair and face parallax differently when the head turns, so hair colour must be continuous behind the face with no face-shaped transparent hole.
     const face = layers.get('face_base');
     const back = layers.get('back_hair');
     assert.ok(back.zIndex < face.zIndex);

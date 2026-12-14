@@ -28,7 +28,7 @@ class RearHairTests(unittest.TestCase):
         fringe = sheet('hair_bangs')
         with TemporaryDirectory() as directory:
             qa = Path(directory)
-            # 真实前发有脸形开口，不能单独用作后发。
+            # Real bangs have a face-shaped opening and cannot serve as rear hair on their own.
             _, bad = inspect_rear_hair(fringe, face, qa)
             self.assertEqual(bad['status'], 'repair')
             _, fixed = inspect_rear_hair(fringe, face, qa, rear)

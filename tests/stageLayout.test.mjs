@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { needsSafariBleed, stageHome } from '../src/stage/stageLayout.ts';
+import { isHomeView, needsSafariBleed, stageHome } from '../src/stage/stageLayout.ts';
+
+test('9:16 rigs keep the same toolbar clearance as 3:4 rigs in portrait', () => {
+  const tall = { canvasWidth: 864, canvasHeight: 1536 };
+  const regular = { canvasWidth: 864, canvasHeight: 1152 };
+  for (const [width, height] of [[320, 568], [375, 812], [390, 844], [430, 932]]) {
+    const view = stageHome(width, height, 0, tall);
+    const fill = Math.min(1, width / height * tall.canvasHeight / tall.canvasWidth) * view.zoom;
+    assert.ok((1 - view.panY - fill) * height / 2 >= 108 - 1e-6);
+    assert.ok(view.zoom < stageHome(width, height).zoom);
+    assert.deepEqual(stageHome(width, height, 0, regular), stageHome(width, height));
+  }
+  assert.deepEqual(stageHome(1440, 900, 0, tall), stageHome(1440, 900));
+  assert.deepEqual(stageHome(844, 390, 0, tall), stageHome(844, 390));
+});
+
+test('refitting recognizes round-trip rounding but preserves manual zoom and pan', () => {
+  const home = stageHome(390, 844);
+  assert.ok(isHomeView({ ...home, zoom: Number(home.zoom.toFixed(2)) }, home));
+  for (const field of ['zoom', 'panX', 'panY']) {
+    assert.ok(!isHomeView({ ...home, [field]: home[field] + 0.1 }, home));
+  }
+});
 
 test('home framing leaves room above the face in portrait, landscape and tablet viewports', () => {
   for (const [width, height] of [

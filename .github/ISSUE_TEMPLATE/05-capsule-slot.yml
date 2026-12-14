@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Studio top-bar character capsule slots are **maintainer-curated and require special approval**.
+        Include a written bio, reference sheet and rights declaration. Wait for **maintainer approval** before opening a PR for a top-bar character slot.
         Studio 顶栏角色胶囊位属于**主站精选特批席位**，进入评审必须提供**完整的人设文案、设定图与原作者声明**；请等待维护者特批确认后再提交 PR。
   - type: textarea
     id: bio

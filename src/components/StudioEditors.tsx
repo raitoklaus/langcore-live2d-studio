@@ -19,7 +19,7 @@ import { PartPreviewModal } from './PartPreviewModal';
 import { useStudioExtras } from './studioI18nExtras';
 import {
   buildPhysicsToggleItems, filterAndGroupParts, filterLayerView, INITIAL_LAYER_VIEW,
-  PART_GROUP_ORDER, toggleLayerGroup, type PartFilter,
+  PART_GROUP_ORDER, resolveHead9AxisStatus, toggleLayerGroup, type PartFilter,
 } from './studioPanelModel';
 
 const PART_FILTERS: PartFilter[] = ['all', 'face', 'hair', 'body', 'accessory'];
@@ -598,6 +598,88 @@ export const PhysicsEditor: React.FC<PhysicsEditorProps> = React.memo(
             onChange={(v) => onChangePhysics({ blinkInterval: v })}
           />
         </div>
+      </div>
+    );
+  }
+);
+
+interface Head9AxisToggleProps {
+  enabled: boolean;
+  supported: boolean;
+  onToggle: () => void;
+}
+
+export const Head9AxisToggle: React.FC<Head9AxisToggleProps> = React.memo(
+  ({ enabled, supported, onToggle }) => {
+    const { t } = useI18n();
+    const status = resolveHead9AxisStatus(enabled, supported);
+    const modeBadge = status === 'active' ? t.head9AxisMode9 : t.head9AxisMode3;
+    const hint =
+      status === 'active'
+        ? t.head9AxisActiveHint
+        : status === 'fallback'
+          ? t.head9AxisFallbackHint
+          : t.head9AxisOffHint;
+
+    return (
+      <div
+        className="mb-1.5 rounded-[12px] overflow-hidden"
+        style={{
+          background: 'var(--md-sys-color-surface-container)',
+          border: '1px solid var(--md-sys-color-outline-variant)',
+        }}
+        data-head-9axis-status={status}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          onClick={onToggle}
+          className="md3-interactive w-full min-h-11 px-2.5 py-2 flex flex-col gap-1 text-left cursor-pointer"
+        >
+          <span className="w-full flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className="text-[12px] font-medium truncate">{t.head9AxisLabel}</span>
+              <span
+                className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none shrink-0"
+                style={
+                  status === 'active'
+                    ? {
+                        background: 'var(--md-sys-color-primary-container)',
+                        color: 'var(--md-sys-color-on-primary-container)',
+                      }
+                    : {
+                        background: 'var(--md-sys-color-surface-container-highest)',
+                        color: 'var(--md-sys-color-on-surface-variant)',
+                      }
+                }
+              >
+                {modeBadge}
+              </span>
+            </span>
+            <span
+              className="relative w-9 h-5 rounded-full transition-colors shrink-0"
+              style={{
+                background:
+                  status === 'active'
+                    ? 'var(--md-sys-color-primary)'
+                    : status === 'fallback'
+                      ? 'var(--md-sys-color-outline)'
+                      : 'var(--md-sys-color-surface-container-highest)',
+              }}
+            >
+              <span
+                className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform"
+                style={{
+                  transform: enabled ? 'translateX(16px)' : 'translateX(0)',
+                }}
+              />
+            </span>
+          </span>
+          <span className="text-[10.5px] leading-snug text-[var(--md-sys-color-on-surface-variant)]">
+            {hint}
+          </span>
+        </button>
       </div>
     );
   }

@@ -18,6 +18,7 @@ Capsule characters may be used for non-commercial promotion with credit. Commerc
 | [Kuroha](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=kuroha) | sukecom-code (sukecom) | [#169](https://github.com/Misakago/langcore-live2d-studio/issues/169) | [308e8d57](https://github.com/sukecom-code/langcore-live2d-studio/tree/308e8d57d678b80889d17586f95ce2ee6272fe27) |
 | [Yukishi](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=yukishi) | phanhanhngoc220-lab (ゆう) | [#170](https://github.com/Misakago/langcore-live2d-studio/issues/170) | [a4266134](https://github.com/phanhanhngoc220-lab/langcore-live2d-studio/tree/a4266134754fc5cdc95365ce635bb3771dacbafe) |
 | [墨铃 Moling](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=moling) | LLL (design) · myds1808 | [#178](https://github.com/Misakago/langcore-live2d-studio/issues/178) | [b7edbaad](https://github.com/Misakago/langcore-live2d-studio/tree/b7edbaadd9a2826f04c814709861554cb3593797/public/characters/moling) |
+| [塞莉娅 Seria](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=seria) | [@YOUTH368](https://github.com/YOUTH368) | [#216](https://github.com/Misakago/langcore-live2d-studio/issues/216) | [2081d41b](https://github.com/Misakago/langcore-live2d-studio/tree/2081d41bc3f443a0784c2684cd2c590d325af1d5/public/characters/seria) · [Showcase](https://github.com/YOUTH368/seria-live2d) |
 
 ## AI 娘合集 / AI Girls collection
 

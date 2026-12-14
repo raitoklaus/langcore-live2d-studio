@@ -40,6 +40,18 @@ export function isBangsEffectActive(visible: boolean, liveOpacity: number): bool
 }
 
 /**
+ * Scales the forehead cast-shadow alpha by the casting bangs layer's effective live opacity
+ * (including any angle-driven fade), clamped to `[0, 1]`.
+ */
+export function computeBangsShadowOpacity(
+  shadowAlpha: number,
+  casterLiveOpacity: number
+): number {
+  if (!Number.isFinite(shadowAlpha) || !Number.isFinite(casterLiveOpacity)) return 0;
+  return Math.max(0, Math.min(1, shadowAlpha * casterLiveOpacity));
+}
+
+/**
  * Resolves the per-frame bangs pass plan in-place from all `HAIR_BANGS` parts (ordered by zIndex).
  *
  * - Picks the last *currently drawn* bangs layer as `overBangsTriggerPartId` so hiding or zeroing

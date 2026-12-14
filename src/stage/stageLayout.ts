@@ -1,10 +1,15 @@
 import { slotOffsets } from './castCore.ts';
 
+type CanvasSize = { canvasWidth: number; canvasHeight: number };
+
 /** Fit the rig to the shorter axis. For groups, also reserve space for the Studio controls. */
-export function stageHome(width: number, height: number, guests = 0) {
+export function stageHome(width: number, height: number, guests = 0, rig?: CanvasSize | null) {
   const desktop = width >= 1024;
   const aspect = width / Math.max(1, height);
-  const fit = Math.min(1, aspect / 0.75);
+  // A tall rig fills more of the viewport height at the same zoom. Match the
+  // renderer's aspect fit without enlarging wider packs beyond the usual 3:4 frame.
+  const modelAspect = rig ? Math.min(0.75, rig.canvasWidth / rig.canvasHeight) : 0.75;
+  const fit = Math.min(1, aspect / modelAspect);
   const fill = width > height ? 0.78 : height < 680 ? 0.79 : 0.87;
   if (!guests) {
     if (desktop) return { zoom: 0.88, panX: 0, panY: -0.06 };
@@ -24,6 +29,13 @@ export function stageHome(width: number, height: number, guests = 0) {
   const zoom = Math.min(desktop ? 0.88 : vertical, available / extent);
   const center = desktop ? 0 : landscape ? 54 / height : 0.08;
   return { zoom, panX: desktop ? -48 / width : 0, panY: center + (1 - scale) * zoom };
+}
+
+type StageView = ReturnType<typeof stageHome>;
+
+export function isHomeView(view: StageView, home: StageView): boolean {
+  return Math.abs(view.zoom - home.zoom) < 0.006 &&
+    Math.abs(view.panX - home.panX) < 0.006 && Math.abs(view.panY - home.panY) < 0.006;
 }
 
 /** Only the iOS Safari tab bars sample the overscan area. Ordinary webviews must not scroll. */

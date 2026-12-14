@@ -6,12 +6,11 @@ import {
   APPLICATION_URL,
   CAPSULE_TERMS,
   getPrompt,
-  SPLIT_GUIDE,
   SLOT_COPY,
   WORKSHOP_DIALOG,
   WORKSHOP_URL,
 } from '../workshop/antigravityPrompt';
-import { DISCORD_URL, DiscordLogoIcon, QQ_GROUP_URL, QQLogoIcon } from './BrandLinkWithGuide';
+import { RoutekSponsor, DISCORD_URL, DiscordLogoIcon, QQ_GROUP_URL, QQLogoIcon } from './BrandLinkWithGuide';
 
 const HELP_CTA: Record<Locale, string> = {
   'zh-CN': '进 QQ 群交流 / 求助',
@@ -40,9 +39,24 @@ export const AntigravityCopiedDialog: React.FC<AntigravityCopiedDialogProps> = (
   if (!open) return null;
 
   return (
-    <PromptDialog titleId="antigravity-copied-title" onClose={onClose}>
+    <PromptDialog titleId="antigravity-copied-title" onClose={onClose} celebrate={!manual}>
       <div className="min-w-0">
-        <h2 id="antigravity-copied-title" className="text-[14px] font-semibold leading-tight">
+        <h2
+          id="antigravity-copied-title"
+          className={manual
+            ? 'text-[14px] font-semibold leading-tight'
+            : 'mb-2 flex items-center gap-2 text-[22px] font-extrabold leading-tight text-balance'}
+        >
+          {!manual && (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="prompt-success-mark size-7 shrink-0 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+            >
+              <path d="M6 12.5 10 16.5 18 8" pathLength="1" fill="none" stroke="currentColor"
+                strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
           {manual ? t.manualPrompt : copy.dialogTitle}
         </h2>
         {manual && (
@@ -61,27 +75,24 @@ export const AntigravityCopiedDialog: React.FC<AntigravityCopiedDialogProps> = (
         <p className="mt-1 text-[12px] leading-snug text-[var(--md-sys-color-on-surface-variant)]">
           {copy.dialogBody}
         </p>
-        <p className="mt-3 rounded-2xl p-3 text-[13px] leading-relaxed bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
-          {SPLIT_GUIDE[locale]}
-          <a
-            href="https://github.com/Misakago/langcore-live2d-studio/tree/main/scripts/nb3-batch-split"
-            className="mt-1 flex min-h-11 items-center font-semibold underline underline-offset-4"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Nano Banana 3 ·{' '}
+        <a
+          href="https://github.com/Misakago/langcore-live2d-studio/tree/main/scripts/nb3-batch-split"
+          className="flex min-h-11 items-center font-semibold text-[13px] text-[var(--md-sys-color-primary)] underline underline-offset-4"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Nano Banana 3 ·{' '}
+          {
             {
-              {
-                'zh-CN': '拆件教程',
-                'zh-TW': '拆件教學',
-                en: 'Layer guide',
-                ja: 'パーツ分割ガイド',
-                ko: '레이어 분리 가이드',
-              }[locale]
-            }{' '}
-            ↗
-          </a>
-        </p>
+              'zh-CN': '拆件教程',
+              'zh-TW': '拆件教學',
+              en: 'Layer guide',
+              ja: 'パーツ分割ガイド',
+              ko: '레이어 분리 가이드',
+            }[locale]
+          }{' '}
+          ↗
+        </a>
         <a
           className="flex min-h-11 items-center font-semibold text-[13px] text-[var(--md-sys-color-primary)] underline underline-offset-4"
           href={variant === 'capsule' ? APPLICATION_URL : WORKSHOP_URL}
@@ -94,6 +105,7 @@ export const AntigravityCopiedDialog: React.FC<AntigravityCopiedDialogProps> = (
           <p className="mt-2 text-[12px] font-medium leading-normal">{CAPSULE_TERMS[locale]}</p>
         )}
       </div>
+      {!manual && <RoutekSponsor placement="prompt" />}
       <div className="flex items-center justify-between gap-2">
         <a
           href={isChinese ? QQ_GROUP_URL : DISCORD_URL}

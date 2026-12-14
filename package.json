@@ -37,6 +37,7 @@
     "@types/react-dom": "^19.1.2",
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^4.5.0",
+    "fflate": "0.8.2",
     "pngjs": "^7.0.0",
     "tailwindcss": "^4.1.7",
     "typescript": "~5.9.3",

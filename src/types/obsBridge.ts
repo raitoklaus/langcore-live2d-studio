@@ -46,6 +46,7 @@ export interface ObsStageSnapshot {
   trackingConfig: FaceTrackingConfig;
   stageCast: StageCast;
   wornAccessories: WornAccessory[];
+  head9AxisEnabled?: boolean;
   view: ObsFramingView;
   updatedAt: number;
 }

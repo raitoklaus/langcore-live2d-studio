@@ -132,3 +132,50 @@ export const BrandLink: React.FC<{ compact?: boolean }> = ({ compact = false }) 
     </a>
   );
 };
+
+// The downloadable single-character edition omits the demo site's artwork.
+const routekLogo = import.meta.glob<string>('../../docs/routek.webp', {
+  eager: true, import: 'default',
+})['../../docs/routek.webp'];
+
+const ROUTEK_COPY = {
+  'zh-CN': ['赞助商', '一站式接入文本、图像、视频与音频主流大模型'],
+  'zh-TW': ['贊助商', '一站式接入文字、圖像、影片與音訊主流大模型'],
+  en: ['Sponsor', 'Access leading text, image, video and audio models in one place'],
+  ja: ['スポンサー', 'テキスト・画像・動画・音声の主要な大規模モデルを一か所で利用'],
+  ko: ['스폰서', '텍스트, 이미지, 동영상, 오디오 분야의 주요 대규모 모델을 한곳에서 이용'],
+};
+
+export function RoutekSponsor({ placement }: { placement: 'header' | 'prompt' }) {
+  const { locale } = useI18n();
+  if (!routekLogo) return null;
+  const [label, description] = ROUTEK_COPY[locale];
+  const header = placement === 'header';
+  return (
+    <a
+      href="https://www.routek.ai/?via=32oxn3vrzrj4gfe5"
+      target="_blank"
+      rel="sponsored noopener noreferrer"
+      aria-label={`${label} · Routek.ai · ${description}`}
+      data-tooltip={header ? description : undefined}
+      style={header ? { '--routek-logo': `url("${routekLogo}")` } as React.CSSProperties : undefined}
+      className={header
+        ? 'routek-entry md3-interactive inline-flex shrink-0 items-center justify-center rounded-full'
+        : 'md3-interactive flex min-h-11 items-center gap-2.5 rounded-2xl px-3 py-2.5 bg-[var(--md-sys-color-surface-container-high)]'}
+    >
+      <img src={routekLogo} alt="" className={header ? undefined : 'size-7 shrink-0'} />
+      {!header && (
+        <>
+          <span className="flex-1 text-balance text-[12px] leading-snug text-[var(--md-sys-color-on-surface-variant)]">
+            <span className="block mb-0.5">
+              <strong className="text-[13px] text-[var(--md-sys-color-primary)] underline underline-offset-2">Routek.ai</strong>
+              <span className="ml-2 text-[11px]">{label}</span>
+            </span>
+            {description}
+          </span>
+          <ArrowUpRight size={16} aria-hidden="true" className="text-[var(--md-sys-color-primary)]" />
+        </>
+      )}
+    </a>
+  );
+}

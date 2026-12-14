@@ -80,8 +80,8 @@ export interface AgentStateRequest {
   characterId?: string;
   expression?: string;
   props?: Record<string, boolean>;
-  /** Optional persistent parameter overrides while this semantic state is active. */
-  params?: Partial<Record<ParamId, number>>;
+  /** Optional persistent parameter overrides while this semantic state is active. Pass `null` to clear overrides explicitly. */
+  params?: Partial<Record<ParamId, number>> | null;
 }
 
 export interface AgentInterruptRequest {
@@ -105,6 +105,8 @@ export interface AgentClientCapabilities {
   expressions: string[];
   props: AgentPropCapability[];
   canRecord: boolean;
+  /** True when this client has paused local playback (e.g. Studio while Desktop Pet owns rendering). */
+  paused?: boolean;
 }
 
 export interface AgentClientInfo extends AgentClientCapabilities {

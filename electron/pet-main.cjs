@@ -80,6 +80,8 @@ function getArgValue(prefix, fallback = '') {
 const TARGET_URL = getArgValue('--url=', 'http://127.0.0.1:5173/?mode=pet');
 const ALLOWED_ORIGIN = getArgValue('--origin=', 'http://127.0.0.1:5173');
 const INITIAL_CHARACTER = getArgValue('--character=', 'langcore');
+const CAPTURE_PROTECTION_SUPPORTED =
+  process.platform === 'win32' || process.platform === 'darwin';
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
@@ -111,6 +113,7 @@ let resizeState = null;
 const trayState = {
   visible: true,
   clickThroughLocked: false,
+  captureProtected: false,
   characterId: INITIAL_CHARACTER,
   characters: [],
   webcamActive: false,
@@ -282,6 +285,23 @@ function setClickThroughLocked(locked) {
   sendMainAction({ type: 'lock-changed', locked: next });
 }
 
+function applyContentProtection(targetWin, enabled) {
+  if (!CAPTURE_PROTECTION_SUPPORTED || !targetWin || targetWin.isDestroyed()) return;
+  targetWin.setContentProtection(Boolean(enabled));
+}
+
+function setCaptureProtected(protectedState) {
+  if (!CAPTURE_PROTECTION_SUPPORTED) {
+    trayState.captureProtected = false;
+    return;
+  }
+  const next = Boolean(protectedState);
+  trayState.captureProtected = next;
+  applyContentProtection(win, next);
+  rebuildTrayMenu();
+  sendMainAction({ type: 'capture-protection-changed', captureProtected: next });
+}
+
 function setWindowVisible(visible) {
   if (!win || win.isDestroyed()) return;
   const next = Boolean(visible);
@@ -289,9 +309,13 @@ function setWindowVisible(visible) {
   if (next) {
     applyWin32FramelessFix(win, true);
     applyWindowShape(win);
+    applyContentProtection(win, trayState.captureProtected);
     win.showInactive();
     win.setAlwaysOnTop(true, 'screen-saver');
     applyWin32FramelessFix(win, false);
+    if (trayState.captureProtected) {
+      applyContentProtection(win, true);
+    }
     startCursorPolling();
   } else {
     stopGestureLoop(false);
@@ -436,6 +460,16 @@ function buildPetContextMenu() {
       checked: Boolean(trayState.clickThroughLocked),
       click: () => setClickThroughLocked(!trayState.clickThroughLocked),
     },
+    ...(CAPTURE_PROTECTION_SUPPORTED
+      ? [
+          {
+            label: '录屏/共享时隐藏桌宠',
+            type: 'checkbox',
+            checked: Boolean(trayState.captureProtected),
+            click: () => setCaptureProtected(!trayState.captureProtected),
+          },
+        ]
+      : []),
     {
       label: '重置位置与大小',
       click: () => resetWindowBounds(),
@@ -455,7 +489,7 @@ function rebuildTrayMenu() {
 
 function setupTray() {
   const iconPath = path.join(__dirname, 'tray-icon.png');
-  let icon = nativeImage.createFromPath(iconPath);
+  let icon = nativeImage.createFromPath(fs.existsSync(iconPath) ? iconPath : path.join(__dirname, '../public/model/avatar.png'));
   if (icon.isEmpty()) {
     icon = nativeImage.createEmpty();
   }
@@ -578,6 +612,13 @@ function setupIpc() {
     setWindowVisible(visible);
   });
 
+  ipcMain.handle('pet:get-main-state', () => ({
+    visible: trayState.visible,
+    clickThroughLocked: trayState.clickThroughLocked,
+    captureProtected: trayState.captureProtected,
+    captureProtectionSupported: CAPTURE_PROTECTION_SUPPORTED,
+  }));
+
   ipcMain.on('pet:set-locked', (_event, locked) => {
     setClickThroughLocked(locked);
   });
@@ -595,7 +636,7 @@ function setupIpc() {
 
   ipcMain.on('pet:sync-tray', (_event, payload) => {
     if (!payload || typeof payload !== 'object') return;
-    // visible and clickThroughLocked are owned strictly by main process
+    // visible, clickThroughLocked, and captureProtected are owned strictly by main process
     if (typeof payload.characterId === 'string') trayState.characterId = payload.characterId;
     if (Array.isArray(payload.characters)) trayState.characters = payload.characters;
     if (typeof payload.webcamActive === 'boolean') trayState.webcamActive = payload.webcamActive;
@@ -616,6 +657,8 @@ function setupParentIpcBridge() {
         setWindowVisible(!trayState.visible);
       } else if (msg.action === 'toggle-lock') {
         setClickThroughLocked(!trayState.clickThroughLocked);
+      } else if (msg.action === 'toggle-capture-protection') {
+        setCaptureProtected(!trayState.captureProtected);
       } else if (msg.action === 'reset-bounds') {
         resetWindowBounds();
       } else if (msg.action === 'show') {
@@ -677,9 +720,13 @@ function createPetWindow() {
     if (!win || win.isDestroyed()) return;
     applyWin32FramelessFix(win, true);
     applyWindowShape(win);
+    applyContentProtection(win, trayState.captureProtected);
     win.showInactive();
     win.setAlwaysOnTop(true, 'screen-saver');
     applyWin32FramelessFix(win, false);
+    if (trayState.captureProtected) {
+      applyContentProtection(win, true);
+    }
     startCursorPolling();
   });
 

@@ -20,7 +20,8 @@ import {
 } from 'lucide-react';
 import type { CharacterId, RenderOptions, TrackingMode } from '../types/live2d';
 import { useI18n } from '../i18n/translations';
-import { BrandLink } from './BrandLinkWithGuide';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import { BrandLink, RoutekSponsor } from './BrandLinkWithGuide';
 import { CharacterSwitcher } from './CharacterSwitcher';
 import { Md3BackdropSelect } from './Md3BackdropSelect';
 import type { Md3Backdrop } from '../stage/md3Backdrops';
@@ -67,7 +68,7 @@ interface TopToolbarProps {
   onCopyShareUrl: () => void;
   holoCardOpen?: boolean;
   onToggleHoloCard?: () => void;
-  /** 语核酱 SAR 3D card overlay (src/sarCard). */
+  /** LangCore SAR 3D card overlay (src/sarCard). */
   sarCardOpen?: boolean;
   onToggleSarCard?: () => void;
   petBridgeAvailable?: boolean;
@@ -233,6 +234,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
             loading={characterLoading}
           />
         </div>
+        <RoutekSponsor placement="header" />
 
         {!holoCardOpen && quickActions}
         {weChatButton}
@@ -479,6 +481,7 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
                 )
               )}
 
+              <LanguageSwitcher />
               <button type="button" aria-label={t.moreTools} aria-haspopup="dialog" onClick={onOpenTools}
                 className="studio-more md3-interactive"><Ellipsis size={18} /><span>{t.moreTools}</span></button>
             </>

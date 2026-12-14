@@ -2,16 +2,20 @@ import React, { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExtern
 import { createPortal } from 'react-dom';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { Check, ChevronDown, ExternalLink, LoaderCircle, X } from 'lucide-react';
-import banana from '../../docs/nano-banana.svg';
 import {
   getAllCharacterPacks,
   resolvePackCopy,
   subscribeCharacterPacks,
 } from '../characters/registry';
+import { collectionCreators } from '../characters/creator';
 import type { CharacterId, CharacterPack } from '../characters/types';
 import { useI18n } from '../i18n/translations';
 import { SLOT_COPY, getPrompt } from '../workshop/antigravityPrompt';
 import { AntigravityCopiedDialog } from './AntigravityCopiedDialog';
+
+const banana = import.meta.glob<string>('../../docs/nano-banana.svg', {
+  eager: true, import: 'default',
+})['../../docs/nano-banana.svg'];
 
 interface CharacterSwitcherProps {
   activeCharacterId: CharacterId;
@@ -73,6 +77,7 @@ export const CharacterSwitcher: React.FC<CharacterSwitcherProps> = React.memo(
     const [tab, setTab] = useState('');
     const activeIndex = Math.max(0, groups.findIndex(([key]) => key === tab));
     const [activeTab, visiblePacks] = groups[activeIndex];
+    const creators = activeTab === 'ai-girls' ? collectionCreators(visiblePacks.map(pack => pack.creator)) : [];
     const collectionLabel = (key: string) =>
       key === '' ? t.collectionCapsules : key === 'ai-girls' ? t.collectionAiGirls : key;
 
@@ -99,8 +104,10 @@ export const CharacterSwitcher: React.FC<CharacterSwitcherProps> = React.memo(
       panel.showModal();
       position();
       const active = panel.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-      active?.focus({ preventScroll: true });
-      active?.scrollIntoView({ block: 'nearest' });
+      // Always open capsules at the invitation, even when the selected pack is far down.
+      const initial = panel.querySelector<HTMLButtonElement>('.character-apply') ?? active;
+      initial?.focus({ preventScroll: true });
+      initial?.scrollIntoView({ block: 'nearest' });
       window.addEventListener('resize', position);
       return () => {
         window.removeEventListener('resize', position);
@@ -144,8 +151,18 @@ export const CharacterSwitcher: React.FC<CharacterSwitcherProps> = React.memo(
               if (event.target === event.currentTarget) setOpen(false);
             }}
           >
-            <div className="flex items-center gap-2 px-4 pt-3 pb-2">
+            <div className="character-heading items-center gap-x-2 px-4 pt-3 pb-2">
               <h2 id={titleId} className="text-base font-semibold">{t.switchCharacter}</h2>
+              {creators.length > 0 && (
+                <div className="collection-credits">
+                  {creators.map(({ name, url }) => (
+                    <a key={url} href={url} target="_blank" rel="noopener noreferrer"
+                      className="character-tab-credit md3-interactive" aria-label={`${t.creator} · ${name}`}>
+                      {name}<ExternalLink size={12} aria-hidden="true" />
+                    </a>
+                  ))}
+                </div>
+              )}
               {groups.length === 1 && (
                 <span className="text-sm opacity-60 tabular-nums">{visiblePacks.length}</span>
               )}
@@ -153,35 +170,45 @@ export const CharacterSwitcher: React.FC<CharacterSwitcherProps> = React.memo(
                 aria-label={t.closePanel} onClick={() => setOpen(false)}><X size={19} /></button>
             </div>
             {groups.length > 1 && (
-              <div role="tablist" aria-label={t.switchCharacter} className="character-tabs" onKeyDown={handleTabKeys}>
-                {groups.map(([key, list], index) => (
-                  <button key={key} id={`${gridId}-tab-${index}`} type="button" role="tab" data-collection={key}
-                    aria-label={`${collectionLabel(key)} · ${list.length}`}
-                    aria-selected={activeTab === key} aria-controls={gridId} tabIndex={activeTab === key ? 0 : -1}
-                    className="character-tab md3-interactive" onClick={() => setTab(key)}>
-                    {collectionLabel(key)}
-                    <span className="tabular-nums opacity-60">{list.length}</span>
-                  </button>
-                ))}
+              <div className="character-tab-row">
+                <div role="tablist" aria-label={t.switchCharacter} className="character-tabs" onKeyDown={handleTabKeys}>
+                  {groups.map(([key, list], index) => (
+                    <button key={key} id={`${gridId}-tab-${index}`} type="button" role="tab" data-collection={key}
+                      aria-label={`${collectionLabel(key)} · ${list.length}`}
+                      aria-selected={activeTab === key} aria-controls={gridId} tabIndex={activeTab === key ? 0 : -1}
+                      className="character-tab md3-interactive" onClick={() => setTab(key)}>
+                      {collectionLabel(key)}
+                      <span className="tabular-nums opacity-60">{list.length}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             <div key={activeTab} id={gridId} role={groups.length > 1 ? 'tabpanel' : undefined}
               aria-labelledby={groups.length > 1 ? `${gridId}-tab-${activeIndex}` : undefined}
               className="character-grid" onKeyDown={navigateCards}>
+              {activeTab === '' && (
+                <button type="button" className="character-card character-apply" aria-label={slot.label} aria-description={slot.title}
+                  onClick={() => void handleCopySlot()}>
+                  <span className="character-portrait">
+                    {banana ? <img className="character-banana" src={banana} alt="" /> : <span className="text-4xl">＋</span>}
+                  </span>
+                  <span className="block truncate py-2 px-1">{slot.label}</span>
+                </button>
+              )}
               {visiblePacks.map((pack) => {
                 const active = selected.id === pack.id;
                 const { name } = resolvePackCopy(pack, locale);
-                const credit = pack.creator ?? (pack.remoteSource && {
-                  name: pack.remoteSource.author,
-                  url: pack.remoteSource.repoUrl,
-                });
+                const credit = pack.creator
+                  ? (creators.length ? undefined : pack.creator)
+                  : pack.remoteSource && { name: pack.remoteSource.author, url: pack.remoteSource.repoUrl };
                 const creditLabel = credit && `${name} · ${pack.creator ? t.creator : t.packSource} · ${credit.name}`;
                 return (
                   <div key={pack.id} className="character-card" data-active={active}>
                     <button type="button" aria-pressed={active} className="flex w-full flex-1 flex-col cursor-pointer"
                       onClick={() => {
                         setOpen(false);
-                        if (!active) onSelectCharacter(pack.id);
+                        onSelectCharacter(pack.id);
                       }}>
                       <span className="character-portrait" style={{ backgroundColor: `color-mix(in srgb, ${pack.accent} 16%, transparent)` }}>
                         <Portrait pack={pack} name={name} />
@@ -203,15 +230,6 @@ export const CharacterSwitcher: React.FC<CharacterSwitcherProps> = React.memo(
                   </div>
                 );
               })}
-              {activeTab === '' && (
-                <button type="button" className="character-card character-apply" aria-label={slot.label} aria-description={slot.title}
-                  onClick={() => void handleCopySlot()}>
-                  <span className="character-portrait">
-                    <img className="character-banana" src={banana} alt="" />
-                  </span>
-                  <span className="block truncate py-2 px-1">{slot.label}</span>
-                </button>
-              )}
             </div>
           </dialog>,
           document.body

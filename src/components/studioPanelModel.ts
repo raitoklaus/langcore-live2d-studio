@@ -37,6 +37,21 @@ export interface PhysicsToggleItem {
   title: string;
 }
 
+export type Head9AxisToggleStatus = 'active' | 'fallback' | 'off';
+
+/**
+ * Resolves the `Params -> Head` 9-axis switch state so the toggle remains visible on every rig,
+ * retains the user's enabled preference across rig switches, and clearly indicates 3-axis fallback
+ * on legacy rigs without 9-axis data.
+ */
+export function resolveHead9AxisStatus(
+  enabled: boolean,
+  supported: boolean
+): Head9AxisToggleStatus {
+  if (!enabled) return 'off';
+  return supported ? 'active' : 'fallback';
+}
+
 export function filterParamDefinitionsForCapabilities(
   groupId: ParamGroupId | null,
   capabilities: RigCapabilities

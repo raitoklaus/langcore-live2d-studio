@@ -1,5 +1,7 @@
 # 商用级 Live2D 制作最佳实践与 Web 开源架构指南（语核酱 LangCore v2）
 
+**简体中文** · [English](./LIVE2D_BEST_PRACTICES.en.md)
+
 本文档汇总了 Live2D Cubism 官方文档、一线商用 VTuber 绑定师工作流（VBridger / 果冻眼 / AIUEO 口型图表 / Physics3 多段摆锤）以及 Web 端开源 2.5D 网格变形技术栈（Inochi2D / WebGL2 Bézier FFD）的深度调研结论，并全部落地到本工程的 **38 拆件商用级 语核酱 Live2D Studio** 中。
 
 ---
@@ -29,3 +31,57 @@
 | **硬件裁剪蒙版** | Live2D Clipping ID / Inochi2D Dynamic Masking | WebGL2 **Hardware Stencil Buffer**（眼白裁剪虹膜与高光、口腔内壁裁剪牙齿与舌头） |
 | **多段摆锤物理** | Live2D Cubism **Physics3**（多级联摆锤 ODE） | `MultiPendulumChain`（10 组耦合多段摆锤：发丝中/尾二段级联滞后、果冻眼 XY 晃动、睫毛微颤、裙摆、飘带、呆毛） |
 | **实时高精度面捕** | **VBridger** ARKit 52 + **One-Euro Filter**（CHI 2012 自适应低通滤波） | MediaPipe Face Landmarker（GPU Delegate）52 项 Blendshape + 逐通道 **One-Euro Filter**（静止零抖动、急转零延迟）+ 麦克风音频口型 |
+
+---
+
+## 三、可选数据驱动头部九轴（`head9Axis`）Schema
+
+`rig.json` 支持可选的数据驱动 3×3 头部九轴网格变形、角度驱动透明度渐变与偏航动态层级切换。未声明相关字段的旧模型自动保持标准三轴程序化路径，「参数 → 头部」的九轴开关在切换角色时会保留用户偏好，并在旧模型上显示三轴自动回退提示。
+
+### 1. 根节点 `head9Axis`
+
+- `version`：可选，当前固定为 `1`（默认 `1`）。
+- `parallaxScale`：可选，范围 `[0, 1]`（默认 `1`）。九轴激活时同步缩放程序化头部视差、透视收缩、脸颊偏航形变以及各头部角色的 `ax * sideSign` 横向透视缩放（设为 `0` 可避免程序化偏航与手调九轴网格叠加；颈部连接跟随与头部歪头旋转 `ParamAngleZ` 仍保持生效以确保颈缝闭合）。
+- `groups`：按组（`hair` / `head` / `face` / `accessory`）共享 4×4 三次贝塞尔变形网格，仅绑定头部附属角色部件；解析阶段要求该组中至少存在一个可绑定的头部附属部件（排除身体/衣领等非头部角色及用户佩戴配饰）。
+  - `bounds`：可选画布像素包围盒 `{ x, y, w, h }`；省略时会在 `loadRig` 中仅按该组**实际绑定的头部部件**自动推导并集包围盒（避免混入 `accessory` 组内的衣领/腰带/尾巴等身体部件）。
+  - `exclude`：可选，跳过该组共享网格的部件 ID 列表。
+- `parts`：按部件 ID 覆盖局部 `[0, 1] × [0, 1]` UV 空间的 4×4 网格，同样在解析与渲染阶段均要求目标属于头部附属角色部件。
+- 每个组或部件可配置最多 9 个关键姿态：`center`、`left`、`right`、`up`、`down`、`upLeft`、`upRight`、`downLeft`、`downRight`，每个姿态为 `{ dx: number[16], dy: number[16] }`（行优先 4×4 控制点画布像素增量）。省略四角时自动按 `gx + gy - g0` 双线性合成。
+
+### 2. 部件级 `angleOpacity` 与 `zShiftByAngleX`
+
+- `angleOpacity`：`{ x?: AxisRule, y?: AxisRule }`，每个轴向规则支持 `minOpacity`（默认 `0`）、`maxOpacity`（默认 `1`）以及度数区间 `fadeInStart`/`fadeInEnd`、`fadeOutStart`/`fadeOutEnd`（常用范围 `[-30, 30]`）。关闭九轴开关时会在中性姿态 `(0°, 0°)` 求值，防止侧脸阴影等覆盖层突兀显现。
+- `zShiftByAngleX`：`{ neg?: number, pos?: number, threshold?: number }`（`threshold` 默认 `12°`，范围 `[0, 30]`）。当 `ParamAngleX <= -threshold` 或 `>= +threshold` 时分别叠加 `neg` / `pos` 层级偏移，关闭九轴时恢复基础 `zIndex`。
+
+```json
+{
+  "head9Axis": {
+    "version": 1,
+    "parallaxScale": 0.4,
+    "groups": {
+      "face": {
+        "exclude": ["nose"],
+        "left":  { "dx": [0, 0, "...16 values"], "dy": [0, 0, "...16 values"] },
+        "right": { "dx": [0, 0, "...16 values"], "dy": [0, 0, "...16 values"] },
+        "up":    { "dx": [0, 0, "...16 values"], "dy": [0, 0, "...16 values"] },
+        "down":  { "dx": [0, 0, "...16 values"], "dy": [0, 0, "...16 values"] }
+      }
+    },
+    "parts": {
+      "nose": {
+        "left":  { "dx": [-4, "...16 values"], "dy": [0, "...16 values"] },
+        "right": { "dx": [4, "...16 values"],  "dy": [0, "...16 values"] }
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "ear_L",
+      "zShiftByAngleX": { "neg": 0, "pos": -20, "threshold": 12 },
+      "angleOpacity": {
+        "x": { "minOpacity": 0.2, "maxOpacity": 1, "fadeOutStart": 10, "fadeOutEnd": 28 }
+      }
+    }
+  ]
+}
+```

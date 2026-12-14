@@ -11,7 +11,7 @@
  * Every sheet must carry real alpha (`extractLayerAlpha(..., { mode: 'native' })`); painted
  * checkerboards and opaque sheets are rejected before anything under public/ is touched.
  *
- * 在干净的检出目录中先还原可编辑的完整画布，再从这些画布重建独立包。
+ * Restore the editable full canvases into a clean checkout first, then rebuild the standalone packs from them.
  *   node scripts/recipes/ai-girls.recipe.mjs --unpack <empty-dir> [packId ...]
  *   AI_GIRLS_SRC_DIR=<empty-dir> node scripts/recipes/ai-girls.recipe.mjs [--out <empty-root>] [packId ...]
  */

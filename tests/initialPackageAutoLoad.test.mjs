@@ -130,6 +130,59 @@ test('controller supports React StrictMode double-mount by aborting first run an
   assert.equal(applied.length, 2);
 });
 
+test('controller invokes onComplete once after all specs settle (never on aborted StrictMode cleanup) and reports hadError', async () => {
+  const controller = createInitialPackageAutoLoadController(['Misakago/pkg-ok', 'Misakago/pkg-false']);
+  const summaries = [];
+
+  let releaseFirst;
+  const gate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  let calls = 0;
+  const loader = async (spec, opts) => {
+    calls += 1;
+    if (calls === 1) await gate;
+    if (opts.signal.aborted) return false;
+    return spec === 'Misakago/pkg-ok';
+  };
+
+  // Mount #1 aborted before completion must NOT invoke onComplete
+  const cleanup1 = controller.start(loader, (summary) => summaries.push({ run: 1, ...summary }));
+  cleanup1();
+
+  // Mount #2 completes and invokes onComplete once with hadError=true (pkg-false returned false)
+  controller.start(loader, (summary) => summaries.push({ run: 2, ...summary }));
+  releaseFirst();
+  await flushMicrotasks();
+
+  assert.deepEqual(summaries, [{ run: 2, hadError: true }]);
+
+  // Empty controller is already completed and does not invoke onComplete
+  let emptyCompleted = false;
+  createInitialPackageAutoLoadController([]).start(async () => true, () => {
+    emptyCompleted = true;
+  });
+  await flushMicrotasks();
+  assert.equal(emptyCompleted, false);
+
+  // Throwing loader marks hadError=true and clean loader marks hadError=false
+  const throwSummaries = [];
+  createInitialPackageAutoLoadController(['Misakago/throws']).start(
+    async () => {
+      throw new Error('boom');
+    },
+    (summary) => throwSummaries.push(summary)
+  );
+  const okSummaries = [];
+  createInitialPackageAutoLoadController(['Misakago/ok']).start(
+    async () => true,
+    (summary) => okSummaries.push(summary)
+  );
+  await flushMicrotasks();
+  assert.deepEqual(throwSummaries, [{ hadError: true }]);
+  assert.deepEqual(okSummaries, [{ hadError: false }]);
+});
+
 test('mid-flight abort stops remaining repos in sequence and resets state for a clean retry if remounted', async () => {
   const controller = createInitialPackageAutoLoadController(['Misakago/pkg-a', 'Misakago/pkg-b']);
   const visited = [];

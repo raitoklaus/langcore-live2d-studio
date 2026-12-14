@@ -35,7 +35,7 @@ export interface SarFit {
 export interface SarFace {
   title: string;
   rarity: string;
-  /** data: URLs (png / jpeg / webp). Missing background = the city, missing frame = the foil frame, missing character = live 语核酱. */
+  /** data: URLs (png / jpeg / webp). Missing background = the city, missing frame = the foil frame, missing character = live LangCore. */
   background?: string;
   frame?: string;
   character?: string;

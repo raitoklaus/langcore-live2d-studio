@@ -30,7 +30,7 @@ function mockFetch(files) {
   return { impl, seen };
 }
 
-test('langcore.json sarCards: relative pictures become jsDelivr URLs, unsafe cards are skipped', async () => {
+test('langcore.json sarCards: relative pictures stay on the winning origin (raw for floating, jsDelivr for pinned/fallback)', async () => {
   const { impl } = mockFetch({
     [`${RAW}/langcore.json`]: {
       schema: 1,
@@ -54,8 +54,8 @@ test('langcore.json sarCards: relative pictures become jsDelivr URLs, unsafe car
   assert.equal(pkg.sarCards.length, 2);
 
   const [gold, inline] = pkg.sarCards;
-  assert.equal(gold.face.character, `${CDN}/sar-cards/gold/char.png`);
-  assert.equal(gold.face.frame, `${CDN}/sar-cards/gold/frame.png`);
+  assert.equal(gold.face.character, `${RAW}/sar-cards/gold/char.png`);
+  assert.equal(gold.face.frame, `${RAW}/sar-cards/gold/frame.png`);
   assert.deepEqual(gold.face.fit, { scale: 1.2, x: 0, y: 40 });
   assert.equal(gold.effect.colors.metalTint, '#ffb347');
   assert.equal(gold.author, 'Fan');
@@ -65,6 +65,23 @@ test('langcore.json sarCards: relative pictures become jsDelivr URLs, unsafe car
   assert.equal(inline.face.character, PNG);
   assert.equal(inline.author, 'Someone');
   assert.deepEqual(pkg.characters, []);
+
+  // Fallback on floating branch when raw fails: card JSON and images stay coherent on jsDelivr
+  const { impl: cdnFallback } = mockFetch({
+    [`${CDN}/langcore.json`]: { schema: 1, name: 'Fan cards', sarCards: ['sar-cards/gold.sarcard.json'] },
+    [`${CDN}/sar-cards/gold.sarcard.json`]: card({ character: 'gold/char.png' }),
+  });
+  const fallbackPkg = await fetchGitHubPackage('Fan/sar-cards', cdnFallback);
+  assert.equal(fallbackPkg.sarCards[0].face.character, `${CDN}/sar-cards/gold/char.png`);
+
+  // Pinned tag: both manifests and images resolve via jsDelivr
+  const pinnedCdn = 'https://cdn.jsdelivr.net/gh/Fan/sar-cards@v1.0.0';
+  const { impl: pinnedFetch } = mockFetch({
+    [`${pinnedCdn}/langcore.json`]: { schema: 1, name: 'Fan cards', sarCards: ['sar-cards/gold.sarcard.json'] },
+    [`${pinnedCdn}/sar-cards/gold.sarcard.json`]: card({ character: 'gold/char.png' }),
+  });
+  const pinnedPkg = await fetchGitHubPackage('Fan/sar-cards@v1.0.0', pinnedFetch);
+  assert.equal(pinnedPkg.sarCards[0].face.character, `${pinnedCdn}/sar-cards/gold/char.png`);
 });
 
 test('repos without sarCards still load and report an empty list', async () => {

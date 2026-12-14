@@ -34,7 +34,7 @@ export const CUBISM_EXPORT_COPY: Record<
     failed: '导出失败',
     dialogTitle: '已导出，下一步交给你的 AI',
     dialogBody: (layers, expressions) =>
-      `压缩包里有 ${layers} 层的 PSD、${expressions} 个表情文件、参数表和写给 AI 的规则（AGENTS.md）。在 Windows 电脑上解压，在那个文件夹里打开你的 AI 编程助手（Claude Code、Codex 等），把下面这段话发给它：它会下载转换工具 langcore-vts-kit、装好缺的组件，再把角色转成 VTube Studio 能加载的模型。自动转换只支持 Windows；其他系统可以用包里的 PSD 和 PROMPT.md 在 Cubism Editor 里手工绑定。`,
+      `压缩包里有 ${layers} 层的 PSD、${expressions} 个表情文件、参数表和写给 AI 的中英文说明（AGENTS.md）。在 Windows 电脑上解压，在那个文件夹里打开你的 AI 编程助手（Claude Code、Codex 等），把下面这段话发给它：它会下载转换工具 langcore-vts-kit、装好缺的组件，再把角色转成 VTube Studio 能加载的模型。自动转换只支持 Windows；其他系统可以用包里的 PSD 和 PROMPT.md 在 Cubism Editor 里手工绑定。`,
     copy: '复制提示词',
     copied: '已复制',
     close: '关闭',
@@ -47,7 +47,7 @@ export const CUBISM_EXPORT_COPY: Record<
     failed: '匯出失敗',
     dialogTitle: '已匯出，下一步交給你的 AI',
     dialogBody: (layers, expressions) =>
-      `壓縮檔裡有 ${layers} 層的 PSD、${expressions} 個表情檔、參數表和寫給 AI 的規則（AGENTS.md）。在 Windows 電腦上解壓，在那個資料夾裡開啟你的 AI 程式助手（Claude Code、Codex 等），把下面這段話發給它：它會下載轉換工具 langcore-vts-kit、裝好缺少的元件，再把角色轉成 VTube Studio 能載入的模型。自動轉換只支援 Windows；其他系統可以用包裡的 PSD 和 PROMPT.md 在 Cubism Editor 裡手動綁定。`,
+      `壓縮檔裡有 ${layers} 層的 PSD、${expressions} 個表情檔、參數表和寫給 AI 的中英文說明（AGENTS.md）。在 Windows 電腦上解壓，在那個資料夾裡開啟你的 AI 程式助手（Claude Code、Codex 等），把下面這段話發給它：它會下載轉換工具 langcore-vts-kit、裝好缺少的元件，再把角色轉成 VTube Studio 能載入的模型。自動轉換只支援 Windows；其他系統可以用包裡的 PSD 和 PROMPT.md 在 Cubism Editor 裡手動綁定。`,
     copy: '複製提示詞',
     copied: '已複製',
     close: '關閉',
@@ -60,7 +60,7 @@ export const CUBISM_EXPORT_COPY: Record<
     failed: 'Export failed',
     dialogTitle: 'Exported. Hand the next step to your AI',
     dialogBody: (layers, expressions) =>
-      `The archive holds a ${layers}-layer PSD, ${expressions} expression files, the parameter tables and the rules for your AI (AGENTS.md, written in Chinese). Unzip it on a Windows PC, open your AI coding assistant (Claude Code, Codex, ...) in that folder and send it the message below: it downloads the conversion kit (langcore-vts-kit), installs the missing components, then converts the character into a model VTube Studio can load. The automatic conversion is Windows-only; on other systems use the PSD and PROMPT.md to rig by hand in Cubism Editor.`,
+      `The archive includes a ${layers}-layer PSD, ${expressions} expression files, parameter tables and instructions in English and Chinese (AGENTS.md). On Windows, unzip the archive and open your AI coding assistant in that folder. Send it the message below. With your permission, it can download langcore-vts-kit and prepare the model for VTube Studio. On other systems, use the PSD and PROMPT.md to rig by hand in Cubism Editor.`,
     copy: 'Copy prompt',
     copied: 'Copied',
     close: 'Close',
@@ -73,7 +73,7 @@ export const CUBISM_EXPORT_COPY: Record<
     failed: '出力に失敗しました',
     dialogTitle: '出力しました。続きは AI に任せましょう',
     dialogBody: (layers, expressions) =>
-      `アーカイブには ${layers} レイヤーの PSD、${expressions} 個の表情ファイル、パラメータ表、AI 向けのルール（AGENTS.md、中国語）が入っています。Windows PC で解凍し、そのフォルダーで AI コーディングアシスタント（Claude Code、Codex など）を開いて下のメッセージを送ってください。変換キット langcore-vts-kit をダウンロードし、不足しているコンポーネントをインストールして、VTube Studio で読み込めるモデルに変換します。自動変換は Windows のみ対応です。他の OS では同梱の PSD と PROMPT.md を使って Cubism Editor で手作業でリギングできます。`,
+      `アーカイブには ${layers} レイヤーの PSD、${expressions} 個の表情ファイル、パラメータ表、AI 向けのルール（AGENTS.md、中国語・英語）が入っています。Windows PC で解凍し、そのフォルダーで AI コーディングアシスタント（Claude Code、Codex など）を開いて下のメッセージを送ってください。変換キット langcore-vts-kit をダウンロードし、不足しているコンポーネントをインストールして、VTube Studio で読み込めるモデルに変換します。自動変換は Windows のみ対応です。他の OS では同梱の PSD と PROMPT.md を使って Cubism Editor で手作業でリギングできます。`,
     copy: 'プロンプトをコピー',
     copied: 'コピーしました',
     close: '閉じる',
@@ -86,7 +86,7 @@ export const CUBISM_EXPORT_COPY: Record<
     failed: '내보내기 실패',
     dialogTitle: '내보냈습니다. 다음 단계는 AI에게 맡기세요',
     dialogBody: (layers, expressions) =>
-      `압축 파일에는 ${layers}개 레이어의 PSD, 표정 파일 ${expressions}개, 파라미터 표, AI용 규칙(AGENTS.md, 중국어)이 들어 있습니다. Windows PC에서 압축을 풀고 그 폴더에서 AI 코딩 도우미(Claude Code, Codex 등)를 열어 아래 메시지를 보내세요. 변환 키트 langcore-vts-kit을 내려받고 부족한 구성 요소를 설치한 뒤 VTube Studio에서 불러올 수 있는 모델로 변환합니다. 자동 변환은 Windows에서만 됩니다. 다른 OS에서는 함께 들어 있는 PSD와 PROMPT.md로 Cubism Editor에서 직접 리깅할 수 있습니다.`,
+      `압축 파일에는 ${layers}개 레이어의 PSD, 표정 파일 ${expressions}개, 파라미터 표, AI용 규칙(AGENTS.md, 중국어 및 영어)이 들어 있습니다. Windows PC에서 압축을 풀고 그 폴더에서 AI 코딩 도우미(Claude Code, Codex 등)를 열어 아래 메시지를 보내세요. 변환 키트 langcore-vts-kit을 내려받고 부족한 구성 요소를 설치한 뒤 VTube Studio에서 불러올 수 있는 모델로 변환합니다. 자동 변환은 Windows에서만 됩니다. 다른 OS에서는 함께 들어 있는 PSD와 PROMPT.md로 Cubism Editor에서 직접 리깅할 수 있습니다.`,
     copy: '프롬프트 복사',
     copied: '복사됨',
     close: '닫기',
@@ -97,15 +97,15 @@ export const CUBISM_EXPORT_COPY: Record<
 /** What the user pastes into their AI after unzipping: the rules themselves are in the package's AGENTS.md. */
 const KIT_PROMPT: Record<Locale, string> = {
   'zh-CN':
-    '这个文件夹是我从 LangCore Live2D Studio 导出的角色包，已经解压好了。请先完整读一遍文件夹里的 AGENTS.md，然后按里面的步骤把这个角色转成 VTube Studio 能加载的 Live2D 模型。要下载组件、要往 VTube Studio 里放文件之前先问我。做完后按 AGENTS.md 里「最后怎么汇报」那一节告诉我结果。',
+    '这个文件夹是我从 LangCore Live2D Studio 导出的角色包，已经解压好了。请先完整读一遍文件夹里的 AGENTS.md，然后按里面的步骤把这个角色转成 VTube Studio 能加载的 Live2D 模型。要下载组件、要往 VTube Studio 里放文件之前先问我。请告诉我生成了哪些文件、完成了哪些检查，以及是否在 VTube Studio 中实际试过。',
   'zh-TW':
-    '這個資料夾是我從 LangCore Live2D Studio 匯出的角色包，已經解壓好了。請先完整讀一遍資料夾裡的 AGENTS.md，然後按裡面的步驟把這個角色轉成 VTube Studio 能載入的 Live2D 模型。要下載元件、要往 VTube Studio 裡放檔案之前先問我。做完後按 AGENTS.md 裡「最后怎么汇报」那一節告訴我結果，用繁體中文回覆。',
+    '這個資料夾是我從 LangCore Live2D Studio 匯出的角色包，已經解壓好了。請先完整讀一遍資料夾裡的 AGENTS.md，然後按裡面的步驟把這個角色轉成 VTube Studio 能載入的 Live2D 模型。要下載元件、要往 VTube Studio 裡放檔案之前先問我。請用繁體中文告訴我產生了哪些檔案、完成了哪些檢查，以及是否在 VTube Studio 中實際測試過。',
   en:
-    'This folder is a character package I exported from LangCore Live2D Studio and unzipped. Read AGENTS.md in this folder from start to finish (it is written in Chinese), then follow its steps to turn the character into a Live2D model that VTube Studio can load. Ask me before downloading any component and before copying anything into VTube Studio. When you are done, report the way the section "最后怎么汇报" of AGENTS.md says, in English.',
+    'This folder is a character package I exported from LangCore Live2D Studio and unzipped. Read the English instructions in AGENTS.md, then follow them to turn the character into a Live2D model that VTube Studio can load. Ask me before downloading any component and before copying anything into VTube Studio. Report in English which files you created, which checks you ran and whether you actually tested the model in VTube Studio.',
   ja:
-    'このフォルダーは LangCore Live2D Studio から出力して解凍したキャラクターパッケージです。まずフォルダー内の AGENTS.md（中国語）を最後まで読み、その手順どおりにこのキャラクターを VTube Studio で読み込める Live2D モデルに変換してください。コンポーネントをダウンロードする前と、VTube Studio にファイルを置く前には必ず確認してください。終わったら AGENTS.md の「最后怎么汇报」の節に従って、日本語で結果を報告してください。',
+    'このフォルダーは LangCore Live2D Studio から出力して解凍したキャラクターパッケージです。まずフォルダー内の AGENTS.md を最後まで読み、その手順どおりにこのキャラクターを VTube Studio で読み込める Live2D モデルに変換してください。コンポーネントをダウンロードする前と、VTube Studio にファイルを置く前には必ず確認してください。作成したファイル、実施した確認、VTube Studio で実際にテストしたかどうかを日本語で報告してください。',
   ko:
-    '이 폴더는 LangCore Live2D Studio에서 내보내 압축을 푼 캐릭터 패키지입니다. 먼저 폴더 안의 AGENTS.md(중국어)를 끝까지 읽고, 그 절차대로 이 캐릭터를 VTube Studio에서 불러올 수 있는 Live2D 모델로 변환해 주세요. 구성 요소를 내려받기 전과 VTube Studio에 파일을 넣기 전에는 먼저 물어봐 주세요. 끝나면 AGENTS.md의 「最后怎么汇报」 절에 따라 한국어로 결과를 알려 주세요.',
+    '이 폴더는 LangCore Live2D Studio에서 내보내 압축을 푼 캐릭터 패키지입니다. 먼저 폴더 안의 AGENTS.md를 끝까지 읽고, 그 절차대로 이 캐릭터를 VTube Studio에서 불러올 수 있는 Live2D 모델로 변환해 주세요. 구성 요소를 내려받기 전과 VTube Studio에 파일을 넣기 전에는 먼저 물어봐 주세요. 생성한 파일과 수행한 검사, VTube Studio에서 실제로 테스트했는지를 한국어로 알려 주세요.',
 };
 
 export function buildKitPrompt(locale: Locale): string {
@@ -224,6 +224,7 @@ function zhPrompt(input: RiggingPromptInput): string {
     lines.push('- `ParamMouthFunnel`（圆唇 O）和 `ParamMouthPucker`（嘟嘴 U）是自定义参数：值大时淡入 `mouth_pout` 并收窄嘴宽。它们只有 iPhone 面捕（VBridger 一类）才有输入，普通摄像头下只给表情用。');
   }
   lines.push('- `ParamMouthX`：嘴整体横移并让一侧嘴角抬高，做歪嘴。');
+  lines.push('- `ParamMouthPress / Shrug / UpperUp / LowerDown`、`ParamNoseSneer` 是可选精细表情参数（抿唇压紧、耸唇撇嘴、上/下唇掀开、皱鼻），在 VTube Studio 里需配合 VBridger 或手动绑定；未绑定时保持默认 0 即可。');
   lines.push('- 微笑表情和说话口型会同时出现。两者叠加、再各自松开之后，嘴要能回到原样。');
   lines.push('- `ParamCheekPuff`：脸底的脸颊区域向外鼓。`ParamCheek`：只控制腮红的不透明度。');
   lines.push('');
@@ -347,6 +348,7 @@ function enPrompt(input: RiggingPromptInput): string {
     lines.push('- `ParamMouthFunnel` (round O) and `ParamMouthPucker` (pursed U) are custom: at high values fade in `mouth_pout` and narrow the mouth. Only iPhone tracking (VBridger style) feeds them; with a webcam they are for expressions only.');
   }
   lines.push('- `ParamMouthX`: shift the mouth sideways and lift one corner for a lopsided smile.');
+  lines.push('- `ParamMouthPress / Shrug / UpperUp / LowerDown` and `ParamNoseSneer` are optional fine-expression custom parameters (lip press/roll, lip shrug, upper/lower lip reveal, nose sneer). Bind them via VBridger or manually in VTube Studio, or leave them at their default 0.');
   lines.push('- A smile expression and lip sync will run at the same time. After they stack and then release, the mouth must return to its rest shape.');
   lines.push('- `ParamCheekPuff`: bulge the cheek area of the face base outward. `ParamCheek`: blush opacity only.');
   lines.push('');

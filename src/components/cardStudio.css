@@ -249,7 +249,7 @@
     white-space: normal;
     text-align: center;
   }
-  .holo-studio .holo-nav:first-of-type {
+  .holo-studio .holo-return {
     left: max(12px, env(safe-area-inset-left)) !important;
   }
 }

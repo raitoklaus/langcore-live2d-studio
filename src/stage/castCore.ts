@@ -37,11 +37,52 @@ export interface StageCast {
 
 /** Each guest owns a WebGL2 context; browsers cap live contexts, and phones run out of GPU first. */
 export const MAX_GUESTS = 3;
+/** Upper bound on raw guest entries retained for deferred remote-package hydration. */
+export const MAX_PARSED_GUESTS = MAX_GUESTS * 4;
 
 export const OFFSET_X_RANGE = 1.4;
 export const OFFSET_Y_RANGE = 0.6;
 export const SCALE_MIN = 0.5;
 export const SCALE_MAX = 1.5;
+
+export type PendingCastSource = 'url' | 'storage';
+
+export interface ParsedGuestSpec extends StageActorLayout {
+  /** Stable key assigned once at parse time so hydrated guests keep identity across steps. */
+  key: string;
+  characterId: string;
+  front: boolean;
+}
+
+export interface ParsedStageCast {
+  main: StageActorLayout;
+  guests: ParsedGuestSpec[];
+}
+
+export interface ResolvedCastResult {
+  cast: StageCast;
+  /** Number of unresolved `gh:` guests that can still claim one of the `MAX_GUESTS` stage slots. */
+  unresolvedRemoteCount: number;
+  /** True when at least one remote `gh:` guest resolved into `cast.guests`. */
+  hasResolvedRemote: boolean;
+}
+
+export interface PendingCastHydration {
+  source: PendingCastSource;
+  parsed: ParsedStageCast;
+  hydratedAny: boolean;
+}
+
+export interface InitialCastHydrationPlan {
+  initialCast: StageCast;
+  pending: PendingCastHydration | null;
+}
+
+export interface PendingCastHydrationStep {
+  cast: StageCast;
+  changed: boolean;
+  nextPending: PendingCastHydration | null;
+}
 
 const SOLO_LAYOUT: StageActorLayout = { offsetX: 0, offsetY: 0, scale: 1, mirror: false, linked: true };
 
@@ -109,11 +150,240 @@ export function removeGuest(cast: StageCast, key: string): StageCast {
   return recoverIfUnlinked(arrangeCast({ main: cast.main, guests }));
 }
 
+const REMOTE_CHARACTER_ID_RE = /^gh:[^/:\s]+\/[^:\s]+:[^/:\s]+$/;
+
+/** Returns true when `characterId` belongs to a remote GitHub package namespace (`gh:<owner>/<repo>[@<ref>]:<id>`). */
+export function isRemoteCharacterId(characterId: string): boolean {
+  return REMOTE_CHARACTER_ID_RE.test(characterId);
+}
+
 /** Returns true when `characterId` is a remote GitHub character registered by `repoSpec`. */
 export function isRemoteCharacterFromRepo(characterId: string, repoSpec: string): boolean {
   const trimmed = repoSpec.trim();
   if (!trimmed) return false;
   return characterId.startsWith(`gh:${trimmed}:`);
+}
+
+// ---------------------------------------------------------------------------
+// Wire codec & deferred remote-guest hydration:
+// Format: actors joined by ",", fields joined by "~":  <charId|_>~x~y~scale~flags
+// "_" is the main character; flags: l = linked, m = mirror, f = front.
+// ---------------------------------------------------------------------------
+
+function encodeLayout(id: string, a: StageActorLayout, front: boolean): string {
+  const flags = `${a.linked ? 'l' : ''}${a.mirror ? 'm' : ''}${front ? 'f' : ''}`;
+  return [id, a.offsetX.toFixed(2), a.offsetY.toFixed(2), a.scale.toFixed(2), flags].join('~');
+}
+
+export function encodeCast(cast: StageCast): string {
+  return [
+    encodeLayout('_', cast.main, false),
+    ...cast.guests.map((g) => encodeLayout(g.characterId, g, g.front)),
+  ].join(',');
+}
+
+function decodeLayout(fields: string[]): (StageActorLayout & { front: boolean }) | null {
+  const x = Number.parseFloat(fields[1] ?? '');
+  const y = Number.parseFloat(fields[2] ?? '');
+  const s = Number.parseFloat(fields[3] ?? '');
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(s)) return null;
+  const flags = fields[4] ?? '';
+  return {
+    offsetX: clampCastValue(x, -OFFSET_X_RANGE, OFFSET_X_RANGE),
+    offsetY: clampCastValue(y, -OFFSET_Y_RANGE, OFFSET_Y_RANGE),
+    scale: clampCastValue(s, SCALE_MIN, SCALE_MAX),
+    linked: flags.includes('l'),
+    mirror: flags.includes('m'),
+    front: flags.includes('f'),
+  };
+}
+
+/**
+ * Parses a raw `cast=` URL or localStorage payload without discarding unregistered `gh:` remote
+ * guest IDs, assigning stable guest keys once so progressive hydration never remounts existing actors.
+ * Returns null for anything malformed.
+ */
+export function parseRawCast(raw: string | null | undefined): ParsedStageCast | null {
+  if (!raw) return null;
+  let main: StageActorLayout = { ...SOLO_LAYOUT };
+  const guests: ParsedGuestSpec[] = [];
+  let sawMain = false;
+  for (const chunk of raw.split(',')) {
+    const fields = chunk.split('~');
+    const layout = decodeLayout(fields);
+    if (!layout) return null;
+    const { front, ...rest } = layout;
+    const id = fields[0] ?? '';
+    if (id === '_') {
+      main = rest;
+      sawMain = true;
+      continue;
+    }
+    if (!id || guests.length >= MAX_PARSED_GUESTS) continue;
+    guests.push({ ...rest, key: nextGuestKey(), characterId: id, front });
+  }
+  if (!sawMain) return null;
+  return { main, guests };
+}
+
+/**
+ * Materializes a parsed cast against currently registered character packs, keeping exact guest
+ * order/layouts and reporting how many unresolved remote `gh:` guests can still claim a stage slot.
+ */
+export function resolveParsedCast(
+  parsed: ParsedStageCast | null,
+  resolvePackId: (rawId: string) => CharacterId | undefined
+): ResolvedCastResult {
+  if (!parsed) {
+    return { cast: createSoloCast(), unresolvedRemoteCount: 0, hasResolvedRemote: false };
+  }
+  const guests: GuestActor[] = [];
+  let resolvedSlots = 0;
+  let unresolvedRemoteCount = 0;
+  let hasResolvedRemote = false;
+
+  for (const entry of parsed.guests) {
+    const resolvedId = resolvePackId(entry.characterId);
+    if (resolvedId) {
+      if (guests.length < MAX_GUESTS) {
+        guests.push({
+          key: entry.key,
+          characterId: resolvedId,
+          offsetX: entry.offsetX,
+          offsetY: entry.offsetY,
+          scale: entry.scale,
+          mirror: entry.mirror,
+          linked: entry.linked,
+          front: entry.front,
+        });
+        if (isRemoteCharacterId(resolvedId)) hasResolvedRemote = true;
+      }
+      resolvedSlots += 1;
+    } else if (isRemoteCharacterId(entry.characterId) && resolvedSlots < MAX_GUESTS) {
+      unresolvedRemoteCount += 1;
+    }
+  }
+
+  if (guests.length === 0) {
+    return { cast: createSoloCast(), unresolvedRemoteCount, hasResolvedRemote: false };
+  }
+  const cast = recoverIfUnlinked({ main: { ...parsed.main }, guests });
+  return { cast, unresolvedRemoteCount, hasResolvedRemote };
+}
+
+/** Decodes a raw cast string synchronously against `resolvePackId`. Returns null if malformed. */
+export function decodeCastWithResolver(
+  raw: string | null | undefined,
+  resolvePackId: (rawId: string) => CharacterId | undefined
+): StageCast | null {
+  const parsed = parseRawCast(raw);
+  if (!parsed) return null;
+  return resolveParsedCast(parsed, resolvePackId).cast;
+}
+
+/**
+ * Builds the startup stage cast plus any deferred remote-guest hydration plan.
+ * URL `cast=` always takes precedence over `localStorage`; OBS never reads `localStorage`.
+ */
+export function createInitialCastHydrationPlan(input: {
+  rawUrlCast: string | null | undefined;
+  rawStoredCast: string | null | undefined;
+  isObsMode: boolean;
+  hasInitialPackages: boolean;
+  resolvePackId: (rawId: string) => CharacterId | undefined;
+}): InitialCastHydrationPlan {
+  const urlParsed = parseRawCast(input.rawUrlCast);
+  if (urlParsed) {
+    const resolved = resolveParsedCast(urlParsed, input.resolvePackId);
+    const pending: PendingCastHydration | null =
+      input.hasInitialPackages && resolved.unresolvedRemoteCount > 0
+        ? { source: 'url', parsed: urlParsed, hydratedAny: resolved.hasResolvedRemote }
+        : null;
+    return { initialCast: resolved.cast, pending };
+  }
+
+  if (input.isObsMode) {
+    return { initialCast: createSoloCast(), pending: null };
+  }
+
+  const storedParsed = parseRawCast(input.rawStoredCast);
+  if (!storedParsed) {
+    return { initialCast: createSoloCast(), pending: null };
+  }
+  const resolved = resolveParsedCast(storedParsed, input.resolvePackId);
+  const pending: PendingCastHydration | null =
+    input.hasInitialPackages && resolved.unresolvedRemoteCount > 0
+      ? { source: 'storage', parsed: storedParsed, hydratedAny: resolved.hasResolvedRemote }
+      : null;
+  return { initialCast: resolved.cast, pending };
+}
+
+function actorLayoutEquals(a: StageActorLayout, b: StageActorLayout): boolean {
+  return (
+    a.offsetX === b.offsetX &&
+    a.offsetY === b.offsetY &&
+    a.scale === b.scale &&
+    a.mirror === b.mirror &&
+    a.linked === b.linked
+  );
+}
+
+function stageCastEquals(a: StageCast, b: StageCast): boolean {
+  if (!actorLayoutEquals(a.main, b.main)) return false;
+  if (a.guests.length !== b.guests.length) return false;
+  for (let i = 0; i < a.guests.length; i++) {
+    const ga = a.guests[i];
+    const gb = b.guests[i];
+    if (
+      ga.key !== gb.key ||
+      ga.characterId !== gb.characterId ||
+      ga.front !== gb.front ||
+      !actorLayoutEquals(ga, gb)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Re-evaluates a pending cast after a remote package registers characters.
+ * Returns the updated cast (preserving `currentCast` reference when nothing changed) and
+ * clears `nextPending` once all slot-eligible remote guests have resolved.
+ */
+export function hydratePendingCastStep(
+  pending: PendingCastHydration | null,
+  currentCast: StageCast,
+  resolvePackId: (rawId: string) => CharacterId | undefined
+): PendingCastHydrationStep {
+  if (!pending) {
+    return { cast: currentCast, changed: false, nextPending: null };
+  }
+  const resolved = resolveParsedCast(pending.parsed, resolvePackId);
+  const changed = !stageCastEquals(currentCast, resolved.cast);
+  const nextPending: PendingCastHydration | null =
+    resolved.unresolvedRemoteCount > 0
+      ? { ...pending, hydratedAny: pending.hydratedAny || changed }
+      : null;
+  return {
+    cast: changed ? resolved.cast : currentCast,
+    changed,
+    nextPending,
+  };
+}
+
+/**
+ * Decides whether `localStorage` should be flushed to the resolved cast when initial `?pkg=`
+ * auto-loading completes with unresolved remote entries still remaining.
+ * Preserves stored casts across transient package fetch errors while cleaning truly deleted entries.
+ */
+export function shouldFlushCastStorageOnAutoLoadComplete(
+  source: PendingCastSource,
+  hadError: boolean,
+  hydratedAny: boolean
+): boolean {
+  if (!hadError) return true;
+  return source === 'url' && hydratedAny;
 }
 
 /**
@@ -174,6 +444,7 @@ export function applyActorView(base: RenderOptions, layout: StageActorLayout, ou
   out.showMeshWireframe = base.showMeshWireframe;
   out.showPivots = base.showPivots;
   out.showBounds = base.showBounds;
+  out.head9AxisEnabled = base.head9AxisEnabled;
   out.backgroundStyle = base.backgroundStyle;
   out.zoom = base.zoom * layout.scale;
   out.panX = base.panX + layout.offsetX * base.zoom;
@@ -186,7 +457,11 @@ const NEGATE_ON_MIRROR: readonly ParamId[] = [
   'ParamAngleZ',
   'ParamBodyAngleX',
   'ParamBodyAngleZ',
+  'ParamBodyPosX',
   'ParamEyeBallX',
+  // Horizontal vergence (`ParamEyeBallDiffX`) stays invariant under horizontal flip (inward stays inward),
+  // whereas vertical L/R offset (`ParamEyeBallDiffY`) swaps eyes and therefore negates.
+  'ParamEyeBallDiffY',
   'ParamMouthX',
 ];
 

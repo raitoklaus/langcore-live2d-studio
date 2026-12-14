@@ -28,6 +28,7 @@ export interface MiniStagePipViewProps {
   renderConfig?: CharacterRenderConfig;
   partStates: Record<string, { visible: boolean; opacity: number }>;
   showMeshWireframe: boolean;
+  head9AxisEnabled?: boolean;
   webcamActive: boolean;
   cameraStarting: boolean;
   faceDetected: boolean;
@@ -45,6 +46,7 @@ export const MiniStagePipView: React.FC<MiniStagePipViewProps> = ({
   renderConfig,
   partStates,
   showMeshWireframe,
+  head9AxisEnabled = true,
   webcamActive,
   cameraStarting,
   faceDetected,
@@ -71,17 +73,25 @@ export const MiniStagePipView: React.FC<MiniStagePipViewProps> = ({
   const [retry, setRetry] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
 
-  const viewRef = useRef<{ zoom: number; panX: number; panY: number; wireframe: boolean }>({
+  const viewRef = useRef<{
+    zoom: number;
+    panX: number;
+    panY: number;
+    wireframe: boolean;
+    head9AxisEnabled: boolean;
+  }>({
     zoom,
     panX: pan.x,
     panY: pan.y,
     wireframe: showMeshWireframe,
+    head9AxisEnabled,
   });
   viewRef.current = {
     zoom,
     panX: pan.x,
     panY: pan.y,
     wireframe: showMeshWireframe,
+    head9AxisEnabled,
   };
 
   const partStatesRef = useRef(partStates);
@@ -123,6 +133,7 @@ export const MiniStagePipView: React.FC<MiniStagePipViewProps> = ({
         showMeshWireframe: v.wireframe,
         showPivots: false,
         showBounds: false,
+        head9AxisEnabled: v.head9AxisEnabled,
         backgroundStyle: 'transparent',
         zoom: v.zoom,
         panX: v.panX,

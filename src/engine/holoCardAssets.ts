@@ -285,7 +285,7 @@ export function buildHoloBackgroundCanvas(preset: Exclude<HoloCardBgPreset, 'cus
     return c;
   }
 
-  // Default: prism_cosmos (星轨琉璃 / Astral Prism)
+  // Default: prism_cosmos (Starlit Glass / Astral Prism)
   const rand = seededRand(202612);
   const grad = ctx.createRadialGradient(W * 0.5, H * 0.44, 40, W * 0.5, H * 0.5, W * 0.95);
   grad.addColorStop(0, '#1e3570');
@@ -486,7 +486,7 @@ export function buildHoloUiFrameCanvas(
     return c;
   }
 
-  // Default: ssr (典藏鎏金框 / SSR Gold Foil Collectible Frame)
+  // Default: ssr (Collector's Gilded Frame / SSR Gold Foil Collectible Frame)
   const gold = ctx.createLinearGradient(0, 0, W, H);
   gold.addColorStop(0, '#fef08a');
   gold.addColorStop(0.28, '#d4af37');

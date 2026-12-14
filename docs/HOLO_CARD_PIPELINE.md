@@ -6,12 +6,12 @@ A character-agnostic, zero-SDK, zero-CDN production pipeline for sealing **any**
 
 ---
 
-## 1. Studio Zero-Config Reuse (Any `src/characters/<id>/pack.ts` Character)
+## 1. Studio Zero-Config Reuse (Any `src/characters/<id>/pack.json` Character)
 
 Every character registered under `src/characters/` automatically works in Holo Card / 3D Acrylic Brick mode with **zero per-character code**:
 
 1. Switch to any character in the top toolbar (and optionally pose an expression, mouth shape, prop, or angle in Studio).
-2. Click **全息卡 / Holo Card** (or open `?card=1` / press `⌘K`).
+2. Choose **Holo Card / 全息卡** in the toolbar or open `?card=1`. To use the command menu, press `⌘K` on macOS or `Ctrl+K` on Windows and Linux, then choose **Holo Card**.
 3. The pipeline automatically:
    - Hides Studio rigging sidebars for a clean dedicated collectible showcase.
    - Scans the character's tight alpha silhouette (`scanSubjectAlphaMetrics`) and centers/scales it isotropically onto a standardized `5:7` (`1000×1400`) master via `computeSubjectAutoFitRect` (preserving hands, cat ears, wings, and bottom-grounded portrait proportions across different rigs).

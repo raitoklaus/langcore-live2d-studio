@@ -273,7 +273,7 @@ export const WorkshopShelf: React.FC<WorkshopShelfProps> = ({ placement, onOpenC
           }}
         >
           <span className="flex items-center shrink-0">
-            {PIECES.slice(-6).map((piece, index) => (
+            {PIECES.filter((piece) => piece.src).slice(-6).map((piece, index) => (
               <img
                 key={piece.href}
                 src={piece.src}
@@ -419,14 +419,14 @@ export const WorkshopShelf: React.FC<WorkshopShelfProps> = ({ placement, onOpenC
               className="md3-interactive group min-w-0 self-start rounded-[12px] overflow-hidden flex flex-col"
               style={{ background: 'var(--md-sys-color-surface-container)' }}
             >
-              <span className="relative block w-full aspect-[16/9] overflow-hidden shrink-0">
+              {piece.src && <span className="relative block w-full aspect-[16/9] overflow-hidden shrink-0">
                 <img
                   src={piece.src}
                   alt=""
                   className="absolute inset-0 w-full h-full object-contain object-center"
                   draggable={false}
                 />
-              </span>
+              </span>}
               <span className="block px-1.5 py-1 min-w-0">
                 <span className="block text-[11px] font-medium truncate" style={{ color: 'var(--md-sys-color-on-surface)' }}>
                   {piece.title[locale]}

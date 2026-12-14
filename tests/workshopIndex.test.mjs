@@ -19,7 +19,7 @@ test('workshop entries have unique sources, creator credits, local covers and fi
 test('all four README indexes follow the same workshop order and attribution as Studio', () => {
   const escape = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
   for (const [lang, path] of Object.entries({
-    'zh-CN': 'README.md', en: 'docs/README.en.md', ja: 'docs/README.ja.md', ko: 'docs/README.ko.md',
+    'zh-CN': 'README.md', en: 'README.en.md', ja: 'docs/README.ja.md', ko: 'docs/README.ko.md',
   })) {
     const text = readFileSync(file(path), 'utf8');
     const grid = text.split('<!-- WORKSHOP_GRID_START -->')[1].split('<!-- WORKSHOP_GRID_END -->')[0];

@@ -15,14 +15,14 @@ export const SLOT_COPY: Record<
   'zh-CN': {
     label: '申请入驻',
     title: '想把你的角色放进这个胶囊？点一下复制 Prompt',
-    dialogTitle: '提示词已复制',
+    dialogTitle: '提示词复制成功',
     dialogBody: '打开 Antigravity，把这段提示词发给它。它会先向你要角色设定图。通过角色胶囊申请表提交完整人设、设定图和原作者授权声明，获维护者特批后再开 PR。',
     dialogOk: '好的',
   },
   'zh-TW': {
     label: '申請入駐',
     title: '想把你的角色放進這個膠囊？點一下複製 Prompt',
-    dialogTitle: '提示詞已複製',
+    dialogTitle: '提示詞複製成功',
     dialogBody: '打開 Antigravity，把這段提示詞發給它。它會先向你索取角色設定圖。透過角色膠囊申請表提交完整人設、設定圖及原作者授權聲明，獲維護者特批後再開 PR。',
     dialogOk: '好的',
   },
@@ -62,13 +62,13 @@ export const WORKSHOP_DIALOG: Record<
   { dialogTitle: string; dialogBody: string; dialogOk: string }
 > = {
   'zh-CN': {
-    dialogTitle: '提示词已复制',
+    dialogTitle: '提示词复制成功',
     dialogBody:
       '打开 Antigravity，把这段提示词发给它。它会先向你要角色设定图。做好后把视频或图片发到 B 站或 X，在评论区 @ 作者。创意工坊这个展位先到先得。',
     dialogOk: '好的',
   },
   'zh-TW': {
-    dialogTitle: '提示詞已複製',
+    dialogTitle: '提示詞複製成功',
     dialogBody:
       '打開 Antigravity，把這段提示詞發給它。它會先向你索取角色設定圖。做好後把影片或圖片發到 B 站或 X，在留言區 @ 作者。創意工坊這個展位先到先得。',
     dialogOk: '好的',

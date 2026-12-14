@@ -55,10 +55,13 @@ import { CharacterSwitcher } from './CharacterSwitcher';
 import { useStudioExtras } from './studioI18nExtras';
 import { filterParamDefinitionsForCapabilities } from './studioPanelModel';
 import { StudioSlider } from './StudioSlider';
+import { HeadDirectionPad } from './HeadDirectionPad';
+import type { HeadAngles } from './headDirections';
 import { SpeechPanel, useSpeechDict } from './SpeechPanel';
 import { useI18n } from '../i18n/translations';
-import { LayerEditor, PhysicsEditor } from './StudioEditors';
-import { BrandLink } from './BrandLinkWithGuide';
+import { Head9AxisToggle, LayerEditor, PhysicsEditor } from './StudioEditors';
+import { LanguageSwitcher } from './LanguageSwitcher';
+import { BrandLink, RoutekSponsor } from './BrandLinkWithGuide';
 import { WorkshopShelf } from './WorkshopShelf';
 
 export type MobileSheetId =
@@ -75,6 +78,8 @@ interface MobileStudioChromeProps {
   onSelectCharacter: (id: CharacterId) => void;
   characterLoading?: boolean;
   capabilities: RigCapabilities;
+  head9AxisEnabled: boolean;
+  onToggleHead9Axis: () => void;
   revealGroup?: ParamGroupId;
   characterProps: readonly CharacterPropSpec[];
   onToggleProp: (propId: string) => void;
@@ -127,6 +132,7 @@ interface MobileStudioChromeProps {
   overlayCanvasRef: React.RefObject<HTMLCanvasElement | null>;
   // Inspector (params / parts / physics)
   params: ParamValues;
+  onChangeHead?: (angles: HeadAngles) => void;
   onChangeParam: (id: ParamId, value: number) => void;
   onResetParams: () => void;
   onResetParts: () => void;
@@ -181,6 +187,8 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
   onSelectCharacter,
   characterLoading = false,
   capabilities,
+  head9AxisEnabled,
+  onToggleHead9Axis,
   revealGroup,
   characterProps,
   onToggleProp,
@@ -230,6 +238,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
   videoRef,
   overlayCanvasRef,
   params,
+  onChangeHead,
   onChangeParam,
   onResetParams,
   onResetParts,
@@ -295,6 +304,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
             loading={characterLoading}
           />
         </div>
+        <RoutekSponsor placement="header" />
 
         {weChatButton}
         {quickActions}
@@ -335,6 +345,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
             <WandSparkles className="w-5 h-5" />
           </button>
         )}
+          <LanguageSwitcher />
           <button type="button" aria-label={t.moreTools} aria-haspopup="dialog" onClick={onOpenTools}
             className="studio-more md3-interactive"><Ellipsis size={20} /></button>
         </div>
@@ -1161,6 +1172,16 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                 </div>
 
                 <div className="flex flex-col gap-0.5">
+                  {paramGroup === 'head' && onChangeHead && (
+                    <HeadDirectionPad x={params.ParamAngleX} y={params.ParamAngleY} onChange={onChangeHead} />
+                  )}
+                  {paramGroup === 'head' && (
+                    <Head9AxisToggle
+                      enabled={head9AxisEnabled}
+                      supported={capabilities.head9Axis}
+                      onToggle={onToggleHead9Axis}
+                    />
+                  )}
                   {activeParams.map((def) => (
                     <StudioSlider
                       key={def.id}

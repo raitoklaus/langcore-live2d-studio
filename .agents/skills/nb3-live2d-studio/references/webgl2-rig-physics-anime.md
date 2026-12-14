@@ -41,10 +41,10 @@ Initialize WebGL2 with `{ alpha: true, antialias: true, stencil: true, premultip
 1. **Bust auto-estimation**: `resolveRigBust()` in `src/characters/parseRig.ts` estimates a default chest deform field whenever `bust` is omitted from `rig.json`. Set `"bust": false` explicitly for petite, flat-chested, male, or loose-uniform characters.
 2. **Back-collar neck seam**: For V-neck or sailor uniforms with a visible back-collar lining, keeping the lining on `jacket_torso` (`zIndex 7`) draws it in front of the bare neck (`body_inner`, `zIndex 4`). Split that inner back-collar region into `collar_back` placed behind `body_inner` so the extended neck sits naturally inside the collar.
 
-## 4. Authentic Anime Rendering Conventions (二次元视觉协调)
+## 4. Authentic Anime Rendering Conventions (anime visual harmony)
 Real anime & commercial VTuber models intentionally break strict 3D occlusion to keep expressions readable through bangs:
-1. **透眉 (Translucent Brows Over Bangs)**: After drawing `hair_bangs`, draw a second pass of `brow_L` and `brow_R` on top of bangs at **`alpha = 0.68`** so raised/furrowed brows always read cleanly.
-2. **透眼 (Translucent Upper Lashes Over Bangs)**: Draw a subtle second pass of `eye_L_lashes_upper` and `eye_R_lashes_upper` over `hair_bangs` at **`alpha = 0.28`** so eye contours stay crisp behind hair strands.
+1. **Translucent Brows Over Bangs**: After drawing `hair_bangs`, draw a second pass of `brow_L` and `brow_R` on top of bangs at **`alpha = 0.68`** so raised/furrowed brows always read cleanly.
+2. **Translucent Upper Lashes Over Bangs**: Draw a subtle second pass of `eye_L_lashes_upper` and `eye_R_lashes_upper` over `hair_bangs` at **`alpha = 0.28`** so eye contours stay crisp behind hair strands.
 3. **Dynamic Bangs Cast Shadow (`u_mode == 3`)**: Immediately after `face_base` (and before eyes/brows), render `hair_bangs` in a tinted multiply/shadow shader mode (`u_mode == 3`, soft cool-indigo tint, low opacity, offset downward/sideways by `AngleX / AngleY`) clipped onto `face_base` to cast realistic forehead shadows.
 
 ## 5. Physics3 Coupled Pendulum Tuning (`src/engine/physics.ts`)

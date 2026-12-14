@@ -1,5 +1,7 @@
 # 新角色拆件 1 分钟避坑速查 · Character Remake Quick FAQ
 
+**简体中文** · [English](./FAQ_REMAKE.en.md)
+
 汇总 B 站评论区与 GitHub 社区实测中最常遇到的 4 个卡点及解法，帮你少走弯路、一次出片。
 
 ---

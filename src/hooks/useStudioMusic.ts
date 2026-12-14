@@ -56,7 +56,7 @@ export function useStudioMusic(isObsMode: boolean, notify: (message: string) => 
   const bgmRef = useRef<HTMLAudioElement>(null);
   const musicFileRef = useRef<HTMLInputElement>(null);
   const [musicChoice, setMusicChoice] = useState<MusicChoice>(() =>
-    readMusicConsent() === 'on' ? 'default' : 'off'
+    import.meta.env.HAS_DEFAULT_MUSIC && readMusicConsent() === 'on' ? 'default' : 'off'
   );
   const [customMusicUrl, setCustomMusicUrl] = useState<string | null>(null);
   const choiceRef = useRef(musicChoice);

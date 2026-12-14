@@ -1,4 +1,4 @@
-// Splits a SAR card into the five holo-card-3d layers. The default face is 语核酱 (live Live2D head);
+// Splits a SAR card into the five holo-card-3d layers. The default face is LangCore (live Live2D head);
 // a workshop face can swap in its own background, frame, static character and plate text.
 // Design space: a 1000x1400 card artwork. Card space: the card rectangle 88,110 824x1174.
 // Character texture: the design plus a margin (PX, PY) so the swinging arm never meets its border.
@@ -131,12 +131,14 @@ export interface SarLayers {
   /** fresh is false when the character did not change since the last call (static workshop art). */
   paintChar(u: number, mx: number, my: number, wink: number, motion: number): { char: HTMLCanvasElement; map: HTMLCanvasElement; fresh: boolean };
   faceBox(): Quad;
-  /** True while a static workshop character replaces the live 语核酱 (no arm swing, no face lock). */
+  /** True while a static workshop character replaces the live LangCore (no arm swing, no face lock). */
   readonly isStatic: boolean;
   /** Rebuilds bg / fg / spec (and the character) for a face; upload all three again afterwards. */
   setFace(face: LoadedFace): void;
   /** Moves / scales a static character without rebuilding the frame. */
   setFit(fit: SarFit): void;
+  /** Updates whether 9-axis head deformation is enabled for the live head renderer. */
+  setHead9AxisEnabled(enabled: boolean): void;
 }
 
 export interface LoadedFace {
@@ -153,8 +155,9 @@ export function createSarLayers(opts: {
   renderer: Live2DWebGLRenderer;
   actor: HTMLCanvasElement;
   manifest: RigManifest;
-  city: HTMLImageElement;
-  body: HTMLImageElement;
+  city: HTMLImageElement | null;
+  body: HTMLImageElement | null;
+  head9AxisEnabled?: boolean;
 }): SarLayers {
   const { renderer: r, actor, manifest, city, body } = opts;
   const vis = (front: boolean) =>
@@ -242,6 +245,11 @@ export function createSarLayers(opts: {
   function buildBg(img: HTMLImageElement | null) {
     const src = img ?? city;
     bx.clearRect(0, 0, CW, CH);
+    if (!src) {
+      bx.fillStyle = painter(bx).grad(0, 0, CW, CH, ['#142b74', '#508bd2', '#5b45a3', '#141b44']);
+      bx.fillRect(0, 0, CW, CH);
+      return;
+    }
     const sc = max(CW / src.width, CH / src.height);
     bx.drawImage(src, (CW - src.width * sc) / 2, (CH - src.height * sc) / 2, src.width * sc, src.height * sc);
     if (!img) {
@@ -273,6 +281,7 @@ export function createSarLayers(opts: {
     showMeshWireframe: false,
     showPivots: false,
     showBounds: false,
+    head9AxisEnabled: opts.head9AxisEnabled ?? true,
     backgroundStyle: 'transparent',
   };
 
@@ -305,6 +314,17 @@ export function createSarLayers(opts: {
     params.ParamEyeROpen = 1 - (1 - blink) * min(1, amp);
     params.ParamEyeLOpen = params.ParamEyeROpen * (1 - wink);
 
+    // The source edition draws the entire rig instead of compositing the separate pose.
+    if (!body) {
+      r.render(params, { ...opt, zoom: 1, panY: 0 });
+      c.save();
+      c.clip(new Path2D(OUTER));
+      c.drawImage(actor, -110, 90 + dy, 1220, 1220);
+      c.restore();
+      anchor.cy = 509 + dy;
+      computeMap(true);
+      return;
+    }
     r.updatePartState(face);
     r.render(params, opt);
     if (facelayer.width !== actor.width || facelayer.height !== actor.height) {
@@ -474,6 +494,9 @@ export function createSarLayers(opts: {
       if (!still) return;
       still = { img: still.img, fit };
       stillDirty = true;
+    },
+    setHead9AxisEnabled(enabled: boolean) {
+      opt.head9AxisEnabled = enabled;
     },
     faceBox() {
       // Off the card: a workshop character has no known face to keep clear of the lamination.

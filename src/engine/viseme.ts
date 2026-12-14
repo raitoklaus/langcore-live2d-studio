@@ -1,21 +1,23 @@
 /**
- * 文本 → AIUEO 口型时间轴
+ * Text → AIUEO viseme timeline
  *
- * 浏览器内置 TTS（Web Speech API）拿不到音频流，无法做音量分析，
- * 因此口型由文本推导：中文走拼音（动态加载 pinyin-pro）、日文走假名行、
- * 英文按元音组切分音节，数字按中文读法兜底。
+ * The built-in browser TTS (Web Speech API) exposes no audio stream, so loudness analysis is
+ * impossible; visemes are derived from the text instead: Chinese via pinyin (pinyin-pro loaded
+ * on demand), Japanese via kana rows, Korean via Hangul syllable decomposition, English by
+ * splitting syllables on vowel groups, and digits falling back to their Chinese reading.
  *
- * 云端 TTS 能拿到真实音频，此时时间轴会按实际时长缩放，并叠加音量包络。
+ * Cloud TTS returns real audio; the timeline is then scaled to the actual duration and the
+ * loudness envelope is layered on top.
  */
 
 export type Viseme = 'REST' | 'A' | 'I' | 'U' | 'E' | 'O';
 
 export interface VisemeSegment {
   viseme: Viseme;
-  /** 相对整段语音起点的开始时间（毫秒） */
+  /** Start time relative to the beginning of the whole utterance (ms) */
   startMs: number;
   durMs: number;
-  /** 该音节对应的字符索引（UTF-16），用于 boundary 事件重新对齐 */
+  /** Character index (UTF-16) of this syllable, used to realign on boundary events */
   charIndex: number;
 }
 
@@ -39,6 +41,9 @@ function loadPinyin(): Promise<PinyinFn | null> {
 
 const CJK_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 const KANA_RE = /[\u3041-\u309f\u30a0-\u30ff]/;
+const HANGUL_SYLLABLE_RE = /[\uac00-\ud7a3]/;
+const HANGUL_NFD_RE = /[\u1100-\u11ff]/;
+const HANGUL_JAMO_RE = /[\u3131-\u3163]/;
 const LATIN_RE = /[A-Za-z]/;
 const DIGIT_RE = /[0-9]/;
 
@@ -69,6 +74,7 @@ const PINYIN_INITIALS = [
   's',
 ];
 
+// Each row aligns strictly with the 5-column AIUEO grid; spaces mark missing vowel slots.
 const KANA_ROWS = [
   'あいうえお',
   'かきくけこ',
@@ -82,16 +88,61 @@ const KANA_ROWS = [
   'ばびぶべぼ',
   'ぱぴぷぺぽ',
   'まみむめも',
-  'やゆよ',
+  'や ゆ よ',
   'らりるれろ',
-  'わを',
+  'わゐ ゑを',
   'ぁぃぅぇぉ',
+  'ヷヸゔヹヺ',
+  'ゎ  ゖ ',
+  'ゕ    ',
 ];
 
 const SMALL_GLIDE: Viseme[][] = [
   ['I', 'A'],
   ['I', 'U'],
   ['I', 'O'],
+];
+
+// Unicode Hangul syllable decomposition constants (U+AC00..U+D7A3 and NFD Jamo U+1100..U+11FF)
+const HANGUL_BASE = 0xac00;
+const HANGUL_JUNGSEONG_COUNT = 21;
+const HANGUL_JONGSEONG_COUNT = 28;
+const HANGUL_NFD_L_START = 0x1100; // 'ᄀ'
+const HANGUL_NFD_L_END = 0x1112;   // 'ᄒ'
+const HANGUL_NFD_V_START = 0x1161; // 'ᅡ'
+const HANGUL_NFD_V_END = 0x1175;   // 'ᅵ'
+const HANGUL_COMPAT_VOWEL_START = 0x314f; // 'ㅏ'
+const HANGUL_COMPAT_VOWEL_END = 0x3163;   // 'ㅣ'
+
+// Bilabial Hangul choseong initials: ㅁ(6), ㅂ(7), ㅃ(8), ㅍ(17)
+const HANGUL_BILABIAL_INITIALS = new Set([6, 7, 8, 17]);
+// Nasal / bilabial Hangul jongseong codas: ㄴ(4), ㅁ(16), ㅂ(17), ㅄ(18), ㅇ(21), ㅍ(26)
+const HANGUL_CLOSED_FINALS = new Set([4, 16, 17, 18, 21, 26]);
+
+// All 21 Hangul medial vowels (jungseong) in Unicode order:
+// ㅏ ㅐ ㅑ ㅒ ㅓ ㅔ ㅕ ㅖ ㅗ ㅘ ㅙ ㅚ ㅛ ㅜ ㅝ ㅞ ㅟ ㅠ ㅡ ㅢ ㅣ
+const HANGUL_MEDIAL_SHAPES: ReadonlyArray<Pick<SyllableShape, 'visemes' | 'weights'>> = [
+  { visemes: ['A'] },                           // 0:  ㅏ (a)
+  { visemes: ['E'] },                           // 1:  ㅐ (ae)
+  { visemes: ['I', 'A'], weights: [0.32, 0.68] }, // 2:  ㅑ (ya)
+  { visemes: ['I', 'E'], weights: [0.32, 0.68] }, // 3:  ㅒ (yae)
+  { visemes: ['O'] },                           // 4:  ㅓ (eo)
+  { visemes: ['E'] },                           // 5:  ㅔ (e)
+  { visemes: ['I', 'O'], weights: [0.32, 0.68] }, // 6:  ㅕ (yeo)
+  { visemes: ['I', 'E'], weights: [0.32, 0.68] }, // 7:  ㅖ (ye)
+  { visemes: ['O'] },                           // 8:  ㅗ (o)
+  { visemes: ['O', 'A'], weights: [0.34, 0.66] }, // 9:  ㅘ (wa)
+  { visemes: ['O', 'E'], weights: [0.34, 0.66] }, // 10: ㅙ (wae)
+  { visemes: ['O', 'E'], weights: [0.38, 0.62] }, // 11: ㅚ (oe)
+  { visemes: ['I', 'O'], weights: [0.32, 0.68] }, // 12: ㅛ (yo)
+  { visemes: ['U'] },                           // 13: ㅜ (u)
+  { visemes: ['U', 'O'], weights: [0.34, 0.66] }, // 14: ㅝ (wo)
+  { visemes: ['U', 'E'], weights: [0.34, 0.66] }, // 15: ㅞ (we)
+  { visemes: ['U', 'I'], weights: [0.34, 0.66] }, // 16: ㅟ (wi)
+  { visemes: ['I', 'U'], weights: [0.32, 0.68] }, // 17: ㅠ (yu)
+  { visemes: ['U'] },                           // 18: ㅡ (eu)
+  { visemes: ['U', 'I'], weights: [0.42, 0.58] }, // 19: ㅢ (ui)
+  { visemes: ['I'] },                           // 20: ㅣ (i)
 ];
 
 const DIGIT_VISEMES: Record<string, Viseme[]> = {
@@ -129,11 +180,11 @@ const LATIN_DIGRAPHS: Record<string, Viseme[]> = {
 
 interface SyllableShape {
   visemes: Viseme[];
-  /** 每个元音占比（与 visemes 等长，和为 1；缺省时均分） */
+  /** Share of each vowel (same length as visemes, sums to 1; equal shares by default) */
   weights?: number[];
-  /** 双唇闭锁类型：b/p/m 为 full，f 为 light，其余声母连读不强行闭死 */
+  /** Bilabial closure: full for b/p/m, light for f; other initials stay connected without forcing a closed mouth */
   bilabial?: 'full' | 'light' | 'none';
-  /** 以鼻音/卷舌收尾 */
+  /** Ends with a nasal / retroflex coda */
   closed: boolean;
 }
 
@@ -168,14 +219,14 @@ function emitSyllable(
   closureMs: number
 ): void {
   const n = Math.max(1, s.visemes.length);
-  // 仅双唇音（b/p/m）与轻唇齿音（f）插入显式闭唇；其余辅音连读不强行咔哒闭嘴
+  // Only bilabials (b/p/m) and the light labiodental (f) get an explicit closure; other consonants stay connected without a forced click shut
   let leadRest = 0;
   if (s.bilabial === 'full') {
     leadRest = closureMs;
   } else if (s.bilabial === 'light') {
     leadRest = closureMs * 0.55;
   } else if (s.bilabial === undefined) {
-    // 兼容日文/英文调用方传参
+    // Keeps the call signature compatible with the Japanese / English callers
     leadRest = closureMs * 0.45;
   }
 
@@ -200,7 +251,7 @@ function pinyinToVisemes(syllable: string): SyllableShape {
   let bilabial: 'full' | 'light' | 'none' = 'none';
 
   if (s.startsWith('yu')) {
-    // yu / yue / yuan / yun 均以撮口 U 起音
+    // yu / yue / yuan / yun all start with the rounded U
     const rest = s.slice(2);
     if (rest === '' || rest === 'n') return { visemes: ['U'], bilabial: 'none', closed: rest === 'n' };
     if (rest === 'e') return { visemes: ['U', 'E'], weights: [0.32, 0.68], bilabial: 'none', closed: false };
@@ -222,12 +273,12 @@ function pinyinToVisemes(syllable: string): SyllableShape {
   if (initial === 'b' || initial === 'p' || initial === 'm') bilabial = 'full';
   else if (initial === 'f') bilabial = 'light';
 
-  // 舌尖元音 zhi / chi / shi / ri / zi / ci / si：不是展唇“衣(I)”，而是自然微收的 E
+  // Apical vowels in zhi / chi / shi / ri / zi / ci / si: not a spread "I" but a naturally relaxed E
   if (APICAL_INITIALS.has(initial) && s === 'i') {
     return { visemes: ['E'], bilabial, closed: false };
   }
 
-  // 把 y/w 介音归一为标准韵母串
+  // Normalize y/w glides into standard final strings
   if (initial === 'y') {
     s = s.slice(1);
     if (s === 'i' || s === 'in' || s === 'ing') {
@@ -243,7 +294,7 @@ function pinyinToVisemes(syllable: string): SyllableShape {
   const closed = /[ngr]$/.test(s);
   const core = s.replace(/[ngr]+$/, '');
 
-  // 汉语高频复韵母主元音加权表（每个汉字最多 2 个清晰形态，彻底消除三元音快速碎抖）
+  // Weighted main-vowel table for common Mandarin compound finals (at most 2 clear shapes per character, removing rapid triphthong jitter)
   switch (core) {
     case 'a':
       return { visemes: ['A'], bilabial, closed };
@@ -339,15 +390,53 @@ function emitKana(b: TimelineBuilder, ch: string, charIndex: number, rate: numbe
     emitSyllable(b, { visemes: SMALL_GLIDE[glide], closed: false }, charIndex, 150 / rate, 20 / rate);
     return;
   }
-  for (const row of KANA_ROWS) {
-    const i = row.indexOf(hira);
-    if (i >= 0) {
-      const vowel = 'AIUEO'[i % 5] as Viseme;
-      emitSyllable(b, { visemes: [vowel], closed: false }, charIndex, 170 / rate, 30 / rate);
-      return;
+  if (hira !== ' ') {
+    for (const row of KANA_ROWS) {
+      const i = row.indexOf(hira);
+      if (i >= 0) {
+        const vowel = 'AIUEO'[i % 5] as Viseme;
+        emitSyllable(b, { visemes: [vowel], closed: false }, charIndex, 170 / rate, 30 / rate);
+        return;
+      }
     }
   }
   b.push('REST', 60 / rate, charIndex);
+}
+
+function hangulSyllableToVisemes(ch: string): SyllableShape {
+  const sIndex = ch.charCodeAt(0) - HANGUL_BASE;
+  const initial = Math.floor(sIndex / (HANGUL_JUNGSEONG_COUNT * HANGUL_JONGSEONG_COUNT));
+  const medial = Math.floor((sIndex % (HANGUL_JUNGSEONG_COUNT * HANGUL_JONGSEONG_COUNT)) / HANGUL_JONGSEONG_COUNT);
+  const final = sIndex % HANGUL_JONGSEONG_COUNT;
+  const vowel = HANGUL_MEDIAL_SHAPES[medial] ?? { visemes: ['E'] as Viseme[] };
+  return {
+    visemes: vowel.visemes,
+    weights: vowel.weights,
+    bilabial: HANGUL_BILABIAL_INITIALS.has(initial) ? 'full' : 'none',
+    closed: HANGUL_CLOSED_FINALS.has(final),
+  };
+}
+
+function emitHangulSyllable(b: TimelineBuilder, ch: string, charIndex: number, rate: number): void {
+  const shape = hangulSyllableToVisemes(ch);
+  emitSyllable(b, shape, charIndex, 185 / rate, 36 / rate);
+}
+
+function emitHangulJamo(b: TimelineBuilder, ch: string, charIndex: number, rate: number): void {
+  const code = ch.charCodeAt(0);
+  if (code >= HANGUL_COMPAT_VOWEL_START && code <= HANGUL_COMPAT_VOWEL_END) {
+    const vowel = HANGUL_MEDIAL_SHAPES[code - HANGUL_COMPAT_VOWEL_START] ?? { visemes: ['E'] as Viseme[] };
+    emitSyllable(
+      b,
+      { visemes: vowel.visemes, weights: vowel.weights, bilabial: 'none', closed: false },
+      charIndex,
+      160 / rate,
+      20 / rate
+    );
+    return;
+  }
+  // Compatibility consonant Jamo (e.g. ㅋㅋㅋ, ㅎㅎ): brief relaxed mouth movement
+  emitSyllable(b, { visemes: ['E'], bilabial: 'none', closed: false }, charIndex, 95 / rate, 15 / rate);
 }
 
 function isVowelLetter(c: string, indexInWord: number): boolean {
@@ -415,19 +504,21 @@ function emitLatinWord(
 }
 
 /**
- * 把一段文本推导成口型时间轴。
- * `rate` 与 TTS 语速一致（1 = 正常语速），时长按其倒数缩放。
+ * Derives a viseme timeline from a piece of text.
+ * `rate` matches the TTS speed (1 = normal), durations scale by its inverse.
  */
 export async function buildVisemeTimeline(text: string, rate = 1): Promise<VisemeTimeline> {
   const safeRate = Math.min(2.5, Math.max(0.5, rate));
-  // 含假名即视为日文：此时汉字不查拼音（否则「語」会被读成中文 yu），改用兜底口型
+  // Kana means Japanese: skip pinyin for kanji (otherwise they would be read with Chinese sounds), use fallback visemes
   const isJapanese = KANA_RE.test(text);
-  const pinyin = isJapanese ? null : await loadPinyin();
+  const pinyin = !isJapanese && CJK_RE.test(text) ? await loadPinyin() : null;
   const b = new TimelineBuilder();
 
   let utf16 = 0;
   let latinBuf = '';
   let latinStart = 0;
+  let nfdInitial = -1;
+  let nfdStartIdx = 0;
 
   const flushLatin = (): void => {
     if (!latinBuf) return;
@@ -438,6 +529,31 @@ export async function buildVisemeTimeline(text: string, rate = 1): Promise<Visem
   for (const ch of Array.from(text)) {
     const idx = utf16;
     utf16 += ch.length;
+
+    if (HANGUL_NFD_RE.test(ch)) {
+      flushLatin();
+      const code = ch.charCodeAt(0);
+      if (code >= HANGUL_NFD_L_START && code <= HANGUL_NFD_L_END) {
+        nfdInitial = code - HANGUL_NFD_L_START;
+        nfdStartIdx = idx;
+      } else if (code >= HANGUL_NFD_V_START && code <= HANGUL_NFD_V_END) {
+        const vowel = HANGUL_MEDIAL_SHAPES[code - HANGUL_NFD_V_START] ?? { visemes: ['E'] as Viseme[] };
+        const bilabial = nfdInitial >= 0 && HANGUL_BILABIAL_INITIALS.has(nfdInitial) ? 'full' : 'none';
+        const startIdx = nfdInitial >= 0 ? nfdStartIdx : idx;
+        nfdInitial = -1;
+        emitSyllable(
+          b,
+          { visemes: vowel.visemes, weights: vowel.weights, bilabial, closed: false },
+          startIdx,
+          185 / safeRate,
+          36 / safeRate
+        );
+      } else {
+        nfdInitial = -1;
+      }
+      continue;
+    }
+    nfdInitial = -1;
 
     if (LATIN_RE.test(ch)) {
       if (!latinBuf) latinStart = idx;
@@ -457,6 +573,10 @@ export async function buildVisemeTimeline(text: string, rate = 1): Promise<Visem
       );
     } else if (KANA_RE.test(ch)) {
       emitKana(b, ch, idx, safeRate);
+    } else if (HANGUL_SYLLABLE_RE.test(ch)) {
+      emitHangulSyllable(b, ch, idx, safeRate);
+    } else if (HANGUL_JAMO_RE.test(ch)) {
+      emitHangulJamo(b, ch, idx, safeRate);
     } else if (DIGIT_RE.test(ch)) {
       emitSyllable(
         b,
@@ -502,7 +622,7 @@ export function concatTimelines(list: VisemeTimeline[]): VisemeTimeline {
   return { segments, totalMs: offset };
 }
 
-/** 给定播放进度（毫秒），返回当前应处的口型段 */
+/** Returns the viseme segment active at the given playback position (ms). */
 export function findSegmentAt(tl: VisemeTimeline, ms: number): VisemeSegment | null {
   const segs = tl.segments;
   if (segs.length === 0) return null;
@@ -521,7 +641,7 @@ export function findSegmentAt(tl: VisemeTimeline, ms: number): VisemeSegment | n
   return ans >= 0 ? segs[ans] : segs[0];
 }
 
-/** boundary 事件用：返回第一个 charIndex 不小于给定值的段（用于重新对齐时间轴） */
+/** For boundary events: first segment whose charIndex is >= the given value (used to realign the timeline). */
 export function findSegmentByChar(tl: VisemeTimeline, charIndex: number): VisemeSegment | null {
   for (const s of tl.segments) {
     if (s.charIndex >= charIndex) return s;

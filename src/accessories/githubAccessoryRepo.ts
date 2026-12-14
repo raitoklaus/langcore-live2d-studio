@@ -297,26 +297,213 @@ export function probeImageDimensions(url: string): Promise<{ width: number; heig
   });
 }
 
-/** Filters out remote accessories whose PNG URL is no longer reachable so a broken repo never breaks Studio. */
-export async function filterLoadableAccessories(worn: readonly WornAccessory[]): Promise<WornAccessory[]> {
-  if (worn.length === 0) return [];
-  const results = await Promise.all(
-    worn.map(async (item) => {
-      if (item.src.startsWith('blob:')) return item;
-      if (!isAllowedRemoteAccessoryUrl(item.src)) return null;
-      try {
-        const res = await fetch(item.src, { method: 'HEAD' });
-        if (res.ok) return item;
-      } catch {
-        // Fallback to image probe if HEAD is blocked by CORS
+/**
+ * Maps a validated GitHub raw accessory PNG URL to its jsDelivr mirror (and vice versa)
+ * so transient rate limits (HTTP 429) or CDN hiccups on one host never falsely expire a worn accessory.
+ */
+export function getAlternateGitHubAccessoryUrl(rawUrl: string): string | null {
+  if (!isAllowedRemoteAccessoryUrl(rawUrl)) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  const segs = parsed.pathname.split('/').filter(Boolean);
+
+  let owner = '';
+  let repo = '';
+  let ref = '';
+  let relPath = '';
+  let targetHost: 'raw' | 'jsdelivr' | null = null;
+
+  if (parsed.hostname === 'raw.githubusercontent.com') {
+    // /<owner>/<repo>/<ref...>/assets/<file>.png — search after owner/repo/ref[0] so owner/repo named "assets" still parses
+    const assetsSegIdx = segs.findIndex((s, i) => i >= 3 && s.toLowerCase() === 'assets');
+    if (assetsSegIdx < 3) return null;
+    owner = segs[0];
+    repo = segs[1];
+    ref = segs.slice(2, assetsSegIdx).join('/');
+    relPath = segs.slice(assetsSegIdx).join('/');
+    targetHost = 'jsdelivr';
+  } else if (parsed.hostname === 'cdn.jsdelivr.net' && segs[0] === 'gh' && segs.length >= 4) {
+    // /gh/<owner>/<repo>@<ref...>/assets/<file>.png
+    owner = segs[1];
+    const atIdx = segs[2].indexOf('@');
+    if (atIdx <= 0) return null;
+    const assetsSegIdx = segs.findIndex((s, i) => i >= 3 && s.toLowerCase() === 'assets');
+    if (assetsSegIdx < 3) return null;
+    repo = segs[2].slice(0, atIdx);
+    const refFirst = segs[2].slice(atIdx + 1);
+    ref = [refFirst, ...segs.slice(3, assetsSegIdx)].filter(Boolean).join('/');
+    relPath = segs.slice(assetsSegIdx).join('/');
+    targetHost = 'raw';
+  } else {
+    return null;
+  }
+
+  if (
+    !GITHUB_OWNER_RE.test(owner) ||
+    !GITHUB_REPO_RE.test(repo) ||
+    repo === '.' ||
+    repo === '..' ||
+    !GITHUB_REF_RE.test(ref) ||
+    ref.includes('..') ||
+    ref.includes('//') ||
+    ref.startsWith('/') ||
+    ref.endsWith('/') ||
+    !isSafeAccessoryAssetPath(relPath)
+  ) {
+    return null;
+  }
+
+  const candidate =
+    targetHost === 'jsdelivr'
+      ? `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${ref}/${relPath}`
+      : `https://raw.githubusercontent.com/${owner}/${repo}/${ref}/${relPath}`;
+
+  return isAllowedRemoteAccessoryUrl(candidate) ? candidate : null;
+}
+
+/**
+ * Probes an accessory image's natural dimensions, falling back to the alternate GitHub CDN mirror
+ * (`raw` <-> `jsDelivr`) when the primary host fails (e.g. anonymous `raw` HTTP 429).
+ * Returns the actual URL that loaded so callers persist the working CDN URL.
+ */
+export async function probeAccessoryImageWithFallback(
+  src: string,
+  deps?: {
+    probeImpl?: (url: string) => Promise<{ width: number; height: number }>;
+  }
+): Promise<{ src: string; width: number; height: number }> {
+  const probeImpl = deps?.probeImpl ?? probeImageDimensions;
+  try {
+    const { width, height } = await probeImpl(src);
+    return { src, width, height };
+  } catch (primaryErr) {
+    const mirror = getAlternateGitHubAccessoryUrl(src);
+    if (!mirror) throw primaryErr;
+    const { width, height } = await probeImpl(mirror);
+    return { src: mirror, width, height };
+  }
+}
+
+type AccessoryReachability = 'ok' | 'transient' | 'expired';
+
+async function checkAccessoryUrlReachability(
+  url: string,
+  fetchImpl: typeof fetch,
+  probeImpl: (src: string) => Promise<{ width: number; height: number }>,
+  signal?: AbortSignal
+): Promise<AccessoryReachability> {
+  if (signal?.aborted) return 'transient';
+  let headStatus: number | null = null;
+  try {
+    const init: RequestInit = signal ? { method: 'HEAD', signal } : { method: 'HEAD' };
+    const res = await fetchImpl(url, init);
+    if (res.ok) return 'ok';
+    headStatus = res.status;
+    // Do not retry the same host with an Image GET when explicitly rate-limited, timed out, or server-errored
+    if (res.status === 408 || res.status === 429 || res.status >= 500) return 'transient';
+  } catch {
+    if (signal?.aborted) return 'transient';
+    // Fallback to image probe if HEAD is blocked by CORS or hit a transient network error
+  }
+  if (signal?.aborted) return 'transient';
+  try {
+    await probeImpl(url);
+    return 'ok';
+  } catch {
+    if (signal?.aborted) return 'transient';
+    // Only confirmed gone/invalid client responses count as expired; 403/405/network errors stay transient
+    if (
+      headStatus === 400 ||
+      headStatus === 404 ||
+      headStatus === 410 ||
+      headStatus === 451
+    ) {
+      return 'expired';
+    }
+    return 'transient';
+  }
+}
+
+export interface AccessoryLoadCheckResult {
+  /** Accessories verified loadable right now (with mirror `src` applied when recovered). */
+  readonly wearable: WornAccessory[];
+  /** Keys confirmed permanently invalid or missing (404/410/disallowed URL) — safe to drop from persisted state. */
+  readonly expiredKeys: string[];
+  /** Keys skipped for this render due to transient 429/5xx/network failures — keep in persisted state. */
+  readonly transientKeys: string[];
+}
+
+/**
+ * Probes worn accessories and separates confirmed missing/invalid items (`expiredKeys`) from
+ * transient CDN/rate-limit outages (`transientKeys`) so a temporary 429 on both CDNs never wipes
+ * persisted worn accessories or flashes a false "expired" toast.
+ */
+export async function inspectLoadableAccessories(
+  worn: readonly WornAccessory[],
+  deps?: {
+    fetchImpl?: typeof fetch;
+    probeImpl?: (src: string) => Promise<{ width: number; height: number }>;
+    signal?: AbortSignal;
+  }
+): Promise<AccessoryLoadCheckResult> {
+  if (worn.length === 0) {
+    return { wearable: [], expiredKeys: [], transientKeys: [] };
+  }
+  const fetchImpl = deps?.fetchImpl ?? fetch;
+  const probeImpl = deps?.probeImpl ?? probeImageDimensions;
+  const signal = deps?.signal;
+  const outcomes = await Promise.all(
+    worn.map(async (item): Promise<{ status: AccessoryReachability; item: WornAccessory }> => {
+      if (item.src.startsWith('blob:')) return { status: 'ok', item };
+      if (!isAllowedRemoteAccessoryUrl(item.src)) return { status: 'expired', item };
+      if (signal?.aborted) return { status: 'transient', item };
+      const primaryStatus = await checkAccessoryUrlReachability(item.src, fetchImpl, probeImpl, signal);
+      if (primaryStatus === 'ok') {
+        return { status: 'ok', item };
       }
-      try {
-        await probeImageDimensions(item.src);
-        return item;
-      } catch {
-        return null;
+      if (signal?.aborted) return { status: 'transient', item };
+      const mirror = getAlternateGitHubAccessoryUrl(item.src);
+      if (mirror) {
+        const mirrorStatus = await checkAccessoryUrlReachability(mirror, fetchImpl, probeImpl, signal);
+        if (mirrorStatus === 'ok') {
+          return { status: 'ok', item: { ...item, src: mirror } };
+        }
+        if (primaryStatus === 'transient' || mirrorStatus === 'transient') {
+          return { status: 'transient', item };
+        }
+        return { status: 'expired', item };
       }
+      return { status: primaryStatus, item };
     })
   );
-  return results.filter((x): x is WornAccessory => x !== null);
+
+  const wearable: WornAccessory[] = [];
+  const expiredKeys: string[] = [];
+  const transientKeys: string[] = [];
+  for (const outcome of outcomes) {
+    if (outcome.status === 'ok') {
+      wearable.push(outcome.item);
+    } else if (outcome.status === 'expired') {
+      expiredKeys.push(outcome.item.key);
+    } else {
+      transientKeys.push(outcome.item.key);
+    }
+  }
+  return { wearable, expiredKeys, transientKeys };
+}
+
+/** Filters out remote accessories whose PNG URL is currently unreachable so a broken repo never breaks Studio. */
+export async function filterLoadableAccessories(
+  worn: readonly WornAccessory[],
+  deps?: {
+    fetchImpl?: typeof fetch;
+    probeImpl?: (src: string) => Promise<{ width: number; height: number }>;
+    signal?: AbortSignal;
+  }
+): Promise<WornAccessory[]> {
+  return (await inspectLoadableAccessories(worn, deps)).wearable;
 }

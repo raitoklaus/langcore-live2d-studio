@@ -320,5 +320,181 @@
       "ja": "綾瀬沙季・48レイヤーの制作記録",
       "ko": "아야세 사키 · 48개 레이어 제작기"
     }
+  },
+  {
+    "id": "marisa1130-elysia",
+    "platform": "bilibili",
+    "cover": "marisa1130-elysia.jpg",
+    "coverRatio": 1.6,
+    "href": "https://t.bilibili.com/1280860815074787381",
+    "author": "marisa1130",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "爱莉希雅 · 42 层",
+      "zh-TW": "愛莉希雅 · 42 層",
+      "en": "Elysia · 42 Layers",
+      "ja": "エリシア · 42レイヤー",
+      "ko": "엘리시아 · 레이어 42개"
+    }
+  },
+  {
+    "id": "sutiessss-whale",
+    "platform": "x",
+    "cover": "sutiessss-whale.jpg",
+    "coverRatio": 1,
+    "href": "https://x.com/SUTIESSSS/status/2131750677089300694",
+    "author": "@SUTIESSSS",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "小鲸鱼 · 50 个部件",
+      "zh-TW": "小鯨魚 · 50 個部件",
+      "en": "Little Whale · 50 Parts",
+      "ja": "子クジラ · 50パーツ",
+      "ko": "아기 고래 · 파츠 50개"
+    }
+  },
+  {
+    "id": "bv1rwyaz8ers",
+    "platform": "bilibili",
+    "cover": "saki-beach.jpg",
+    "coverRatio": 1.77778,
+    "href": "https://www.bilibili.com/video/BV1RWyAz8ERs/",
+    "author": "小坠的小龙娘",
+    "date": "2026-12-12",
+    "title": {
+      "zh-CN": "绫濑沙季 · 盛夏海滩演示",
+      "zh-TW": "綾瀨沙季 · 盛夏海灘展示",
+      "en": "Saki Ayase · Summer beach demo",
+      "ja": "綾瀬沙季・真夏のビーチ実演",
+      "ko": "아야세 사키 · 한여름 해변 시연"
+    }
+  },
+  {
+    "id": "kana2581-kisaki",
+    "platform": "github",
+    "cover": "kana2581-kisaki.jpg",
+    "coverRatio": 1.6,
+    "href": "https://github.com/Kana2581/kisaki-uniform-live2d",
+    "author": "@Kana2581",
+    "date": "2026-12-13",
+    "title": {
+      "zh-CN": "Kisaki · 制服（33 层）",
+      "zh-TW": "Kisaki · 制服（33 層）",
+      "en": "Kisaki · School uniform (33 layers)",
+      "ja": "キサキ・制服（33レイヤー）",
+      "ko": "키사키 · 교복 (33개 레이어)"
+    }
+  },
+  {
+    "id": "shuangxian",
+    "platform": "github",
+    "cover": "shuangxian.jpg",
+    "coverRatio": 1.511111111111111,
+    "href": "https://github.com/zhangsan-feng/shuangxian-live2d",
+    "author": "流年 (@zhangsan-feng)",
+    "date": "2026-12-14",
+    "title": {
+      "zh-CN": "霜弦 · 银发女剑士（59 层）",
+      "zh-TW": "霜弦 · 銀髮女劍士（59 層）",
+      "en": "Shuangxian · Silver-haired swordswoman (59 layers)",
+      "ja": "霜弦・銀髪の女剣士（59レイヤー）",
+      "ko": "霜弦 · 은발의 여검사 (59개 레이어)"
+    }
+  },
+  {
+    "id": "solar1ss",
+    "platform": "bilibili",
+    "cover": "solar1ss.svg",
+    "coverRatio": 1.77778,
+    "href": "https://www.bilibili.com/video/BV1mPCyz8EZ3/",
+    "author": "Solar1SS",
+    "date": "2026-12-13",
+    "title": {
+      "zh-CN": "四时小路 Live2D 测试",
+      "zh-TW": "四時小路 Live2D 測試",
+      "en": "Shisi Xiaolu · Live2D test",
+      "ja": "四時小路・Live2D テスト",
+      "ko": "四时小路 · Live2D 테스트"
+    }
+  },
+  {
+    "id": "idunn-video",
+    "platform": "bilibili",
+    "cover": "idunn-video.svg",
+    "coverRatio": 1.77778,
+    "href": "https://www.bilibili.com/video/BV1eaCyz3ECe/",
+    "author": "奶块余途",
+    "date": "2026-12-13",
+    "title": {
+      "zh-CN": "伊登 · 闪亮登场",
+      "zh-TW": "伊登 · 閃亮登場",
+      "en": "Idunn · Debut",
+      "ja": "伊登・初登場",
+      "ko": "이둔 · 첫 등장"
+    }
+  },
+  {
+    "id": "qingshiyan",
+    "platform": "x",
+    "cover": "qingshiyan.svg",
+    "coverRatio": 1.77778,
+    "href": "https://x.com/qingshiyan/status/2132141546275561938",
+    "author": "仙知 (@qingshiyan)",
+    "date": "2026-12-13",
+    "title": {
+      "zh-CN": "仙知的 Live2D 模型演示",
+      "zh-TW": "仙知的 Live2D 模型演示",
+      "en": "Qingshiyan · Model demo",
+      "ja": "仙知の Live2D モデル実演",
+      "ko": "仙知의 Live2D 모델 시연"
+    }
+  },
+  {
+    "id": "ruben-geek",
+    "platform": "x",
+    "cover": "ruben-geek.svg",
+    "coverRatio": 1.77778,
+    "href": "https://x.com/Ruben_Victorey/status/2132115459122319647",
+    "author": "ゆずඊ (@Ruben_Victorey)",
+    "date": "2026-12-13",
+    "title": {
+      "zh-CN": "ギーク · 71 部件与手绘修复",
+      "zh-TW": "ギーク · 71 部件與手繪修復",
+      "en": "Geek · 71 parts and hand retouching",
+      "ja": "ギーク・71 パーツと手描き修正",
+      "ko": "ギーク · 71개 파츠와 수작업 보정"
+    }
+  },
+  {
+    "id": "neneko-studio",
+    "platform": "x",
+    "cover": "neneko-studio.svg",
+    "coverRatio": 1.77778,
+    "href": "https://x.com/sis_feliscatus/status/2132070920554729762",
+    "author": "家猫ねねこ (@sis_feliscatus)",
+    "date": "2026-12-13",
+    "title": {
+      "zh-CN": "家猫ねねこ · 模型更新",
+      "zh-TW": "家貓ねねこ · 模型更新",
+      "en": "Neneko · Model update",
+      "ja": "家猫ねねこ・モデル更新",
+      "ko": "家猫ねねこ · 모델 업데이트"
+    }
+  },
+  {
+    "id": "parumezan-iphone",
+    "platform": "x",
+    "cover": "parumezan-iphone.svg",
+    "coverRatio": 1.77778,
+    "href": "https://x.com/parumezan6/status/2131893469820150244",
+    "author": "パルメザン (@parumezan6)",
+    "date": "2026-12-13",
+    "title": {
+      "zh-CN": "43 部件 · iPhone 面捕",
+      "zh-TW": "43 部件 · iPhone 臉部捕捉",
+      "en": "43 parts · iPhone face tracking",
+      "ja": "43 パーツ・iPhone 顔トラッキング",
+      "ko": "43개 파츠 · iPhone 얼굴 추적"
+    }
   }
 ]

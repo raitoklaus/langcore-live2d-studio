@@ -2,12 +2,17 @@ import type { FaceLandmarker } from '@mediapipe/tasks-vision';
 import type { FaceTrackingConfig, ParamId, ParamValues, TrackingTelemetry } from '../types/live2d.ts';
 import { OneEuroFilter } from './bezierWarp.ts';
 import { computeEyeAndGazeParams } from './petFaceCompensation.ts';
+import { mapVBridgerFineMouthAndNose } from './vbridgerMouth.ts';
+import { computeArkitMouthCheekParams } from './arkitMouthCheek.ts';
 
 interface CalibrationOffsets {
   yaw: number;
   pitch: number;
   roll: number;
   mouthOpen: number;
+  posX?: number;
+  posY?: number;
+  posZ?: number;
   gazeX?: number;
   gazeY?: number;
   blinkL?: number;
@@ -16,9 +21,32 @@ interface CalibrationOffsets {
 
 const WASM_LOCAL = './mediapipe/wasm';
 const MODEL_LOCAL = './mediapipe/face_landmarker.task';
+const DEFAULT_WEBCAM_DEPTH_Z = -40;
 
 function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
+  const clamped = Math.max(lo, Math.min(hi, v));
+  return clamped === 0 ? 0 : clamped;
+}
+
+function applyDeadzone(delta: number, dz: number): number {
+  if (!Number.isFinite(delta)) return 0;
+  const abs = Math.abs(delta);
+  if (abs <= dz) return 0;
+  return Math.sign(delta) * (abs - dz);
+}
+
+/**
+ * Extracts column-4 camera-space translation (cm, OpenGL +X image-right, +Y image-up, +Z toward camera)
+ * from MediaPipe's 4x4 column-major facial transformation matrix.
+ */
+export function matrixToTranslation(
+  m: Float32Array | number[]
+): { x: number; y: number; z: number } {
+  const valid = m.length >= 16;
+  const x = valid && Number.isFinite(m[12]) ? m[12] : 0;
+  const y = valid && Number.isFinite(m[13]) ? m[13] : 0;
+  const z = valid && Number.isFinite(m[14]) && m[14] !== 0 ? m[14] : DEFAULT_WEBCAM_DEPTH_Z;
+  return { x, y, z };
 }
 
 /**
@@ -84,6 +112,63 @@ export function mapWebcamHeadAngles(
   };
 }
 
+export interface WebcamBodyPosition {
+  posX: number;
+  posY: number;
+  posZ: number;
+}
+
+/**
+ * Maps calibrated MediaPipe 3D camera-space translation (unflipped webcam frame, OpenGL +X right,
+ * +Y up, +Z toward camera with faces at z < 0) into normalized 6DoF body parameters
+ * (`ParamBodyPosX`: +1 screen-right, `ParamBodyPosY`: +1 up, `ParamBodyPosZ`: +1 lean forward).
+ *
+ * Uses perspective-normalized X/Y deltas and symmetric log-distance depth so sensitivity stays
+ * consistent regardless of initial seating distance, with yaw damping to suppress PnP Z drift.
+ */
+export function mapWebcamBodyPosition(
+  raw: { x: number; y: number; z: number },
+  calibration: { posX?: number; posY?: number; posZ?: number },
+  headSensitivity: number,
+  mirror: boolean,
+  headYawDeg = 0
+): WebcamBodyPosition {
+  const calX = Number.isFinite(calibration.posX) ? (calibration.posX as number) : 0;
+  const calY = Number.isFinite(calibration.posY) ? (calibration.posY as number) : 0;
+  const calZRaw =
+    Number.isFinite(calibration.posZ) && (calibration.posZ as number) !== 0
+      ? (calibration.posZ as number)
+      : DEFAULT_WEBCAM_DEPTH_Z;
+  const calDist = Math.max(15, Math.abs(calZRaw));
+
+  const rx = Number.isFinite(raw.x) ? raw.x : calX;
+  const ry = Number.isFinite(raw.y) ? raw.y : calY;
+  const curDist =
+    Number.isFinite(raw.z) && raw.z !== 0 ? Math.max(10, Math.abs(raw.z)) : calDist;
+
+  // Unflipped camera: moving screen-right shifts face toward image-left (rx < calX).
+  const mirrorSign = mirror ? -1 : 1;
+  const sens = Number.isFinite(headSensitivity) ? clamp(headSensitivity, 0.25, 2.5) : 1;
+  const sensGain = 0.55 + 0.45 * sens;
+
+  const relX = ((rx - calX) / calDist) * mirrorSign;
+  const relY = (ry - calY) / calDist;
+  const relZ = Math.log(calDist / curDist);
+
+  const absYaw = Number.isFinite(headYawDeg) ? Math.abs(headYawDeg) : 0;
+  const yawDamp = 1 - Math.min(0.45, Math.max(0, (absYaw - 12) / 18) * 0.45);
+
+  const dx = applyDeadzone(relX, 0.025);
+  const dy = applyDeadzone(relY, 0.025);
+  const dz = applyDeadzone(relZ, 0.035);
+
+  return {
+    posX: clamp(Math.tanh((dx / 0.24) * sensGain), -1, 1),
+    posY: clamp(Math.tanh((dy / 0.20) * sensGain), -1, 1),
+    posZ: clamp(Math.tanh((dz / 0.30) * sensGain * yawDamp), -1, 1),
+  };
+}
+
 /**
  * Commercial VBridger-style ARKit 52 Blendshape Tracker powered by MediaPipe + One-Euro Filters.
  */
@@ -105,14 +190,31 @@ export class WebcamFaceTracker {
     pitch: number;
     roll: number;
     mouthOpen: number;
+    posX: number;
+    posY: number;
+    posZ?: number;
     gazeX: number;
     gazeY: number;
     blinkL: number;
     blinkR: number;
-  } = { yaw: 0, pitch: 0, roll: 0, mouthOpen: 0, gazeX: 0, gazeY: 0, blinkL: 0, blinkR: 0 };
+  } = {
+    yaw: 0,
+    pitch: 0,
+    roll: 0,
+    mouthOpen: 0,
+    posX: 0,
+    posY: 0,
+    posZ: undefined,
+    gazeX: 0,
+    gazeY: 0,
+    blinkL: 0,
+    blinkR: 0,
+  };
   private filters = new Map<ParamId, OneEuroFilter>();
   private smoothed: Partial<ParamValues> = {};
   private latestLandmarks: Array<{ x: number; y: number; z: number }> = [];
+  private hasPoseSample = false;
+  private posZAutoSeeded = false;
 
   public async start(
     videoEl: HTMLVideoElement,
@@ -215,8 +317,16 @@ export class WebcamFaceTracker {
   public stop(): void {
     this.sessionSeq++;
     this.running = false;
+    this.lastVideoTime = -1;
     this.latestLandmarks = [];
     this.filters.clear();
+    this.smoothed = {};
+    this.hasPoseSample = false;
+    this.lastRawPose.posZ = undefined;
+    if (this.posZAutoSeeded) {
+      this.calibration.posZ = undefined;
+      this.posZAutoSeeded = false;
+    }
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
@@ -228,7 +338,11 @@ export class WebcamFaceTracker {
   }
 
   public calibrateNeutral(): void {
+    if (!this.hasPoseSample) return;
     this.calibration = { ...this.lastRawPose };
+    if (this.lastRawPose.posZ !== undefined) {
+      this.posZAutoSeeded = false;
+    }
   }
 
   public getLandmarks(): Array<{ x: number; y: number; z: number }> {
@@ -324,16 +438,32 @@ export class WebcamFaceTracker {
     let rawYaw = 0;
     let rawPitch = 0;
     let rawRoll = 0;
+    let rawPosX = this.calibration.posX ?? 0;
+    let rawPosY = this.calibration.posY ?? 0;
+    let rawPosZ: number | undefined = this.calibration.posZ;
     if (result.facialTransformationMatrixes && result.facialTransformationMatrixes[0]) {
-      const euler = matrixToEulerDeg(result.facialTransformationMatrixes[0].data);
-      rawYaw = euler.yaw;
-      rawPitch = euler.pitch;
-      rawRoll = euler.roll;
+      const mat = result.facialTransformationMatrixes[0].data;
+      if (mat && mat.length >= 16) {
+        const euler = matrixToEulerDeg(mat);
+        if (Number.isFinite(euler.yaw)) rawYaw = euler.yaw;
+        if (Number.isFinite(euler.pitch)) rawPitch = euler.pitch;
+        if (Number.isFinite(euler.roll)) rawRoll = euler.roll;
+        const trans = matrixToTranslation(mat);
+        if (Number.isFinite(mat[12])) rawPosX = trans.x;
+        if (Number.isFinite(mat[13])) rawPosY = trans.y;
+        if (Number.isFinite(mat[14]) && mat[14] !== 0) {
+          rawPosZ = trans.z;
+          // Auto-baseline initial seating depth on the first valid matrix frame so startup stays neutral at 0.
+          if (this.calibration.posZ === undefined) {
+            this.calibration.posZ = rawPosZ;
+            this.posZAutoSeeded = true;
+          }
+        }
+      }
     }
 
     const rawJaw = bs.jawOpen ?? 0;
 
-    const screenRightSign = config.mirror ? 1 : -1;
     const headSens = config.headSensitivity;
     const eyeSens = config.eyeSensitivity;
     const mouthSens = config.mouthSensitivity;
@@ -344,14 +474,19 @@ export class WebcamFaceTracker {
       headSens,
       config.mirror
     );
+    const { posX: bodyPosX, posY: bodyPosY, posZ: bodyPosZ } = mapWebcamBodyPosition(
+      { x: rawPosX, y: rawPosY, z: rawPosZ ?? DEFAULT_WEBCAM_DEPTH_Z },
+      this.calibration,
+      headSens,
+      config.mirror,
+      yawDeg
+    );
 
     // Eyes & Gaze (optional pet-mode downward-gaze anti-squint & centering compensation)
     const blinkL = bs.eyeBlinkLeft ?? 0;
     const blinkR = bs.eyeBlinkRight ?? 0;
     const wideL = bs.eyeWideLeft ?? 0;
     const wideR = bs.eyeWideRight ?? 0;
-    const squintL = bs.eyeSquintLeft ?? 0;
-    const squintR = bs.eyeSquintRight ?? 0;
     const lookOutL = bs.eyeLookOutLeft ?? 0;
     const lookInL = bs.eyeLookInLeft ?? 0;
     const lookOutR = bs.eyeLookOutRight ?? 0;
@@ -388,19 +523,20 @@ export class WebcamFaceTracker {
       pitch: rawPitch,
       roll: rawRoll,
       mouthOpen: rawJaw,
+      posX: rawPosX,
+      posY: rawPosY,
+      posZ: rawPosZ,
       gazeX: eyeGaze.rawGazeX,
       gazeY: eyeGaze.rawGazeY,
       blinkL,
       blinkR,
     };
+    this.hasPoseSample = true;
 
     const mappedEyeLOpen = eyeGaze.eyeLOpen;
     const mappedEyeROpen = eyeGaze.eyeROpen;
     const gazeX = eyeGaze.gazeX;
     const gazeY = eyeGaze.gazeY;
-
-    const smileScoreL = clamp((bs.mouthSmileLeft ?? 0) * 0.72 + squintL * 0.65, 0, 1);
-    const smileScoreR = clamp((bs.mouthSmileRight ?? 0) * 0.72 + squintR * 0.65, 0, 1);
 
     // Eyebrows (Y + Angle + Form)
     const browUpInner = bs.browInnerUp ?? 0;
@@ -415,17 +551,20 @@ export class WebcamFaceTracker {
     const rawBrowLForm = clamp((browUpL + browUpInner * 0.5 - browDownL) * 0.85, -1, 1);
     const rawBrowRForm = clamp((browUpR + browUpInner * 0.5 - browDownR) * 0.85, -1, 1);
 
-    // VBridger Extended Mouth & Cheek ARKit Channels
-    const mouthOpenY = clamp((rawJaw - this.calibration.mouthOpen * 0.5) * 1.78 * mouthSens, 0, 1);
-    const smileAvg = ((bs.mouthSmileLeft ?? 0) + (bs.mouthSmileRight ?? 0)) * 0.5;
-    const frownAvg = ((bs.mouthFrownLeft ?? 0) + (bs.mouthFrownRight ?? 0)) * 0.5;
-    const pucker = clamp((bs.mouthPucker ?? 0) * 1.45 * mouthSens, 0, 1);
-    const funnel = clamp((bs.mouthFunnel ?? 0) * 1.55 * mouthSens, 0, 1);
-    // ARKit mouthRight moves toward user's anatomical right (screen right); ParamMouthX > 0 shifts screen right.
-    const mouthSide = ((bs.mouthRight ?? 0) - (bs.mouthLeft ?? 0)) * 1.5 * screenRightSign;
-    const mouthForm = clamp(smileAvg * 1.4 - frownAvg * 1.15 - pucker * 0.55, -1, 1);
-    const cheekPuff = clamp((bs.cheekPuff ?? 0) * 1.5, 0, 1);
-    const cheek = clamp(0.2 + smileAvg * 0.72 + cheekPuff * 0.35 + (bs.cheekSquintLeft ?? 0) * 0.25, 0, 1);
+    // Mouth, Jaw, Cheek & Eye-Smile ARKit Channels (parity-aligned with iPhone tracker)
+    const mouthCheek = computeArkitMouthCheekParams({
+      profile: 'webcam',
+      blendShapes: bs,
+      calibratedJawOpen: this.calibration.mouthOpen,
+      mouthSensitivity: mouthSens,
+      mirror: config.mirror,
+    });
+    const mouthOpenY = mouthCheek.mouthOpenY;
+    const fineMouth = mapVBridgerFineMouthAndNose(bs, {
+      source: 'webcam',
+      mouthSensitivity: mouthSens,
+      screenRightSign: config.mirror ? 1 : -1,
+    });
 
     const target: Partial<ParamValues> = {
       ParamAngleX: yawDeg,
@@ -434,10 +573,13 @@ export class WebcamFaceTracker {
       ParamBodyAngleX: clamp(yawDeg * 0.36, -15, 15),
       ParamBodyAngleY: clamp(pitchDeg * 0.22, -10, 10),
       ParamBodyAngleZ: clamp(rollDeg * 0.4, -12, 12),
+      ParamBodyPosX: bodyPosX,
+      ParamBodyPosY: bodyPosY,
+      ParamBodyPosZ: bodyPosZ,
       ParamEyeLOpen: mappedEyeLOpen,
       ParamEyeROpen: mappedEyeROpen,
-      ParamEyeLSmile: config.mirror ? smileScoreR : smileScoreL,
-      ParamEyeRSmile: config.mirror ? smileScoreL : smileScoreR,
+      ParamEyeLSmile: mouthCheek.eyeLSmile,
+      ParamEyeRSmile: mouthCheek.eyeRSmile,
       ParamEyeBallX: gazeX,
       ParamEyeBallY: gazeY,
       ParamBrowLY: config.mirror ? rawBrowRY : rawBrowLY,
@@ -446,13 +588,18 @@ export class WebcamFaceTracker {
       ParamBrowRAngle: config.mirror ? rawBrowLAngle : rawBrowRAngle,
       ParamBrowLForm: config.mirror ? rawBrowRForm : rawBrowLForm,
       ParamBrowRForm: config.mirror ? rawBrowLForm : rawBrowRForm,
-      ParamMouthOpenY: mouthOpenY,
-      ParamMouthForm: mouthForm,
-      ParamMouthFunnel: funnel,
-      ParamMouthPucker: pucker,
-      ParamMouthX: clamp(mouthSide, -1, 1),
-      ParamCheekPuff: cheekPuff,
-      ParamCheek: cheek,
+      ParamMouthOpenY: mouthCheek.mouthOpenY,
+      ParamMouthForm: mouthCheek.mouthForm,
+      ParamMouthFunnel: mouthCheek.mouthFunnel,
+      ParamMouthPucker: mouthCheek.mouthPucker,
+      ParamMouthX: clamp(mouthCheek.mouthX + fineMouth.asymmetricMouthX, -1, 1),
+      ParamCheekPuff: mouthCheek.cheekPuff,
+      ParamCheek: mouthCheek.cheek,
+      ParamMouthPress: fineMouth.mouthPress,
+      ParamMouthShrug: fineMouth.mouthShrug,
+      ParamMouthUpperUp: fineMouth.mouthUpperUp,
+      ParamMouthLowerDown: fineMouth.mouthLowerDown,
+      ParamNoseSneer: fineMouth.noseSneer,
     };
 
     // Per-channel One-Euro Adaptive Low-Pass Filtering
@@ -463,9 +610,26 @@ export class WebcamFaceTracker {
     for (const key of Object.keys(target) as ParamId[]) {
       const val = target[key]!;
       let f = this.filters.get(key);
-      const isSnappy = key.includes('Eye') || key.includes('Mouth');
-      const minC = isSnappy ? baseMinCutoff * 1.65 : baseMinCutoff;
-      const beta = isSnappy ? baseBeta * 1.8 : baseBeta;
+      const isPos = key.startsWith('ParamBodyPos');
+      // 2D depth-ambiguous lip press/roll/shrug/jawForward need heavier smoothing to avoid jitter.
+      const isHeavySmooth = key === 'ParamMouthPress' || key === 'ParamMouthShrug';
+      const isModerateMouth = key === 'ParamMouthUpperUp' || key === 'ParamMouthLowerDown';
+      const isSnappy =
+        !isHeavySmooth && !isModerateMouth && (key.includes('Eye') || key.includes('Mouth'));
+      const minC = isHeavySmooth
+        ? baseMinCutoff * 0.78
+        : isModerateMouth
+          ? baseMinCutoff * 1.35
+          : isSnappy
+            ? baseMinCutoff * 1.65
+            : isPos ? baseMinCutoff * 0.65 : baseMinCutoff;
+      const beta = isHeavySmooth
+        ? baseBeta * 0.72
+        : isModerateMouth
+          ? baseBeta * 1.4
+          : isSnappy
+            ? baseBeta * 1.8
+            : isPos ? baseBeta * 0.6 : baseBeta;
       if (!f) {
         f = new OneEuroFilter(minC, beta);
         this.filters.set(key, f);

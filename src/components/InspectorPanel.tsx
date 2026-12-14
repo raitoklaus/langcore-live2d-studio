@@ -19,13 +19,13 @@ import {
   type RigManifest,
 } from '../types/live2d';
 import { StudioSlider } from './StudioSlider';
+import { HeadDirectionPad } from './HeadDirectionPad';
+import type { HeadAngles } from './headDirections';
 import { useI18n } from '../i18n/translations';
-import { LayerEditor, PhysicsEditor } from './StudioEditors';
+import { Head9AxisToggle, LayerEditor, PhysicsEditor } from './StudioEditors';
 import { SpeechPanel, useSpeechDict } from './SpeechPanel';
 import { useStudioExtras } from './studioI18nExtras';
-import {
-  filterParamDefinitionsForCapabilities,
-} from './studioPanelModel';
+import { filterParamDefinitionsForCapabilities } from './studioPanelModel';
 
 export type InspectorTab = 'params' | 'parts' | 'physics' | 'speech';
 interface InspectorPanelProps {
@@ -34,8 +34,11 @@ interface InspectorPanelProps {
   tab: InspectorTab;
   onChangeTab: (tab: InspectorTab) => void;
   capabilities: RigCapabilities;
+  head9AxisEnabled: boolean;
+  onToggleHead9Axis: () => void;
   revealGroup?: ParamGroupId;
   params: ParamValues;
+  onChangeHead?: (angles: HeadAngles) => void;
   onChangeParam: (id: ParamId, value: number) => void;
   onResetParamGroup: (groupId: ParamGroupId) => void;
   manifest: RigManifest | null;
@@ -86,8 +89,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
     tab,
     onChangeTab,
     capabilities,
+    head9AxisEnabled,
+    onToggleHead9Axis,
     revealGroup,
     params,
+    onChangeHead,
     onChangeParam,
     onResetParamGroup,
     manifest,
@@ -260,6 +266,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = React.memo(
 
                       {!isCollapsed && (
                         <div className="px-3 py-1.5 flex flex-col gap-0.5">
+                          {groupId === 'head' && onChangeHead && (
+                            <HeadDirectionPad x={params.ParamAngleX} y={params.ParamAngleY} onChange={onChangeHead} />
+                          )}
+                          {groupId === 'head' && (
+                            <Head9AxisToggle
+                              enabled={head9AxisEnabled}
+                              supported={capabilities.head9Axis}
+                              onToggle={onToggleHead9Axis}
+                            />
+                          )}
                           {items.map((def) => (
                             <ParamSliderRow
                               key={def.id}

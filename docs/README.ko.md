@@ -2,7 +2,7 @@
 
 <p>
   <a href="../README.md">简体中文</a> ·
-  <a href="./README.en.md">English</a> ·
+  <a href="../README.en.md">English</a> ·
   <a href="./README.ja.md">日本語</a> ·
   <strong>한국어</strong>
 </p>
@@ -11,19 +11,37 @@
 
 고개를 돌리고 눈을 깜빡여 보세요. 47개 레이어로 만든 랑코어가 브라우저에서 표정을 따라 합니다.
 
-**[▶ Studio 열기](https://langcore-live2d-studio.togetherconsider.workers.dev/)**　·　[캐릭터 선택](#캐릭터-갤러리)　·　[빠른 시작](#빠른-시작)　·　[Discord](https://discord.gg/8xuhXXWG8)
+**[▶ Studio 열기](https://langcore-live2d-studio.togetherconsider.workers.dev/)**　·　**[중국 미러 · EdgeOne](https://live2d.misakamikoto.tech/)**　·　[캐릭터 선택](#캐릭터-갤러리)　·　[빠른 시작](#빠른-시작)　·　[Discord](https://discord.gg/8xuhXXWG8)
 
-**[QQ 그룹 참여 · 1137322972](https://qm.qq.com/q/y1q9qcWsQa)**　·　**[위챗 · Live2D 및 홀로 카드 유료 제작](./wechat-contact.jpg)**
+**[최신 소스 ZIP (랑코어만 포함)](https://langcore-live2d-studio.togetherconsider.workers.dev/?download=source)**　·　**[중국 내 다운로드](https://live2d.misakamikoto.tech/?download=source)**　·　[텍스트 안내 · 캐릭터 소재 출처 표기 필수, 상업적 이용 금지](https://live2d.misakamikoto.tech/downloads/README.txt)
+
+**커뮤니티 버전은 앞으로도 영원히 오픈 소스로 유지됩니다.** 계속해서 유지보수하고 개선하겠습니다. [버그 제보, 개선 제안, 코드 기여](../.github/CONTRIBUTING.md)를 환영합니다.
+
+전문 제작자를 위한 비공개 소스 기반의 상용 엔진을 별도로 출시할 계획입니다. 커뮤니티 버전은 독립적으로 계속 개발하며, 소스가 비공개인 유료 제품으로 전환하지 않습니다. 상용 엔진에서 검증된 기술 중 커뮤니티에 유용한 기술을 단계적으로 도입하고 해당 소스 코드도 이곳에 공개하겠습니다.
+
+> [!IMPORTANT]
+> 유료 제작, 비즈니스 제휴, 후원 등 본 프로젝트의 모든 상업 활동은 프로젝트 관리자가 독립적으로 진행하며 어핵과기(语核科技)와는 무관합니다.
+>
+> **랑코어(语核酱) 캐릭터 디자인의 저작권은 어핵과기에 있습니다.** 본 프로젝트와의 제휴에는 랑코어 캐릭터의 상업적 이용 허가가 포함되지 않습니다.
+
+**[QQ 그룹 참여 · 1137322972](https://qm.qq.com/q/y1q9qcWsQa)**　·　**[위챗 · Live2D 및 홀로 카드 유료 제작 & 비즈니스 제휴](./wechat-contact.jpg)**
 
 <p align="center">
   <a href="https://mp.weixin.qq.com/s/B-A4C9KAOdot0ZRJD1IBAA"><img src="./wechat-feature.jpg" alt="어핵과기 공식 위챗 인터뷰" width="48%" /></a>
   <a href="https://qm.qq.com/q/y1q9qcWsQa"><img src="./qq-group.png" alt="QQ 그룹 langcore-live2d-studio交流群 QR 코드, 1137322972" width="24.85%" /></a>
-  <a href="./wechat-contact.jpg"><img src="./wechat-contact.jpg" alt="Live2D 및 홀로 카드 유료 제작 문의용 위챗 QR 코드" width="25.1%" /></a>
+  <a href="./wechat-contact.jpg"><img src="./wechat-contact.jpg" alt="Live2D 및 홀로 카드 유료 제작 및 비즈니스 제휴 문의용 위챗 QR 코드" width="25.1%" /></a>
 </p>
 
 위챗으로 스캔해 绿蚁 님을 친구로 추가하세요. 휴대폰에서는 원본을 저장한 뒤 위챗 스캔에서 앨범을 열어 선택하세요.
 
 </div>
+
+## 프로젝트 후원
+
+<p align="center">
+  <a href="https://www.routek.ai/?via=32oxn3vrzrj4gfe5"><img src="./routek-banner-ko.jpg" alt="Routek.ai · 엔터프라이즈급 멀티모달 AI API" width="100%" /></a>
+  <a href="https://www.dreamto.ai/?utm_source=langcore-live2d"><img src="./dreamto-ko-1600x200.png" alt="DreamTo · AI 이미지 및 동영상 생성과 신규 가입 혜택" width="100%" /></a>
+</p>
 
 ## Studio 미리보기 (데스크톱 및 모바일)
 
@@ -35,6 +53,17 @@
 왼쪽 위 초상화에서 캐릭터를 고른 뒤 윙크를 해 보고 **W** 키로 메시를 확인하세요. 휴대폰에서는 하단의 표정 탭을 누르세요.
 
 원본 이미지 · [데스크톱 Studio](./studio-desktop.png)　/　[모바일 Studio](./studio-mobile.png)
+
+### 랑코어 머리 리깅 개선 · 2026-12-13
+
+**랑코어의 새 머리 리깅을 공개했습니다.** [#253](https://github.com/Misakago/langcore-live2d-studio/pull/253)을 보내 주신 [@BEIzzI-awa](https://github.com/BEIzzI-awa) 님께 감사드립니다. GPT-6.3 Astra의 지속 모드로 머리 변형 조정부터 눈과 입 모양을 다시 그리는 작업, 렌더링 검증까지 전 과정을 진행했습니다.
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/Misakago/langcore-live2d-studio/main/docs/yuhe-head-comparison.mp4"><img src="./yuhe-head-comparison.webp" alt="랑코어가 고개를 돌리는 모습. 왼쪽은 개선 전, 오른쪽은 개선 후" width="800" /></a><br />
+  <a href="https://raw.githubusercontent.com/Misakago/langcore-live2d-studio/main/docs/yuhe-head-comparison.mp4">▶ 전체 비교 영상 보기 (20초 · 1080p · 소리 포함)</a>
+</p>
+
+왼쪽은 개선 전, 오른쪽은 개선 후입니다. 카메라와 동작 입력을 동일하게 맞추고 좌우로 최대 **15°**까지 고개를 돌렸습니다. 먼 쪽 눈의 폭이 좁아지면서 코끝과 턱이 함께 돌아가는 모습을 확인해 보세요. 전체 영상에서는 고개를 들고 숙일 때의 목 그림자, 눈을 감을 때 휘어지는 속눈썹, 입을 다문 상태와 A·I·U·E·O를 포함한 여섯 가지 입 모양도 비교합니다.
 
 <details>
 <summary>데스크톱 펫 · 커서 추적</summary>
@@ -109,7 +138,7 @@ GitHub **Release** 게시 시 `.github/workflows/deploy.yml`이 자동 배포한
 
 Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2가 메시를 변형하고 MediaPipe가 52개 표정 신호를 로컬에서 추적합니다.
 
-[Agent Skill](../.agents/skills/nb3-live2d-studio/SKILL.md) · [FAQ](./FAQ_REMAKE.md) · [WebGL2](../src/engine/webglRenderer.ts) · [Physics3](../src/engine/physics.ts)
+[Agent Skill](../.agents/skills/nb3-live2d-studio/SKILL.md) · [FAQ](./FAQ_REMAKE.md) · [Head turns](./FACE_TURN.en.md) · [WebGL2](../src/engine/webglRenderer.ts) · [Physics3](../src/engine/physics.ts)
 
 ### [4단계 레이어 분리](../scripts/nb3-batch-split/README.md)
 
@@ -171,35 +200,50 @@ Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2
   <a href="https://www.bilibili.com/video/BV1GNCzzsEnb/"><img src="./workshop/bv1gnczzsenb.jpg" alt="제작 과정 · 叫她小仙女以冬" width="25.80%" /></a>
 </p>
 <p align="center">
-  <a href="https://www.bilibili.com/video/BV19UCEzeEcp/"><img src="./workshop/bv19ucezeecp.jpg" alt="다페이위 · 银河系第三旋臂交通委" width="30.46%" /></a>
-  <a href="https://www.bilibili.com/video/BV1JECHzQEjp/"><img src="./workshop/bv1jechzqejp.jpg" alt="쌍둥이자리 · Viderkiher1124" width="30.46%" /></a>
-  <a href="https://github.com/Molinzzj/langcore-live2d-studio"><img src="./workshop/molinzzj-sunconure.jpg" alt="썬코뉴어 2K · @Molinzzj" width="33.09%" /></a>
+  <a href="https://www.bilibili.com/video/BV19UCEzeEcp/"><img src="./workshop/bv19ucezeecp.jpg" alt="다페이위 · 银河系第三旋臂交通委" width="23.00%" /></a>
+  <a href="https://www.bilibili.com/video/BV1JECHzQEjp/"><img src="./workshop/bv1jechzqejp.jpg" alt="쌍둥이자리 · Viderkiher1124" width="23.00%" /></a>
+  <a href="https://github.com/Molinzzj/langcore-live2d-studio"><img src="./workshop/molinzzj-sunconure.jpg" alt="썬코뉴어 2K · @Molinzzj" width="24.99%" /></a>
+  <a href="https://www.bilibili.com/video/BV193CpzLEaZ/"><img src="./workshop/bv193cpzleaz.jpg" alt="시온 Sion · 刀鸽" width="23.00%" /></a>
 </p>
 <p align="center">
-  <a href="https://www.bilibili.com/video/BV193CpzLEaZ/"><img src="./workshop/bv193cpzleaz.jpg" alt="시온 Sion · 刀鸽" width="23.50%" /></a>
-  <a href="https://www.bilibili.com/video/BV1z7CHzpEe9/"><img src="./workshop/bv1z7chzpee9.jpg" alt="별달 마녀 · 梦凛Estrella" width="23.50%" /></a>
-  <a href="https://www.bilibili.com/video/BV1HMCJzDEyG/"><img src="./workshop/bv1hmcjzdeyg.jpg" alt="다페이위 WebGL2 · 奶茶味的香草" width="23.50%" /></a>
-  <a href="https://x.com/rascal8023/status/2131203467033403740"><img src="./workshop/rascal8023.jpg" alt="세이라 360° · @rascal8023" width="23.50%" /></a>
+  <a href="https://www.bilibili.com/video/BV1z7CHzpEe9/"><img src="./workshop/bv1z7chzpee9.jpg" alt="별달 마녀 · 梦凛Estrella" width="28.85%" /></a>
+  <a href="https://www.bilibili.com/video/BV1HMCJzDEyG/"><img src="./workshop/bv1hmcjzdeyg.jpg" alt="다페이위 WebGL2 · 奶茶味的香草" width="28.85%" /></a>
+  <a href="https://x.com/rascal8023/status/2131203467033403740"><img src="./workshop/rascal8023.jpg" alt="세이라 360° · @rascal8023" width="28.85%" /></a>
+  <a href="https://x.com/yukidaruma05329/status/2131211812389757137"><img src="./workshop/yukidaruma05329.jpg" alt="용뿔 수녀 · @yukidaruma05329" width="7.46%" /></a>
 </p>
 <p align="center">
-  <a href="https://x.com/yukidaruma05329/status/2131211812389757137"><img src="./workshop/yukidaruma05329.jpg" alt="용뿔 수녀 · @yukidaruma05329" width="11.27%" /></a>
-  <a href="https://www.bilibili.com/video/BV1JJCWzfEQj/"><img src="./workshop/bv1jjcwzfeqj.jpg" alt="손그림 보정 OC · 一只星立" width="43.54%" /></a>
-  <a href="https://github.com/cyxc1124/xiaocaomiao-live2d"><img src="./workshop/xiaocaomiao.png" alt="샤오차오먀오 · @cyxc1124" width="39.19%" /></a>
+  <a href="https://www.bilibili.com/video/BV1JJCWzfEQj/"><img src="./workshop/bv1jjcwzfeqj.jpg" alt="손그림 보정 OC · 一只星立" width="25.21%" /></a>
+  <a href="https://github.com/cyxc1124/xiaocaomiao-live2d"><img src="./workshop/xiaocaomiao.png" alt="샤오차오먀오 · @cyxc1124" width="22.69%" /></a>
+  <a href="https://x.com/ChifungHui/status/2131584288466587936"><img src="./workshop/chifunghui.png" alt="Zankou · @ChifungHui" width="20.90%" /></a>
+  <a href="https://www.bilibili.com/video/BV1FDyczPEhb/"><img src="./workshop/bv1fdyczpehb.jpg" alt="뱀파이어 세리아 · 87개 레이어 · YOUTH_TH" width="25.21%" /></a>
 </p>
 <p align="center">
-  <a href="https://x.com/ChifungHui/status/2131584288466587936"><img src="./workshop/chifunghui.png" alt="Zankou · @ChifungHui" width="20.35%" /></a>
-  <a href="https://www.bilibili.com/video/BV1FDyczPEhb/"><img src="./workshop/bv1fdyczpehb.jpg" alt="뱀파이어 세리아 · 87개 레이어 · YOUTH_TH" width="24.55%" /></a>
-  <a href="https://www.bilibili.com/video/BV1ZdyczfET5/"><img src="./workshop/bv1zdyczfet5.jpg" alt="참마대성 데몬베인 · 알 아지프 · Kamishiroアリス" width="24.55%" /></a>
-  <a href="https://www.bilibili.com/video/BV1n8ywziEYN/"><img src="./workshop/bv1n8ywzieyn.jpg" alt="Live2D 세 가지 형태 전환 · 冥花Lotus" width="24.55%" /></a>
+  <a href="https://www.bilibili.com/video/BV1ZdyczfET5/"><img src="./workshop/bv1zdyczfet5.jpg" alt="참마대성 데몬베인 · 알 아지프 · Kamishiroアリス" width="20.56%" /></a>
+  <a href="https://www.bilibili.com/video/BV1n8ywziEYN/"><img src="./workshop/bv1n8ywzieyn.jpg" alt="Live2D 세 가지 형태 전환 · 冥花Lotus" width="20.56%" /></a>
+  <a href="https://www.bilibili.com/video/BV1NZCxzrEx7/"><img src="./workshop/bv1nzcxzrex7.jpg" alt="미키 하키미 · Gemini 웹 · 狸猫戴礼帽" width="20.56%" /></a>
+  <a href="https://github.com/liuzi226308-ai/langcore-live2d-workshop-pack"><img src="./workshop/liuzi226308-ai.jpg" alt="4캐릭터 팩 · @liuzi226308-ai" width="32.32%" /></a>
 </p>
 <p align="center">
-  <a href="https://www.bilibili.com/video/BV1NZCxzrEx7/"><img src="./workshop/bv1nzcxzrex7.jpg" alt="미키 하키미 · Gemini 웹 · 狸猫戴礼帽" width="26.31%" /></a>
-  <a href="https://github.com/liuzi226308-ai/langcore-live2d-workshop-pack"><img src="./workshop/liuzi226308-ai.jpg" alt="4캐릭터 팩 · @liuzi226308-ai" width="41.37%" /></a>
-  <a href="https://github.com/zhuiyingzi/saki-Live2d"><img src="./workshop/layer-study-48.svg" alt="아야세 사키 · 48개 레이어 제작기 · @zhuiyingzi" width="26.31%" /></a>
+  <a href="https://github.com/zhuiyingzi/saki-Live2d"><img src="./workshop/layer-study-48.svg" alt="아야세 사키 · 48개 레이어 제작기 · @zhuiyingzi" width="27.15%" /></a>
+  <a href="https://t.bilibili.com/1280860815074787381"><img src="./workshop/marisa1130-elysia.jpg" alt="엘리시아 · 레이어 42개 · marisa1130" width="24.43%" /></a>
+  <a href="https://x.com/SUTIESSSS/status/2131750677089300694"><img src="./workshop/sutiessss-whale.jpg" alt="아기 고래 · 파츠 50개 · @SUTIESSSS" width="15.27%" /></a>
+  <a href="https://www.bilibili.com/video/BV1RWyAz8ERs/"><img src="./workshop/saki-beach.jpg" alt="아야세 사키 · 한여름 해변 시연 · 小坠的小龙娘" width="27.15%" /></a>
+</p>
+<p align="center">
+  <a href="https://github.com/Kana2581/kisaki-uniform-live2d"><img src="./workshop/kana2581-kisaki.jpg" alt="키사키 · 교복 (33개 레이어) · @Kana2581" width="22.56%" /></a>
+  <a href="https://github.com/zhangsan-feng/shuangxian-live2d"><img src="./workshop/shuangxian.jpg" alt="霜弦 · 은발의 여검사 (59개 레이어) · 流年 (@zhangsan-feng)" width="21.31%" /></a>
+  <a href="https://www.bilibili.com/video/BV1mPCyz8EZ3/"><img src="./workshop/solar1ss.svg" alt="四时小路 · Live2D 테스트 · Solar1SS" width="25.07%" /></a>
+  <a href="https://www.bilibili.com/video/BV1eaCyz3ECe/"><img src="./workshop/idunn-video.svg" alt="이둔 · 첫 등장 · 奶块余途" width="25.07%" /></a>
+</p>
+<p align="center">
+  <a href="https://x.com/qingshiyan/status/2132141546275561938"><img src="./workshop/qingshiyan.svg" alt="仙知의 Live2D 모델 시연 · 仙知 (@qingshiyan)" width="23.50%" /></a>
+  <a href="https://x.com/Ruben_Victorey/status/2132115459122319647"><img src="./workshop/ruben-geek.svg" alt="ギーク · 71개 파츠와 수작업 보정 · ゆずඊ (@Ruben_Victorey)" width="23.50%" /></a>
+  <a href="https://x.com/sis_feliscatus/status/2132070920554729762"><img src="./workshop/neneko-studio.svg" alt="家猫ねねこ · 모델 업데이트 · 家猫ねねこ (@sis_feliscatus)" width="23.50%" /></a>
+  <a href="https://x.com/parumezan6/status/2131893469820150244"><img src="./workshop/parumezan-iphone.svg" alt="43개 파츠 · iPhone 얼굴 추적 · パルメザン (@parumezan6)" width="23.50%" /></a>
 </p>
 
 <details>
-<summary>작품과 제작자 (21)</summary>
+<summary>작품과 제작자 (32)</summary>
 
 <ol>
   <li><a href="https://x.com/YoloEster114/status/2130903344223048012">탕나이와</a> · @YoloEster114</li>
@@ -223,6 +267,17 @@ Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2
   <li><a href="https://www.bilibili.com/video/BV1NZCxzrEx7/">미키 하키미 · Gemini 웹</a> · 狸猫戴礼帽</li>
   <li><a href="https://github.com/liuzi226308-ai/langcore-live2d-workshop-pack">4캐릭터 팩</a> · @liuzi226308-ai</li>
   <li><a href="https://github.com/zhuiyingzi/saki-Live2d">아야세 사키 · 48개 레이어 제작기</a> · @zhuiyingzi</li>
+  <li><a href="https://t.bilibili.com/1280860815074787381">엘리시아 · 레이어 42개</a> · marisa1130</li>
+  <li><a href="https://x.com/SUTIESSSS/status/2131750677089300694">아기 고래 · 파츠 50개</a> · @SUTIESSSS</li>
+  <li><a href="https://www.bilibili.com/video/BV1RWyAz8ERs/">아야세 사키 · 한여름 해변 시연</a> · 小坠的小龙娘</li>
+  <li><a href="https://github.com/Kana2581/kisaki-uniform-live2d">키사키 · 교복 (33개 레이어)</a> · @Kana2581</li>
+  <li><a href="https://github.com/zhangsan-feng/shuangxian-live2d">霜弦 · 은발의 여검사 (59개 레이어)</a> · 流年 (@zhangsan-feng)</li>
+  <li><a href="https://www.bilibili.com/video/BV1mPCyz8EZ3/">四时小路 · Live2D 테스트</a> · Solar1SS</li>
+  <li><a href="https://www.bilibili.com/video/BV1eaCyz3ECe/">이둔 · 첫 등장</a> · 奶块余途</li>
+  <li><a href="https://x.com/qingshiyan/status/2132141546275561938">仙知의 Live2D 모델 시연</a> · 仙知 (@qingshiyan)</li>
+  <li><a href="https://x.com/Ruben_Victorey/status/2132115459122319647">ギーク · 71개 파츠와 수작업 보정</a> · ゆずඊ (@Ruben_Victorey)</li>
+  <li><a href="https://x.com/sis_feliscatus/status/2132070920554729762">家猫ねねこ · 모델 업데이트</a> · 家猫ねねこ (@sis_feliscatus)</li>
+  <li><a href="https://x.com/parumezan6/status/2131893469820150244">43개 파츠 · iPhone 얼굴 추적</a> · パルメザン (@parumezan6)</li>
 </ol>
 </details>
 <!-- WORKSHOP_GRID_END -->
@@ -251,12 +306,10 @@ Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2
 
 <table>
 <tr>
-<th>이 프로젝트</th>
-<th><a href="https://github.com/lobehub/lobehub-live2d-studio">LobeHub</a></th>
+<th colspan="2">이 프로젝트</th>
 </tr>
 <tr>
-<td><img src="./studio-desktop.png" alt="LangCore Live2D Studio 원본 UI" /></td>
-<td><img src="./compare-studio-lobehub.jpg" alt="lobehub/lobehub-live2d-studio" /></td>
+<td colspan="2" align="center"><img width="60%" src="./studio-desktop.png" alt="LangCore Live2D Studio 원본 UI" /></td>
 </tr>
 <tr>
 <th>PixTV (상용)</th>
@@ -267,8 +320,6 @@ Nano Banana 3로 설정화 한 장을 47개 레이어로 분리합니다. WebGL2
 <td><img src="./compare-studio-mixel.jpg" alt="Mixel 상용 페이지" /></td>
 </tr>
 </table>
-
-[lobehub/lobehub-live2d-studio](https://github.com/lobehub/lobehub-live2d-studio)가 어두운 3단(파라미터 / 레이어 / 물리, 双击滑块可重置). README / `NOTICE.md`는 이 저장소를 “라이선스 파일이 없으니 코드를 복사하지 않았다”고 적는다. 사실이 아니다. 코드는 [AGPL-3.0](../LICENSE), 에셋은 [CC BY-NC-ND 4.0](./ASSETS_LICENSE.md). 그 문장을 고쳐 달라([issue #1](https://github.com/lobehub/lobehub-live2d-studio/issues/1)).
 
 [PixTV — AI Live 2D](https://www.pixtv.ai/ai-live-2d)는 **Pricing** 상용. 3단 레이아웃, 표정 칩, Parameters / Layers / Physics, **「Double-click a slider to reset it」**, smoothing **0.35** / gain **1.15**.
 

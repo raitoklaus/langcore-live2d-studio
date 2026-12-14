@@ -45,8 +45,8 @@ Follow these 6 phases in order. Read the linked reference file before executing 
 2. Implement `webglRenderer.ts` with WebGL2 Hardware Stencil Buffer masking (`sclera` → iris/highlights, `mouth_cavity` → tongue/teeth, `body_inner` → `neck_shadow`).
 3. Enforce unified **`Body → Neck → Head` Forward Kinematics** (`evalBodyPoint` + `applyNeckDeform` + `liveHeadPivot`) on a high-density `16×36` torso/neck mesh to prevent head-neck detachment at large body tilts.
 4. Keep eye deformation free of linear X/Y diagonal shear (`tiltShearY`), and implement authentic anime conventions:
-   - **透眉 (Translucent Brows Over Bangs)** at `~68%` alpha
-   - **透眼 (Translucent Upper Lashes Over Bangs)** at `~28%` alpha
+   - **Translucent Brows Over Bangs** at `~68%` alpha
+   - **Translucent Upper Lashes Over Bangs** at `~28%` alpha
    - **Dynamic Bangs Cast Shadow** on forehead (`u_mode == 3`)
 5. Wire `physics.ts` with coupled Physics3 pendulum chains (hair mid/tip cascades, ahoge, cat ears/headgear, 2D eye jelly X/Y, outer lash micro-wiggle, skirt, dangling ribbons, sleeves, and optional `whale_tail` S-wave tail). For organic/white animal ears, use `head_fin_L/R` instead of `cat_ear_L/R` to get identical bounce without cyber LED cyan tinting; set `"bust": false` in `rig.json` for petite/flat-chested/loose-uniform rigs.
 - Complete math, shader passes, and distortion pitfall fixes: [references/webgl2-rig-physics-anime.md](./references/webgl2-rig-physics-anime.md)
@@ -54,13 +54,13 @@ Follow these 6 phases in order. Read the linked reference file before executing 
 ### Phase 3: Local ARKit 52 Face Tracking & Privacy Mode
 1. Bundle MediaPipe Vision WASM + `face_landmarker.task` locally under `public/mediapipe/` (zero runtime CDN dependencies).
 2. Apply per-channel **One-Euro Filter** (jitter-free when still, instant response on fast motion) + optional Web Audio microphone lip-sync.
-3. Implement **Privacy Mode (隐私点云模式)**: hide raw RGB `<video>` and render a dark cyan/green facial landmark wireframe instead.
+3. Implement **Privacy Mode (point-cloud mode)**: hide raw RGB `<video>` and render a dark cyan/green facial landmark wireframe instead.
 4. Always trigger UI telemetry sync immediately whenever `faceDetected` flips (never throttle boolean edge transitions behind a slow UI timer).
 
 ### Phase 4: Minimal Professional Studio UI (Desktop + Mobile)
 1. Strictly follow **Material Design 3** surface tokens + **Apple HIG** frosted glass. Keep chrome ultra-clean: no redundant top-left logos, no verbose technical subtitles/badges, and no decorative colored dots inside expression pills.
-2. Desktop (`>= 1024px`): floating top mode toolbar + left expressions & tracking dock + right tabbed inspector (`参数 / 图层 / 物理`) + bottom zoom/FPS pill.
-3. Mobile (`< 1024px`): dedicated `MobileStudioChrome.tsx` with safe-area top bar, 5-tab MD3 bottom dock, non-blocking translucent bottom sheet (`max-height: 42dvh`, swipe-down dismiss, no backdrop dim), persistent mounted `<video>` container (visible as compact top-right PiP **only** when `telemetry.active`), gentle auto-framing lift (`panYOffset: 0.08–0.10`, `zoomAdd: 0`), and native multi-touch gestures (1-finger look-at/pan, 2-finger pinch-zoom/pan, double-tap reset).
+2. Desktop (`>= 1024px`): floating top mode toolbar + left expressions & tracking dock + right tabbed inspector (`Params / Layers / Physics / Speak`) + bottom zoom/FPS pill.
+3. Mobile (`< 1024px`): dedicated `MobileStudioChrome.tsx` with safe-area top bar, 6-tab MD3 bottom dock, non-blocking translucent bottom sheet (`max-height: 42dvh`, swipe-down dismiss, no backdrop dim), persistent mounted `<video>` container (visible as compact top-right PiP **only** when `telemetry.active`), gentle auto-framing lift (`panYOffset: 0.08–0.10`, `zoomAdd: 0`), and native multi-touch gestures (1-finger look-at/pan, 2-finger pinch-zoom/pan, double-tap reset).
 - UI tokens, tracking architecture & mobile interaction checklist: [references/studio-ui-tracking-mobile.md](./references/studio-ui-tracking-mobile.md)
 
 ### Phase 5: Automated Visual QA & Showcase Verification
@@ -76,7 +76,7 @@ Follow these 6 phases in order. Read the linked reference file before executing 
 3. **Cloudflare Workers Static Assets** (if self-hosting the full Studio): Configure `config/wrangler.jsonc` (`assets.directory` pointing at `dist/`, `not_found_handling: "single-page-application"`, current `compatibility_date`), run `npm run deploy`, then smoke-test the live URL (`/` + `rig.json` + a part PNG + `mediapipe/face_landmarker.task`) for `HTTP 200`.
 - Packaging, QA scripts, demo recording & Cloudflare deploy commands: [references/packaging-qa-cloudflare.md](./references/packaging-qa-cloudflare.md)
 
-## Optional suggestion: 创意工坊 (Community Workshop)
+## Optional suggestion: Community Workshop
 
 The six phases above are the production workflow. Offering a workshop reply is a suggestion you can make after the user likes the result.
 
@@ -92,7 +92,7 @@ If a phase failed, suggest a Character remake issue: https://github.com/Misakago
 |---|---|
 | **Self-containment** | `base: './'`, local `public/mediapipe/*`, system fonts only, zero external CDN calls |
 | **Anatomy integrity** | Unified Body → Neck → Head motion, connected joints, continuous shaded hair behind moving faces, no diagonal eye shear |
-| **Anime fidelity** | `透眉` (~68% alpha over bangs), `透眼` (~28% alpha over bangs), dynamic bangs forehead shadow |
+| **Anime fidelity** | translucent brows (~68% alpha over bangs), translucent upper lashes (~28% alpha over bangs), dynamic bangs forehead shadow |
 | **Studio minimalism** | Zero redundant top-left logo, zero verbose subtitles/badges, zero decorative dots in buttons |
 | **Mobile ergonomics** | `100dvh`, `viewport-fit=cover`, non-blocking `42dvh` sheet, gentle `0.08–0.10` lift, idle PiP hidden (`1×1 opacity: 0`) |
 | **Security & hygiene** | Never store API keys in repo/scripts; scrub `.DS_Store` before zip/deploy |

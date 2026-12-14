@@ -334,7 +334,7 @@ export async function runBuildHoloCardCli(argv) {
     displayMode: opts.mode,
     depth: opts.depth,
     thickness: opts.thickness,
-    transparentAcrylic: opts.mode === 'slab' && !backgroundDataUrl,
+    transparentAcrylic: opts.mode === 'slab' && !backgroundDataUrl && !backDataUrl,
     contourGlow: opts.glow,
     foilPower: opts.foil,
     characterDataUrl,

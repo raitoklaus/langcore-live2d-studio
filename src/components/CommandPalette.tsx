@@ -483,15 +483,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           icon: <ImagePlus className="w-4 h-4" />,
           run: onUploadBackground,
         },
-        {
+        ...(import.meta.env.HAS_DEFAULT_MUSIC ? [{
           id: 'action-music-default',
-          group: 'stage',
+          group: 'stage' as const,
           title: t.musicDefault,
           keywords: 'music bgm audio default 音乐 背景音乐 默认',
           active: musicChoice === 'default',
           icon: <Music2 className="w-4 h-4" />,
           run: () => onChangeMusic('default'),
-        },
+        }] : []),
         ...(hasCustomMusic
           ? [{
               id: 'action-music-custom',

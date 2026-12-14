@@ -37,7 +37,7 @@ test('AI Girls can rebuild a complete rig from the distributed parts in an empty
     const source = fs.readFileSync(path.join(repo, file));
     const rebuilt = fs.readFileSync(path.join(work, 'rebuilt', file));
     if (file.endsWith('.png')) {
-      // 不同平台的 zlib 编码可能不同，逐像素比较 RGBA。
+      // zlib encoding may differ across platforms, so compare RGBA pixel by pixel.
       const a = PNG.sync.read(source);
       const b = PNG.sync.read(rebuilt);
       assert.equal(a.width, b.width, file);

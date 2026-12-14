@@ -33,13 +33,13 @@ Use this exact layering hierarchy when rigging an anime character (adapt charact
 | 21–24 | `eye_*_highlight_sub`, `eye_*_highlight_main` | `face` | `4×4` | Dual glossy highlights with low-damping jelly bounce |
 | 25–26 | `eye_R_starry`, `eye_L_starry` | `face` | `4×4` | Toggleable starry-eye overlay for excited/wow expressions |
 | 27–28 | `eye_R_lashes_lower`, `eye_L_lashes_lower` | `face` | `6×2` | Lower lashes lifting smoothly (`-4.2px`) on smile/squint |
-| 29–30 | `eye_R_lashes_upper`, `eye_L_lashes_upper` | `face` | `8×4` | Upper lashes (1D Bézier path deform + outer wing wiggle + `透眼` pass) |
+| 29–30 | `eye_R_lashes_upper`, `eye_L_lashes_upper` | `face` | `8×4` | Upper lashes (1D Bézier path deform + outer wing wiggle + translucent-lash pass) |
 | 31–32 | `eye_R_crease`, `eye_L_crease` | `face` | `6×2` | Double eyelid crease folding on blink |
 | 33–34 | `eye_R_closed`, `eye_L_closed` | `face` | `8×4` | Curved happy/closed eye lineart cross-faded at `eyeOpen < 0.2` |
 | 35 | `mouth_cavity` | `face` | `8×6` | **Stencil Mask** for mouth interior |
 | 36–37 | `mouth_tongue`, `mouth_teeth` | `face` | `6×4`, `6×2` | Tongue & upper teeth clipped inside `mouth_cavity` |
 | 38–40 | `mouth_lip_open`, `mouth_pout`, `mouth_closed` | `face` | `8×6`–`8×4` | Open A/I/E lips, dedicated O/U `mouth_pout`, and closed smile line |
-| 41–42 | `brow_R`, `brow_L` | `face` | `8×2` | 3-control-point Bézier brows (Y, Angle, Form + `透眉` over-bangs pass) |
+| 41–42 | `brow_R`, `brow_L` | `face` | `8×2` | 3-control-point Bézier brows (Y, Angle, Form + translucent-brow over-bangs pass) |
 | 43–44 | `hair_side_R`, `hair_side_L` | `hair` | `10×14` | Independent framing side locks (3-step pendulum) |
 | 45 | `hair_bangs` | `hair` | `14×12` | Front bangs + crown hair (2-step pendulum + forehead cast shadow) |
 | 46 | `ahoge` | `hair` | `6×6` | Independent high-bounce ahoge spring |

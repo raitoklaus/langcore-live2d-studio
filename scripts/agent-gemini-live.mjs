@@ -159,6 +159,72 @@ async function callBridge(baseUrl, method, pathname, body) {
   }
 }
 
+export function createServerContentProcessor({
+  sendBridge,
+  onFinishTurn,
+  log = (msg) => console.log(msg),
+}) {
+  let pcmChunks = [];
+  let transcript = '';
+
+  function reset() {
+    pcmChunks = [];
+    transcript = '';
+  }
+
+  async function handleServerContent(sc) {
+    if (!sc || typeof sc !== 'object') return;
+
+    if (sc.interrupted) {
+      reset();
+      try {
+        await sendBridge('POST', '/api/agent/interrupt', { resetState: false });
+      } finally {
+        onFinishTurn();
+      }
+      return;
+    }
+
+    if (sc.modelTurn?.parts) {
+      for (const part of sc.modelTurn.parts) {
+        if (part.inlineData?.data) {
+          pcmChunks.push(Buffer.from(part.inlineData.data, 'base64'));
+        }
+      }
+    }
+
+    if (sc.outputTranscription?.text) {
+      transcript += sc.outputTranscription.text;
+    }
+
+    if (sc.turnComplete) {
+      const chunks = pcmChunks;
+      const spokenText = transcript.trim();
+      reset();
+      try {
+        if (chunks.length > 0) {
+          const wav = pcm16ToWav(Buffer.concat(chunks), 24000);
+          log(`  [Avatar]: ${spokenText || '(audio clip)'}`);
+          await sendBridge('POST', '/api/agent/perform', {
+            mode: 'queue',
+            speech: {
+              text: spokenText,
+              audioBase64: wav.toString('base64'),
+              audioMime: 'audio/wav',
+            },
+          });
+        } else if (spokenText) {
+          log(`  [Avatar]: ${spokenText}`);
+        }
+      } finally {
+        onFinishTurn();
+      }
+    }
+  }
+
+  return { reset, handleServerContent };
+}
+
 async function main() {
   if (process.argv.includes('--help') || process.argv.includes('-h')) {
     printHelp();
@@ -193,9 +259,8 @@ async function main() {
   const wsUrl = `${wsBase}?key=${encodeURIComponent(apiKey)}`;
   const ws = new WebSocket(wsUrl);
 
-  let pcmChunks = [];
-  let transcript = '';
   let pendingTurnResolve = null;
+  let sessionClosed = false;
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
@@ -207,45 +272,78 @@ async function main() {
     }
   }
 
+  function closeSession() {
+    if (sessionClosed) return;
+    sessionClosed = true;
+    finishTurn();
+    rl.close();
+  }
+
+  rl.on('close', () => {
+    sessionClosed = true;
+    finishTurn();
+    if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+      ws.close();
+    }
+  });
+
+  const serverContentProcessor = createServerContentProcessor({
+    sendBridge: (method, pathname, body) => callBridge(bridgeUrl, method, pathname, body),
+    onFinishTurn: finishTurn,
+  });
+
   function promptUser() {
+    if (sessionClosed) return;
     rl.question('\nYou > ', async (rawInput) => {
+      if (sessionClosed) return;
       const text = rawInput.trim();
       if (!text) return promptUser();
 
       if (text === '/quit' || text === '/exit') {
-        ws.close();
-        rl.close();
+        closeSession();
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          ws.close();
+        }
         return;
       }
 
-      if (text === '/stop') {
-        await callBridge(bridgeUrl, 'POST', '/api/agent/interrupt', { resetState: true });
-        console.log('  [Interrupted]');
-        return promptUser();
-      }
+      try {
+        if (text === '/stop') {
+          await callBridge(bridgeUrl, 'POST', '/api/agent/interrupt', { resetState: true });
+          console.log('  [Interrupted]');
+          if (!sessionClosed) promptUser();
+          return;
+        }
 
-      if (text === '/status') {
-        const latest = await callBridge(bridgeUrl, 'GET', '/api/agent/status');
-        console.log(JSON.stringify(latest.data, null, 2));
-        return promptUser();
-      }
+        if (text === '/status') {
+          const latest = await callBridge(bridgeUrl, 'GET', '/api/agent/status');
+          console.log(JSON.stringify(latest.data, null, 2));
+          if (!sessionClosed) promptUser();
+          return;
+        }
 
-      await callBridge(bridgeUrl, 'POST', '/api/agent/state', { state: 'thinking' });
-      pcmChunks = [];
-      transcript = '';
-      const turnDone = new Promise((resolve) => {
-        pendingTurnResolve = resolve;
-      });
-      ws.send(
-        JSON.stringify({
-          clientContent: {
-            turns: [{ role: 'user', parts: [{ text }] }],
-            turnComplete: true,
-          },
-        })
-      );
-      await turnDone;
-      promptUser();
+        await callBridge(bridgeUrl, 'POST', '/api/agent/state', { state: 'thinking' });
+        if (sessionClosed || ws.readyState !== WebSocket.OPEN) return;
+        serverContentProcessor.reset();
+        const turnDone = new Promise((resolve) => {
+          pendingTurnResolve = resolve;
+        });
+        ws.send(
+          JSON.stringify({
+            clientContent: {
+              turns: [{ role: 'user', parts: [{ text }] }],
+              turnComplete: true,
+            },
+          })
+        );
+        await turnDone;
+      } catch (err) {
+        finishTurn();
+        console.error('[Bridge Error]', err instanceof Error ? err.message : String(err));
+      }
+      if (!sessionClosed) {
+        promptUser();
+      }
     });
   }
 
@@ -303,56 +401,30 @@ async function main() {
           });
         }
       }
-      ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
-      return;
-    }
-
-    const sc = msg.serverContent;
-    if (sc?.interrupted) {
-      pcmChunks = [];
-      transcript = '';
-      await callBridge(bridgeUrl, 'POST', '/api/agent/interrupt', { resetState: false });
-      finishTurn();
-      return;
-    }
-
-    if (sc?.modelTurn?.parts) {
-      for (const part of sc.modelTurn.parts) {
-        if (part.inlineData?.data) {
-          pcmChunks.push(Buffer.from(part.inlineData.data, 'base64'));
-        }
+      if (!sessionClosed && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
       }
+      return;
     }
 
-    if (sc?.outputTranscription?.text) {
-      transcript += sc.outputTranscription.text;
-    }
-
-    if (sc?.turnComplete && pcmChunks.length > 0) {
-      const wav = pcm16ToWav(Buffer.concat(pcmChunks), 24000);
-      const spokenText = transcript.trim();
-      pcmChunks = [];
-      transcript = '';
-
-      console.log(`  [Avatar]: ${spokenText || '(audio clip)'}`);
-      await callBridge(bridgeUrl, 'POST', '/api/agent/perform', {
-        mode: 'queue',
-        speech: {
-          text: spokenText,
-          audioBase64: wav.toString('base64'),
-          audioMime: 'audio/wav',
-        },
-      });
-      finishTurn();
+    if (msg.serverContent) {
+      try {
+        await serverContentProcessor.handleServerContent(msg.serverContent);
+      } catch (err) {
+        console.error('[Bridge Error]', err instanceof Error ? err.message : String(err));
+      }
     }
   });
 
   ws.on('error', (err) => {
     console.error('[Live WS Error]', err.message);
+    if (ws.readyState !== WebSocket.OPEN) {
+      closeSession();
+    }
   });
 
   ws.on('close', () => {
-    rl.close();
+    closeSession();
   });
 }
 

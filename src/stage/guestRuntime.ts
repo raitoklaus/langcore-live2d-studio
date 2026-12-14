@@ -1,4 +1,4 @@
-import { parseRigManifest } from '../characters/parseRig';
+import { loadCharacterRigWithFallback } from '../characters/remoteRigLoader';
 import type { CharacterPack } from '../characters/types';
 import { Live2DPhysicsEngine } from '../engine/physics';
 import { Live2DWebGLRenderer } from '../engine/webglRenderer';
@@ -26,11 +26,13 @@ export class GuestActorRuntime {
     showMeshWireframe: false,
     showPivots: false,
     showBounds: false,
+    head9AxisEnabled: true,
     backgroundStyle: 'transparent',
     zoom: 1,
     panX: 0,
     panY: 0,
   };
+  private loadController: AbortController | null = null;
   private loadSeq = 0;
   private ready = false;
   private disposed = false;
@@ -42,29 +44,30 @@ export class GuestActorRuntime {
   public async load(pack: CharacterPack): Promise<void> {
     const renderer = this.renderer;
     if (!renderer) return;
+    this.loadController?.abort();
+    const controller = new AbortController();
+    this.loadController = controller;
     const seq = ++this.loadSeq;
     this.ready = false;
-    const res = await fetch(pack.rigUrl);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const manifest = parseRigManifest(
-      (await res.json()) as unknown,
-      pack.id,
-      pack.remoteSource
-        ? {
-            assetBaseUrl: pack.remoteSource.assetBaseUrl,
-            maxParts: 128,
-            maxCanvasDim: 4096,
-          }
-        : undefined
-    );
-    if (this.disposed || seq !== this.loadSeq) return;
-    await renderer.loadRig(manifest, pack.render);
-    if (this.disposed || seq !== this.loadSeq) return;
-    const parts: Record<string, { visible: boolean; opacity: number }> = {};
-    for (const p of manifest.parts) parts[p.id] = { visible: p.visible, opacity: p.opacity };
-    renderer.updatePartState(parts);
-    this.physics.reset();
-    this.ready = true;
+    try {
+      const loaded = await loadCharacterRigWithFallback({
+        pack,
+        signal: controller.signal,
+        shouldAbort: () => this.disposed || seq !== this.loadSeq,
+        loadIntoRenderer: (manifest) => renderer.loadRig(manifest, pack.render, controller.signal),
+      });
+      if (!loaded || this.disposed || seq !== this.loadSeq) return;
+      const { manifest } = loaded;
+      const parts: Record<string, { visible: boolean; opacity: number }> = {};
+      for (const p of manifest.parts) parts[p.id] = { visible: p.visible, opacity: p.opacity };
+      renderer.updatePartState(parts);
+      this.physics.reset();
+      this.ready = true;
+    } finally {
+      if (this.loadController === controller) {
+        this.loadController = null;
+      }
+    }
   }
 
   /**
@@ -111,6 +114,8 @@ export class GuestActorRuntime {
 
   public dispose(): void {
     this.disposed = true;
+    this.loadController?.abort();
+    this.loadController = null;
     this.loadSeq++;
     this.ready = false;
     this.renderer?.dispose();

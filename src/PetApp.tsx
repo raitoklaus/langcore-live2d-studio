@@ -61,6 +61,7 @@ const PET_RENDER_OPTIONS: RenderOptions = {
   showMeshWireframe: false,
   showPivots: false,
   showBounds: false,
+  head9AxisEnabled: true,
   backgroundStyle: 'transparent',
   zoom: 1.06,
   panX: 0,
@@ -125,6 +126,11 @@ export function PetApp() {
   const [trackingMode, setTrackingMode] = useState<TrackingMode>('cursor');
   const [visible, setVisible] = useState(true);
   const [clickThroughLocked, setClickThroughLocked] = useState(false);
+  const [captureProtected, setCaptureProtected] = useState(false);
+  const [captureProtectionSupported, setCaptureProtectionSupported] = useState(true);
+  const [mainStateHydrated, setMainStateHydrated] = useState<boolean>(
+    () => typeof window === 'undefined' || !window.petAPI?.getMainState
+  );
   const [ctrlUnlockReady, setCtrlUnlockReady] = useState(false);
   const [petToast, setPetToast] = useState<string | null>(null);
   const [webcamActive, setWebcamActive] = useState(false);
@@ -150,6 +156,7 @@ export function PetApp() {
   const trackingModeRef = useRef<TrackingMode>('cursor');
   const trackingConfigRef = useRef<FaceTrackingConfig>(DEFAULT_TRACKING_CONFIG);
   const physicsConfigRef = useRef<PhysicsConfig>(DEFAULT_PHYSICS);
+  const petRenderOptionsRef = useRef<RenderOptions>({ ...PET_RENDER_OPTIONS });
   const partStatesRef = useRef<PetPartStateMap>({});
   const remoteFrameRef = useRef<PetLiveFrame | null>(null);
   const cursorTargetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -199,12 +206,14 @@ export function PetApp() {
     (overrides?: {
       visible?: boolean;
       clickThroughLocked?: boolean;
+      captureProtected?: boolean;
       characterId?: string;
       webcamActive?: boolean;
       audioActive?: boolean;
     }) => {
       const nextVisible = overrides?.visible ?? visible;
       const nextLocked = overrides?.clickThroughLocked ?? clickThroughLocked;
+      const nextCaptureProtected = overrides?.captureProtected ?? captureProtected;
       const nextChar = overrides?.characterId ?? characterId;
       const nextWebcam = overrides?.webcamActive ?? webcamActive;
       const nextAudio = overrides?.audioActive ?? audioActive;
@@ -216,6 +225,8 @@ export function PetApp() {
         audioActive: nextAudio,
       });
 
+      if (!mainStateHydrated) return;
+
       socketRef.current?.send({
         type: 'pet:status',
         status: {
@@ -223,6 +234,8 @@ export function PetApp() {
           open: true,
           visible: nextVisible,
           clickThroughLocked: nextLocked,
+          captureProtected: nextCaptureProtected,
+          captureProtectionSupported,
           characterId: nextChar,
           webcamActive: nextWebcam,
           audioActive: nextAudio,
@@ -230,7 +243,17 @@ export function PetApp() {
         },
       });
     },
-    [audioActive, characterId, characters, clickThroughLocked, visible, webcamActive]
+    [
+      audioActive,
+      captureProtected,
+      captureProtectionSupported,
+      characterId,
+      characters,
+      clickThroughLocked,
+      mainStateHydrated,
+      visible,
+      webcamActive,
+    ]
   );
 
   publishStatusRef.current = publishStatus;
@@ -391,6 +414,9 @@ export function PetApp() {
       }
       if (state.manualParams) {
         targetParamsRef.current = { ...createDefaultParams(), ...state.manualParams };
+      }
+      if (typeof state.head9AxisEnabled === 'boolean') {
+        petRenderOptionsRef.current.head9AxisEnabled = state.head9AxisEnabled;
       }
       // Only honor explicit handoff booleans (initial boot/reconnect); runtime toggles use tracking:command
       if (typeof state.webcamEnabled === 'boolean') {
@@ -643,6 +669,11 @@ export function PetApp() {
       );
     });
 
+    let cancelled = false;
+    let liveVisibleReceived = false;
+    let liveLockReceived = false;
+    let liveCaptureProtectedReceived = false;
+
     const offAction = api.onMainAction((action: PetMainAction) => {
       if (action.type === 'select-character') {
         handleSelectCharacterLocal(action.characterId);
@@ -662,6 +693,7 @@ export function PetApp() {
           void startPetAudio();
         }
       } else if (action.type === 'lock-changed') {
+        liveLockReceived = true;
         cancelActiveGestures();
         ctrlPressedRef.current = false;
         lastPassthroughRef.current = true;
@@ -674,7 +706,16 @@ export function PetApp() {
         } else {
           showPetToast('已解除穿透 · 可拖动/右键菜单');
         }
+      } else if (action.type === 'capture-protection-changed') {
+        liveCaptureProtectedReceived = true;
+        setCaptureProtected(action.captureProtected);
+        showPetToast(
+          action.captureProtected
+            ? t.petCaptureProtectedToastOn
+            : t.petCaptureProtectedToastOff
+        );
       } else if (action.type === 'visibility-changed') {
+        liveVisibleReceived = true;
         if (!action.visible) {
           cancelActiveGestures();
           if (clickThroughLockedRef.current) {
@@ -693,7 +734,26 @@ export function PetApp() {
       }
     });
 
+    if (api.getMainState) {
+      void api
+        .getMainState()
+        .then((snapshot) => {
+          if (cancelled || !snapshot) return;
+          if (!liveVisibleReceived) setVisible(Boolean(snapshot.visible));
+          if (!liveLockReceived) setClickThroughLocked(Boolean(snapshot.clickThroughLocked));
+          if (!liveCaptureProtectedReceived) {
+            setCaptureProtected(Boolean(snapshot.captureProtected));
+          }
+          setCaptureProtectionSupported(Boolean(snapshot.captureProtectionSupported));
+          setMainStateHydrated(true);
+        })
+        .catch(() => {
+          if (!cancelled) setMainStateHydrated(true);
+        });
+    }
+
     return () => {
+      cancelled = true;
       offCursor();
       offAction();
       cancelHoverHide();
@@ -708,6 +768,8 @@ export function PetApp() {
     startPetWebcam,
     stopPetAudio,
     stopPetWebcam,
+    t.petCaptureProtectedToastOff,
+    t.petCaptureProtectedToastOn,
     t.toastCalibrated,
   ]);
 
@@ -839,6 +901,21 @@ export function PetApp() {
           if (typeof remote.params.ParamMouthPucker === 'number') {
             working.ParamMouthPucker = remote.params.ParamMouthPucker;
           }
+          if (typeof remote.params.ParamMouthTongueOut === 'number') {
+            working.ParamMouthTongueOut = remote.params.ParamMouthTongueOut;
+          }
+          if (typeof remote.params.ParamMouthPress === 'number') {
+            working.ParamMouthPress = remote.params.ParamMouthPress;
+          }
+          if (typeof remote.params.ParamMouthShrug === 'number') {
+            working.ParamMouthShrug = remote.params.ParamMouthShrug;
+          }
+          if (typeof remote.params.ParamMouthUpperUp === 'number') {
+            working.ParamMouthUpperUp = remote.params.ParamMouthUpperUp;
+          }
+          if (typeof remote.params.ParamMouthLowerDown === 'number') {
+            working.ParamMouthLowerDown = remote.params.ParamMouthLowerDown;
+          }
         } else {
           Object.assign(working, remote.params);
         }
@@ -857,7 +934,7 @@ export function PetApp() {
         physicsConfigRef.current,
         allowAutoBlink
       );
-      rendererRef.current?.render(finalParams, PET_RENDER_OPTIONS);
+      rendererRef.current?.render(finalParams, petRenderOptionsRef.current);
     };
 
     rafId = requestAnimationFrame(frame);

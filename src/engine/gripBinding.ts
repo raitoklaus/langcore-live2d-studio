@@ -24,7 +24,7 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/** 把肩轴与抓点放在网格顶点，避免插值削弱抓点位移或带动肩轴。 */
+/** Places the shoulder axis and grip point on grid vertices so interpolation neither weakens the grip offset nor drags the shoulder axis. */
 export function gripAxisBreaks(
   breaks: readonly number[] | null,
   count: number,

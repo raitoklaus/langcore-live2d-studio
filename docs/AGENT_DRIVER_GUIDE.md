@@ -47,7 +47,7 @@ curl -s -X POST http://127.0.0.1:5173/api/agent/state \
   }'
 ```
 
-Supported `state` values: `idle`, `listening`, `thinking`, `speaking`, `working`, `error`.
+Supported `state` values: `idle`, `listening`, `thinking`, `speaking`, `working`, `error`. Optional persistent parameter overrides can be passed via `params`; transitioning to `state: "idle"` without `params` or explicitly passing `"params": null` clears them.
 
 ### 3. Stream Speech & Keyframe Performances (FIFO Queue)
 

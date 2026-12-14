@@ -1,5 +1,7 @@
 # Nano Banana 3 批量拆件模板 · Batch Split Template
 
+**简体中文** · [English](./README.en.md)
+
 `nb3-live2d-studio` Skill 的 Phase 1 默认先跑这一步：把母版或**已经画好的全身立绘**批量拆成 Live2D 起步部件，剩下的部件再按 47 件规范单件补。每张图调用 4 次 Nano Banana 3，最多得到 21 个角色部件和 1 张背景。先检查合成对照图，再继续补件。文件名对应本仓库的部件 ID。
 
 历史四轮样本中，17 张立绘的正面叠回色差为 3.9–9.8，其中 8 套在脸后仍有透明缺口。新版单独检查后发覆盖，明暗和动态接缝仍需目检。
@@ -8,14 +10,27 @@
 
 ## 怎么用
 
-```bash
-python -m venv .venv
-.venv/Scripts/python -m pip install -r scripts/nb3-batch-split/requirements.txt   # macOS/Linux: .venv/bin/python
-export GEMINI_API_KEY=...        # PowerShell: $env:GEMINI_API_KEY="..."；不要提交到仓库
-.venv/Scripts/python scripts/nb3-batch-split/batch_split.py <图片或文件夹> out/split --workers 8
+在仓库根目录运行，将 `character.png` 换成图片或文件夹路径。生成新图层前，请在本地环境中设置 `GEMINI_API_KEY`，不要把密钥提交到仓库。生成会把图片发送给模型服务，可能产生费用，请先确认有权上传。
+
+### macOS / Linux
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r scripts/nb3-batch-split/requirements.txt
+.venv/bin/python scripts/nb3-batch-split/batch_split.py "character.png" out/split --workers 8
 ```
 
-- 传文件夹会递归处理里面所有 png/jpg/webp。`--only 名字1,名字2` 只跑指定的图，`--exclude 关键词` 跳过文件名里带这个词的图（比如 `turnaround` 跳过三视图）。
+### Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r scripts/nb3-batch-split/requirements.txt
+.\.venv\Scripts\python.exe scripts/nb3-batch-split/batch_split.py "character.png" out/split --workers 8
+```
+
+### 参数与缓存
+
+- 传文件夹会递归处理里面所有 png/jpg/webp。`--only 名字1,名字2` 按输出名称选择图片，`--exclude 关键词` 跳过文件名里带这个词的图（比如 `turnaround` 跳过三视图）。
 - 每轮按输入 PNG、提示词、模型、接口、尺寸、宽高比和图层数缓存到 `raw/<轮>/<指纹>/`。这些条件都相同且文件齐全时可离线复用。旧缓存保留在原处，缺少指纹时重新生成会产生调用费用。仅检查已有图层请使用下面的离线命令。
 - 模型名默认 `gemini-nano-banana-3`，可用环境变量 `NB3_MODEL` 改。
 - 提示词在 `prompts/p1_body.txt` … `p4_eyes.txt`，照着改就行；别写 `girl`、`skull`，会被内容过滤拦下。

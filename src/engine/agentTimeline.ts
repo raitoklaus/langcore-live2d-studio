@@ -36,10 +36,15 @@ export function evaluateAgentKeyframes(
   keyframes: readonly AgentKeyframe[],
   tSec: number
 ): Partial<Record<ParamId, number>> {
-  if (!keyframes.length) return {};
+  if (!Array.isArray(keyframes) || !keyframes.length) return {};
 
   const sorted = [...keyframes]
-    .filter((kf) => Number.isFinite(kf.t) && kf.params && typeof kf.params === 'object')
+    .filter(
+      (kf) =>
+        Boolean(kf && typeof kf === 'object') &&
+        Number.isFinite(kf.t) &&
+        Boolean(kf.params && typeof kf.params === 'object')
+    )
     .sort((a, b) => a.t - b.t);
 
   if (!sorted.length) return {};
@@ -98,10 +103,10 @@ export function evaluateAgentKeyframes(
  * Computes the maximum keyframe timestamp in seconds (0 when empty).
  */
 export function getKeyframesDurationSec(keyframes?: readonly AgentKeyframe[]): number {
-  if (!keyframes || keyframes.length === 0) return 0;
+  if (!Array.isArray(keyframes) || keyframes.length === 0) return 0;
   let maxT = 0;
   for (const kf of keyframes) {
-    if (Number.isFinite(kf.t) && kf.t > maxT) {
+    if (kf && typeof kf === 'object' && Number.isFinite(kf.t) && kf.t > maxT) {
       maxT = kf.t;
     }
   }

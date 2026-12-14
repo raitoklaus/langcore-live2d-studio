@@ -183,6 +183,16 @@ function parseCharacterPack(raw: unknown, sourcePath: string): CharacterPack {
     };
   }
 
+  const collarTop =
+    raw.render.collarTop === undefined
+      ? undefined
+      : asNumber(raw.render.collarTop, `${sourcePath}.render.collarTop`);
+  const lashBend = raw.render.lashBend === true;
+  const mouthLine = raw.render.mouthLine === true;
+  if (collarTop !== undefined && !(collarTop > 0 && collarTop < 1)) {
+    throw new Error(`Invalid render.collarTop in ${sourcePath}: expected a canvas fraction between 0 and 1`);
+  }
+
   if (!isRecord(raw.i18n)) {
     throw new Error(`Missing i18n map in ${sourcePath}`);
   }
@@ -222,7 +232,13 @@ function parseCharacterPack(raw: unknown, sourcePath: string): CharacterPack {
     assetBase,
     rigUrl: `${assetBase}/${rigFile}`,
     avatar: { candidates, badgeStyle },
-    render: { bangsShadow, eyeGaze },
+    render: {
+      bangsShadow,
+      eyeGaze,
+      ...(collarTop !== undefined ? { collarTop } : {}),
+      ...(lashBend ? { lashBend } : {}),
+      ...(mouthLine ? { mouthLine } : {}),
+    },
     props,
     expressions,
     poses,

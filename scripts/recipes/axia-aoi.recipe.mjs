@@ -2263,28 +2263,8 @@ try {
   }
 
   // Unified Continuous High-Density Side Bob Hair & Bangs (zero split seams when swaying!) + Independent Clips & Ahoge
-  writer.registerPart({
-    id: 'hair_side_R',
-    name: 'Right Side Bob Hair',
-    nameZh: '右侧鬓发（连体网格）',
-    group: 'hair',
-    png: hair.sideR,
-    pivotPx: [340, 172],
-    meshCols: 12,
-    meshRows: 18,
-    zShiftByAngleX: { neg: -2, pos: 2, threshold: 14 },
-  });
-  writer.registerPart({
-    id: 'hair_side_L',
-    name: 'Left Side Bob Hair',
-    nameZh: '左侧鬓发（连体网格）',
-    group: 'hair',
-    png: hair.sideL,
-    pivotPx: [524, 172],
-    meshCols: 12,
-    meshRows: 18,
-    zShiftByAngleX: { neg: 2, pos: -2, threshold: 14 },
-  });
+  writer.registerPart({ id: 'hair_side_R', name: 'Right Side Bob Hair', nameZh: '右侧鬓发（连体网格）', group: 'hair', png: hair.sideR, pivotPx: [340, 172], meshCols: 12, meshRows: 18 });
+  writer.registerPart({ id: 'hair_side_L', name: 'Left Side Bob Hair', nameZh: '左侧鬓发（连体网格）', group: 'hair', png: hair.sideL, pivotPx: [524, 172], meshCols: 12, meshRows: 18 });
   writer.registerPart({ id: 'hair_bangs', name: 'Front Bangs & Crown', nameZh: '前刘海与顶发（连体网格）', group: 'hair', png: hair.bangsC, pivotPx: [432, 128], meshCols: 18, meshRows: 14 });
   writer.registerPart({ id: 'hairclip_top', name: 'Upper Blue Hair Clip', nameZh: '上枚蔚蓝发卡', group: 'accessory', png: hair.clipTop, pivotPx: [362, 170], meshCols: 4, meshRows: 4 });
   writer.registerPart({ id: 'hairclip_bot', name: 'Lower Blue Hair Clip', nameZh: '下枚蔚蓝发卡', group: 'accessory', png: hair.clipBot, pivotPx: [360, 185], meshCols: 4, meshRows: 4 });

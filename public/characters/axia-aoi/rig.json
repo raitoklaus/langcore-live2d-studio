@@ -1534,12 +1534,7 @@
         "h": 311
       },
       "visible": true,
-      "opacity": 1,
-      "zShiftByAngleX": {
-        "neg": -2,
-        "pos": 2,
-        "threshold": 14
-      }
+      "opacity": 1
     },
     {
       "id": "hair_side_L",
@@ -1561,12 +1556,7 @@
         "h": 328
       },
       "visible": true,
-      "opacity": 1,
-      "zShiftByAngleX": {
-        "neg": 2,
-        "pos": -2,
-        "threshold": 14
-      }
+      "opacity": 1
     },
     {
       "id": "hair_bangs",

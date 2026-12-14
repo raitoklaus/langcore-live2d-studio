@@ -269,11 +269,33 @@
       "opacity": 1
     },
     {
+      "id": "collar_back",
+      "name": "Sailor Collar Inner Back",
+      "nameZh": "深蓝水手领内衬（颈后）",
+      "group": "body",
+      "zIndex": 10,
+      "pivot": [
+        432,
+        372
+      ],
+      "meshCols": 8,
+      "meshRows": 4,
+      "src": "./characters/axia-aoi/parts/collar_back.png",
+      "bounds": {
+        "x": 379,
+        "y": 359,
+        "w": 107,
+        "h": 31
+      },
+      "visible": true,
+      "opacity": 1
+    },
+    {
       "id": "body_inner",
       "name": "Extended Neck & Torso Backing",
       "nameZh": "延伸颈与躯干内衬",
       "group": "body",
-      "zIndex": 10,
+      "zIndex": 11,
       "pivot": [
         432,
         540
@@ -295,7 +317,7 @@
       "name": "Dynamic Chin Shadow",
       "nameZh": "动态下颌颈影",
       "group": "body",
-      "zIndex": 11,
+      "zIndex": 12,
       "pivot": [
         432,
         354
@@ -318,7 +340,7 @@
       "name": "Pleated Skirt (Cloth Physics)",
       "nameZh": "深蓝条纹百褶裙（布料物理）",
       "group": "body",
-      "zIndex": 12,
+      "zIndex": 13,
       "pivot": [
         432,
         682
@@ -340,7 +362,7 @@
       "name": "Sailor Cold-Shoulder Blouse",
       "nameZh": "白色水手露肩上衣",
       "group": "body",
-      "zIndex": 13,
+      "zIndex": 14,
       "pivot": [
         432,
         540
@@ -362,7 +384,7 @@
       "name": "Sailor Collar V-Flap",
       "nameZh": "深蓝水手领片（蓝条纹）",
       "group": "body",
-      "zIndex": 14,
+      "zIndex": 15,
       "pivot": [
         432,
         412
@@ -372,9 +394,9 @@
       "src": "./characters/axia-aoi/parts/collar_front.png",
       "bounds": {
         "x": 303,
-        "y": 359,
+        "y": 360,
         "w": 258,
-        "h": 122
+        "h": 121
       },
       "visible": true,
       "opacity": 1
@@ -384,7 +406,7 @@
       "name": "Right Ear (Rear Parallax)",
       "nameZh": "右耳（反视差景深）",
       "group": "head",
-      "zIndex": 15,
+      "zIndex": 16,
       "pivot": [
         344,
         266
@@ -414,7 +436,7 @@
       "name": "Left Ear (Rear Parallax)",
       "nameZh": "左耳（反视差景深）",
       "group": "head",
-      "zIndex": 16,
+      "zIndex": 17,
       "pivot": [
         520,
         266
@@ -444,7 +466,7 @@
       "name": "Earless Face (4x4 Bezier)",
       "nameZh": "无耳脸部底模（四阶贝塞尔）",
       "group": "head",
-      "zIndex": 17,
+      "zIndex": 18,
       "pivot": [
         432,
         336
@@ -466,7 +488,7 @@
       "name": "Nose (+2.5D Parallax)",
       "nameZh": "鼻尖（高景深视差）",
       "group": "face",
-      "zIndex": 18,
+      "zIndex": 19,
       "pivot": [
         431,
         266
@@ -488,7 +510,7 @@
       "name": "Flustered Blush Overlay",
       "nameZh": "害羞红晕特效",
       "group": "face",
-      "zIndex": 19,
+      "zIndex": 20,
       "pivot": [
         432,
         276
@@ -510,7 +532,7 @@
       "name": "Right Sclera (Mask)",
       "nameZh": "右眼眼白（蒙版）",
       "group": "face",
-      "zIndex": 20,
+      "zIndex": 21,
       "pivot": [
         386.1,
         250.4
@@ -532,7 +554,7 @@
       "name": "Left Sclera (Mask)",
       "nameZh": "左眼眼白（蒙版）",
       "group": "face",
-      "zIndex": 21,
+      "zIndex": 22,
       "pivot": [
         475.6,
         251
@@ -554,7 +576,7 @@
       "name": "Right Cyan Iris (Jelly)",
       "nameZh": "右眼蔚蓝虹膜（果冻物理）",
       "group": "face",
-      "zIndex": 22,
+      "zIndex": 23,
       "pivot": [
         386.1,
         250.4
@@ -577,7 +599,7 @@
       "name": "Left Cyan Iris (Jelly)",
       "nameZh": "左眼蔚蓝虹膜（果冻物理）",
       "group": "face",
-      "zIndex": 23,
+      "zIndex": 24,
       "pivot": [
         475.6,
         251
@@ -600,7 +622,7 @@
       "name": "Right Deep-Azure Pupil",
       "nameZh": "右眼深蓝瞳核（多层视差）",
       "group": "face",
-      "zIndex": 24,
+      "zIndex": 25,
       "pivot": [
         386.1,
         250.4
@@ -623,7 +645,7 @@
       "name": "Left Deep-Azure Pupil",
       "nameZh": "左眼深蓝瞳核（多层视差）",
       "group": "face",
-      "zIndex": 25,
+      "zIndex": 26,
       "pivot": [
         475.6,
         251
@@ -646,7 +668,7 @@
       "name": "Right Cyan Sub-Glow",
       "nameZh": "右眼青光次高光",
       "group": "face",
-      "zIndex": 26,
+      "zIndex": 27,
       "pivot": [
         386.1,
         250.4
@@ -669,7 +691,7 @@
       "name": "Left Cyan Sub-Glow",
       "nameZh": "左眼青光次高光",
       "group": "face",
-      "zIndex": 27,
+      "zIndex": 28,
       "pivot": [
         475.6,
         251
@@ -692,7 +714,7 @@
       "name": "Right V-Sparkle Highlight",
       "nameZh": "右眼果冻主高光",
       "group": "face",
-      "zIndex": 28,
+      "zIndex": 29,
       "pivot": [
         386.1,
         250.4
@@ -715,7 +737,7 @@
       "name": "Left V-Sparkle Highlight",
       "nameZh": "左眼果冻主高光",
       "group": "face",
-      "zIndex": 29,
+      "zIndex": 30,
       "pivot": [
         475.6,
         251
@@ -738,7 +760,7 @@
       "name": "Right Azure Starry Overlay",
       "nameZh": "右眼星芒（星星眼）",
       "group": "face",
-      "zIndex": 30,
+      "zIndex": 31,
       "pivot": [
         386.1,
         250.4
@@ -761,7 +783,7 @@
       "name": "Left Azure Starry Overlay",
       "nameZh": "左眼星芒（星星眼）",
       "group": "face",
-      "zIndex": 31,
+      "zIndex": 32,
       "pivot": [
         475.6,
         251
@@ -784,7 +806,7 @@
       "name": "Right Lower Lash",
       "nameZh": "右眼下睫毛",
       "group": "face",
-      "zIndex": 32,
+      "zIndex": 33,
       "pivot": [
         386.1,
         250.4
@@ -806,7 +828,7 @@
       "name": "Left Lower Lash",
       "nameZh": "左眼下睫毛",
       "group": "face",
-      "zIndex": 33,
+      "zIndex": 34,
       "pivot": [
         475.6,
         251
@@ -828,7 +850,7 @@
       "name": "Right Upper Lash",
       "nameZh": "右眼上睫毛（路径变形）",
       "group": "face",
-      "zIndex": 34,
+      "zIndex": 35,
       "pivot": [
         386.1,
         250.4
@@ -850,7 +872,7 @@
       "name": "Left Upper Lash",
       "nameZh": "左眼上睫毛（路径变形）",
       "group": "face",
-      "zIndex": 35,
+      "zIndex": 36,
       "pivot": [
         475.6,
         251
@@ -872,7 +894,7 @@
       "name": "Right Double Eyelid",
       "nameZh": "右眼双眼皮褶皱",
       "group": "face",
-      "zIndex": 36,
+      "zIndex": 37,
       "pivot": [
         386.1,
         250.4
@@ -894,7 +916,7 @@
       "name": "Left Double Eyelid",
       "nameZh": "左眼双眼皮褶皱",
       "group": "face",
-      "zIndex": 37,
+      "zIndex": 38,
       "pivot": [
         475.6,
         251
@@ -916,7 +938,7 @@
       "name": "Right Closed Smile",
       "nameZh": "右眼微笑闭眼",
       "group": "face",
-      "zIndex": 38,
+      "zIndex": 39,
       "pivot": [
         386.1,
         250.4
@@ -938,7 +960,7 @@
       "name": "Left Closed Smile",
       "nameZh": "左眼微笑闭眼",
       "group": "face",
-      "zIndex": 39,
+      "zIndex": 40,
       "pivot": [
         475.6,
         251
@@ -960,7 +982,7 @@
       "name": "Mouth Cavity (Mask)",
       "nameZh": "口腔内腔（蒙版）",
       "group": "face",
-      "zIndex": 40,
+      "zIndex": 41,
       "pivot": [
         432,
         312
@@ -982,7 +1004,7 @@
       "name": "Mouth Tongue",
       "nameZh": "口腔舌头",
       "group": "face",
-      "zIndex": 41,
+      "zIndex": 42,
       "pivot": [
         432,
         312
@@ -1005,7 +1027,7 @@
       "name": "Upper Teeth",
       "nameZh": "上排牙齿",
       "group": "face",
-      "zIndex": 42,
+      "zIndex": 43,
       "pivot": [
         432,
         312
@@ -1028,7 +1050,7 @@
       "name": "Open Mouth Lips",
       "nameZh": "张嘴唇线（AIUEO）",
       "group": "face",
-      "zIndex": 43,
+      "zIndex": 44,
       "pivot": [
         432,
         312
@@ -1050,7 +1072,7 @@
       "name": "O/U Pout Mouth",
       "nameZh": "嘟嘴口型（O/U）",
       "group": "face",
-      "zIndex": 44,
+      "zIndex": 45,
       "pivot": [
         432,
         312
@@ -1072,7 +1094,7 @@
       "name": "Closed Smile Mouth",
       "nameZh": "闭口微笑唇线",
       "group": "face",
-      "zIndex": 45,
+      "zIndex": 46,
       "pivot": [
         432,
         312
@@ -1094,7 +1116,7 @@
       "name": "Right Eyebrow",
       "nameZh": "右眉（三段贝塞尔）",
       "group": "face",
-      "zIndex": 46,
+      "zIndex": 47,
       "pivot": [
         387,
         216
@@ -1116,7 +1138,7 @@
       "name": "Left Eyebrow",
       "nameZh": "左眉（三段贝塞尔）",
       "group": "face",
-      "zIndex": 47,
+      "zIndex": 48,
       "pivot": [
         475,
         216
@@ -1138,7 +1160,7 @@
       "name": "Shocked Gloom & Sweat Overlay",
       "nameZh": "惊吓阴影与冷汗特效",
       "group": "face",
-      "zIndex": 48,
+      "zIndex": 49,
       "pivot": [
         432,
         232
@@ -1160,7 +1182,7 @@
       "name": "Welcome Mic Hands (Front)",
       "nameZh": "舞台麦克风双手（前景）",
       "group": "body",
-      "zIndex": 49,
+      "zIndex": 50,
       "pivot": [
         432,
         460
@@ -1182,7 +1204,7 @@
       "name": "Thinking Hand (Front)",
       "nameZh": "托腮思考手势（前景）",
       "group": "body",
-      "zIndex": 50,
+      "zIndex": 51,
       "pivot": [
         432,
         460
@@ -1204,7 +1226,7 @@
       "name": "Right Side Bob Hair",
       "nameZh": "右侧鬓发（连体网格）",
       "group": "hair",
-      "zIndex": 51,
+      "zIndex": 52,
       "pivot": [
         340,
         172
@@ -1226,7 +1248,7 @@
       "name": "Left Side Bob Hair",
       "nameZh": "左侧鬓发（连体网格）",
       "group": "hair",
-      "zIndex": 52,
+      "zIndex": 53,
       "pivot": [
         524,
         172
@@ -1248,7 +1270,7 @@
       "name": "Front Bangs & Crown",
       "nameZh": "前刘海与顶发（连体网格）",
       "group": "hair",
-      "zIndex": 53,
+      "zIndex": 54,
       "pivot": [
         432,
         128
@@ -1270,7 +1292,7 @@
       "name": "Upper Blue Hair Clip",
       "nameZh": "上枚蔚蓝发卡",
       "group": "accessory",
-      "zIndex": 54,
+      "zIndex": 55,
       "pivot": [
         362,
         170
@@ -1292,7 +1314,7 @@
       "name": "Lower Blue Hair Clip",
       "nameZh": "下枚蔚蓝发卡",
       "group": "accessory",
-      "zIndex": 55,
+      "zIndex": 56,
       "pivot": [
         360,
         185
@@ -1314,7 +1336,7 @@
       "name": "Top-Left Stray Ahoge",
       "nameZh": "呆毛（高弹物理）",
       "group": "hair",
-      "zIndex": 56,
+      "zIndex": 57,
       "pivot": [
         360,
         88
@@ -1336,7 +1358,7 @@
       "name": "Hype Cyan Sparkles Overlay",
       "nameZh": "高能星光闪耀特效",
       "group": "face",
-      "zIndex": 57,
+      "zIndex": 58,
       "pivot": [
         432,
         240
@@ -1358,7 +1380,7 @@
       "name": "Teasing Anger Vein Overlay",
       "nameZh": "挑逗青筋特效",
       "group": "face",
-      "zIndex": 58,
+      "zIndex": 59,
       "pivot": [
         512,
         150

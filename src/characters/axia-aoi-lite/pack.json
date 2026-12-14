@@ -14,6 +14,7 @@
       "alpha": 0.14,
       "offsetY": 8
     },
+    "collarTop": 0.222,
     "eyeGaze": {
       "irisX": 5.8,
       "irisUpY": 3.4,

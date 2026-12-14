@@ -842,6 +842,7 @@ function extractBodyLayers() {
   const shoeL = createEmpty(W, H);
   const skirtPleated = createEmpty(W, H);
   const jacketTorso = createEmpty(W, H);
+  const collarBack = createEmpty(W, H);
   const collarFront = createEmpty(W, H);
 
   // A. body_inner: Prefer dedicated native NB3 neck_chest_clean.png for seamless neck/collarbones!
@@ -1249,6 +1250,32 @@ function extractBodyLayers() {
       }
     }
     collarFrontExtra.data.copy(collarFront.data);
+    // Split the two inner back-of-collar flaps (ly=358..386, lx=386..478) onto collar_back BEHIND body_inner
+    // so turning the head left/right (ParamAngleX=±30°) never lets the back collar tab slice over the neck!
+    for (let y = 358 * SCALE; y <= 388 * SCALE; y++) {
+      const ly = y / SCALE;
+      const leftCrease = 385.5 + Math.max(0, (ly - 360) / 28) * 1.5;
+      const rightCrease = 478.5 - Math.max(0, (ly - 360) / 28) * 1.5;
+      for (let x = 381 * SCALE; x <= 483 * SCALE; x++) {
+        const lx = x / SCALE;
+        const idx = (y * W + x) * 4;
+        const a = collarFront.data[idx + 3];
+        if (a === 0) continue;
+        // Copy to collar_back with 2px tuck behind the front fold crease for zero hairline seam
+        if (ly <= 387) {
+          collarBack.data[idx] = collarFront.data[idx];
+          collarBack.data[idx + 1] = collarFront.data[idx + 1];
+          collarBack.data[idx + 2] = collarFront.data[idx + 2];
+          collarBack.data[idx + 3] = a;
+        }
+        // Erase the inner back-flap pixels from collar_front so the neck stays 100% in front of them
+        if (ly <= 385.5 && lx > leftCrease && lx < rightCrease) {
+          const distFromCrease = Math.min(lx - leftCrease, rightCrease - lx, 385.5 - ly);
+          const keepW = distFromCrease < 1.5 ? 1 - distFromCrease / 1.5 : 0;
+          collarFront.data[idx + 3] = Math.round(a * keepW);
+        }
+      }
+    }
     jacketTorso.data.copy(bodiceFull.data);
   } else {
     for (let y = 358 * SCALE; y <= 699 * SCALE; y++) {
@@ -1313,7 +1340,7 @@ function extractBodyLayers() {
     }
   }
 
-  return { armR, armL, bodyInner, legR, legL, shoeR, shoeL, skirtPleated, jacketTorso, collarFront, bodiceFull };
+  return { armR, armL, bodyInner, legR, legL, shoeR, shoeL, skirtPleated, jacketTorso, collarBack, collarFront, bodiceFull };
 }
 
 // ============================================================
@@ -2136,7 +2163,10 @@ try {
   writer.registerPart({ id: 'shoe_R', name: 'Right Mary-Jane Shoe', nameZh: '右脚玛丽珍蓝带鞋', group: 'body', png: body.shoeR, pivotPx: [374, 1528], meshCols: 8, meshRows: 8 });
   writer.registerPart({ id: 'shoe_L', name: 'Left Mary-Jane Shoe', nameZh: '左脚玛丽珍蓝带鞋', group: 'body', png: body.shoeL, pivotPx: [490, 1528], meshCols: 8, meshRows: 8 });
 
-  // Torso, Neck Shadow, Pleated Skirt, Sailor Blouse & Separated Sailor Collar
+  // Torso, Back-of-Collar Flaps (behind neck!), Neck Shadow, Pleated Skirt, Sailor Blouse & Front Sailor Collar
+  if (alphaBounds(body.collarBack, 16)) {
+    writer.registerPart({ id: 'collar_back', name: 'Sailor Collar Inner Back', nameZh: '深蓝水手领内衬（颈后）', group: 'body', png: body.collarBack, pivotPx: [432, 372], meshCols: 8, meshRows: 4 });
+  }
   writer.registerPart({ id: 'body_inner', name: 'Extended Neck & Torso Backing', nameZh: '延伸颈与躯干内衬', group: 'body', png: body.bodyInner, pivotPx: [432, 540], meshCols: 12, meshRows: 18 });
   writer.registerPart({ id: 'neck_shadow', name: 'Dynamic Chin Shadow', nameZh: '动态下颌颈影', group: 'body', png: neckShadow, pivotPx: [432, 354], meshCols: 6, meshRows: 4, clipBy: 'body_inner' });
   writer.registerPart({ id: 'skirt_pleated', name: 'Pleated Skirt (Cloth Physics)', nameZh: '深蓝条纹百褶裙（布料物理）', group: 'body', png: body.skirtPleated, pivotPx: [432, 682], meshCols: 16, meshRows: 14 });

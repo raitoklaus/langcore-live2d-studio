@@ -1,10 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { getOrCreatePresenceId } from '../bridge/presenceId';
-import { useI18n } from '../i18n/translations';
 
-export const LANGCORE_CN_URL = 'https://langcore.cn/?s=misaka';
-export const NOUMI_GLOBAL_URL = 'https://noumi.ai/?s=misaka';
 export const X_POST_URL = 'https://x.com/misakagogogo/status/2130546112713179347';
 export const BILIBILI_URL = 'https://www.bilibili.com/video/BV1vgCez2Ekv/';
 export const QQ_GROUP_URL = 'https://qm.qq.com/q/y1q9qcWsQa';
@@ -15,6 +12,9 @@ export function useOnlineCount(): number | null {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
+    const obs = new URLSearchParams(window.location.search).get('obs');
+    if (obs === '1' || obs === 'true') return;
+
     const id = getOrCreatePresenceId();
     const HEARTBEAT_MS = 90_000;
     const MIN_RESUME_GAP_MS = 20_000;
@@ -108,23 +108,17 @@ export const DiscordLogoIcon: React.FC<{ className?: string }> = ({ className })
   />
 );
 
-export function productUrl(locale: string, source: 'top_bar' | 'guide_cta') {
-  const url = locale === 'zh-CN' || locale === 'zh-TW' ? LANGCORE_CN_URL : NOUMI_GLOBAL_URL;
-  return `${url}&utm_source=live2d_studio&utm_medium=${source}`;
-}
-
 export const BrandLink: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
-  const { locale, t } = useI18n();
   return (
     <a
-      href={productUrl(locale, 'top_bar')}
+      href="./"
       target="_blank"
       rel="noopener noreferrer"
       className={`inline-flex items-center gap-0.5 font-bold tracking-[-0.015em] hover:underline shrink-0 rounded-full text-[var(--md-sys-color-primary)] ${
         compact ? 'text-[13px] px-1 h-11 -ml-0.5' : 'text-[14px] px-1.5 h-10 -ml-1.5'
       }`}
       aria-label="LangCore"
-      data-tooltip={t.guideTitle}
+      data-tooltip="LangCore Live2D Studio"
     >
       <span>LangCore</span>
       {compact && <span aria-hidden="true" className="brand-short">LC</span>}
@@ -133,49 +127,3 @@ export const BrandLink: React.FC<{ compact?: boolean }> = ({ compact = false }) 
   );
 };
 
-// The downloadable single-character edition omits the demo site's artwork.
-const routekLogo = import.meta.glob<string>('../../docs/routek.webp', {
-  eager: true, import: 'default',
-})['../../docs/routek.webp'];
-
-const ROUTEK_COPY = {
-  'zh-CN': ['赞助商', '一站式接入文本、图像、视频与音频主流大模型'],
-  'zh-TW': ['贊助商', '一站式接入文字、圖像、影片與音訊主流大模型'],
-  en: ['Sponsor', 'Access leading text, image, video and audio models in one place'],
-  ja: ['スポンサー', 'テキスト・画像・動画・音声の主要な大規模モデルを一か所で利用'],
-  ko: ['스폰서', '텍스트, 이미지, 동영상, 오디오 분야의 주요 대규모 모델을 한곳에서 이용'],
-};
-
-export function RoutekSponsor({ placement }: { placement: 'header' | 'prompt' }) {
-  const { locale } = useI18n();
-  if (!routekLogo) return null;
-  const [label, description] = ROUTEK_COPY[locale];
-  const header = placement === 'header';
-  return (
-    <a
-      href="https://www.routek.ai/?via=32oxn3vrzrj4gfe5"
-      target="_blank"
-      rel="sponsored noopener noreferrer"
-      aria-label={`${label} · Routek.ai · ${description}`}
-      data-tooltip={header ? description : undefined}
-      style={header ? { '--routek-logo': `url("${routekLogo}")` } as React.CSSProperties : undefined}
-      className={header
-        ? 'routek-entry md3-interactive inline-flex shrink-0 items-center justify-center rounded-full'
-        : 'md3-interactive flex min-h-11 items-center gap-2.5 rounded-2xl px-3 py-2.5 bg-[var(--md-sys-color-surface-container-high)]'}
-    >
-      <img src={routekLogo} alt="" className={header ? undefined : 'size-7 shrink-0'} />
-      {!header && (
-        <>
-          <span className="flex-1 text-balance text-[12px] leading-snug text-[var(--md-sys-color-on-surface-variant)]">
-            <span className="block mb-0.5">
-              <strong className="text-[13px] text-[var(--md-sys-color-primary)] underline underline-offset-2">Routek.ai</strong>
-              <span className="ml-2 text-[11px]">{label}</span>
-            </span>
-            {description}
-          </span>
-          <ArrowUpRight size={16} aria-hidden="true" className="text-[var(--md-sys-color-primary)]" />
-        </>
-      )}
-    </a>
-  );
-}

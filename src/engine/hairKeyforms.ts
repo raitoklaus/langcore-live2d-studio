@@ -1,4 +1,4 @@
-// Hair keyforms measured on the reference rig (the free DeepSeek "大肥鱼" model): how the
+// Hair keyforms measured on the reference rig (a hand-rigged reference model): how the
 // visible hair of each kind moves when the head turns and pitches. Values are offsets in
 // hundredths of the eye span, in the eye-line frame (u across, v down, both in spans from the
 // midpoint of the eyes), sampled on a grid over the head. Fitted to the visible mesh of

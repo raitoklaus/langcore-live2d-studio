@@ -33,7 +33,7 @@ export default defineConfig({
     agentDriverPlugin(),
   ],
   server: {
-    port: 5173,
-    host: true,
+    port: 5179,
+    host: "127.0.0.1",
   },
 });

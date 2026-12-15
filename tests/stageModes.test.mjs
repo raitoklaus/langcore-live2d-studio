@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  canAcceptStageInteractiveCommand,
   canCommitEnterHoloCard,
   planExternalPetOpened,
   planHoloCardToggle,
@@ -359,7 +360,25 @@ test('resolveMainLoopPolicy pauses hidden main-stage rendering and 15Hz UI sync 
     }
   );
 
-  // OBS browser source mode is unaffected by SAR Card state
+  // OBS browser source mode always renders the main stage, skips unused 15Hz React UI sync,
+  // and is unaffected by SAR Card state
+  assert.deepEqual(
+    resolveMainLoopPolicy({
+      isObsMode: true,
+      sarCardOpen: false,
+      petOpen: false,
+      miniStageOpen: false,
+      obsMirrorStreaming: false,
+      isBackgroundTick: false,
+      documentHidden: false,
+    }),
+    {
+      skipFrame: false,
+      renderMainStage: true,
+      renderMiniStage: false,
+      syncUiState: false,
+    }
+  );
   assert.deepEqual(
     resolveMainLoopPolicy({
       isObsMode: true,
@@ -374,7 +393,7 @@ test('resolveMainLoopPolicy pauses hidden main-stage rendering and 15Hz UI sync 
       skipFrame: false,
       renderMainStage: true,
       renderMiniStage: false,
-      syncUiState: true,
+      syncUiState: false,
     }
   );
 });
@@ -404,4 +423,25 @@ test('App routes every Holo Card exit through handleExitHoloCard, guards async P
     /export const SarCardStage = memo\(/,
     'SarCardStage should be wrapped in React.memo'
   );
+});
+
+test('canAcceptStageInteractiveCommand allows commands only when Studio owns the stage (not OBS/Holo/SAR/Pet)', () => {
+  for (const isObsMode of [false, true]) {
+    for (const holoCardOpen of [false, true]) {
+      for (const sarCardOpen of [false, true]) {
+        for (const petOpen of [false, true]) {
+          const allowed = canAcceptStageInteractiveCommand({
+            isObsMode,
+            holoCardOpen,
+            sarCardOpen,
+            petOpen,
+          });
+          assert.equal(
+            allowed,
+            !isObsMode && !holoCardOpen && !sarCardOpen && !petOpen
+          );
+        }
+      }
+    }
+  }
 });

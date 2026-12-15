@@ -1,8 +1,8 @@
 # Live2D layers and web rigging in LangCore v2
 
-[简体中文](./LIVE2D_BEST_PRACTICES.md) · **English**
+[简体中文](./LIVE2D_BEST_PRACTICES.md) · **English** · [日本語](./LIVE2D_BEST_PRACTICES.ja.md) · [한국어](./LIVE2D_BEST_PRACTICES.ko.md)
 
-This guide describes the original 38-part LangCore v2 rig. For a new pack, start with the [current layer specification](../.agents/skills/nb3-live2d-studio/references/nb3-part-decomposition.md) and [four-pass split](../scripts/nb3-batch-split/README.en.md). Use the groupings below to decide which details need independent movement.
+This guide describes the original 38-part LangCore v2 rig. For a new pack, start with the [new character compatibility checklist](./CHARACTER_COMPATIBILITY_CHECKLIST.en.md), [current layer specification](../.agents/skills/nb3-live2d-studio/references/nb3-part-decomposition.md), and [four-pass split](../scripts/nb3-batch-split/README.en.md). Use the groupings below to decide which details need independent movement.
 
 ---
 
@@ -32,7 +32,7 @@ Studio uses TypeScript and WebGL2 without a Cubism SDK dependency. The table lin
 | 2.5D character rendering | Inochi2D, Inox2D and `@ikijs/engine` | [WebGL2 renderer](../src/engine/webglRenderer.ts) draws the rig’s textured meshes in order. |
 | Surface and path deformation | Warp and path deformers | [Bézier warps](../src/engine/bezierWarp.ts) use cubic surfaces for broad areas and curves for details such as lashes, brows and lips. |
 | Clipping | Clipping IDs and dynamic masks | The [renderer](../src/engine/webglRenderer.ts) uses the stencil buffer to confine eye and mouth details to their masks. |
-| Secondary motion | Physics3 pendulums | [Physics](../src/engine/physics.ts) uses `MultiPendulumChain` for hair, eye highlights, lash tips, skirts and ribbons. |
+| Secondary motion | Physics3 pendulums | [Physics](../src/engine/physics.ts) runs coupled `MultiPendulumChain` pendulums (hair, eye highlights, lash tips, skirts, ribbons, optional tail) plus a 2D bust spring. |
 | Face tracking | ARKit blendshapes and One Euro filtering | The [face tracker](../src/engine/faceTracker.ts) maps MediaPipe signals to rig parameters. [Audio lip sync](../src/engine/audioLipSync.ts) can drive the mouth from sound. |
 
 For a quick review, compare the neutral pose with turns in both directions. Blink, open the mouth and tilt the torso at each angle. Check the neck seam, hair roots, far eye and edges of the mouth before tuning motion.

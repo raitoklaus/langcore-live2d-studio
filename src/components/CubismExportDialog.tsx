@@ -1,4 +1,3 @@
-import { RoutekSponsor } from './BrandLinkWithGuide';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PromptDialog } from './PromptDialog';
 import { copyTextToClipboard, selectCopyField } from '../utils/clipboard';
@@ -66,7 +65,6 @@ export const CubismExportDialog: React.FC<CubismExportDialogProps> = ({ result, 
           color: 'var(--md-sys-color-on-surface)',
         }}
       />
-      {copied && <RoutekSponsor placement="prompt" />}
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"

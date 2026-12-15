@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
 import { sourceArchive } from '../config/sourceArchive.ts';
 
@@ -22,7 +26,7 @@ test('demo ZIP ships only LangCore art, preserves notices and publishes the same
   assert.deepEqual(new Set(images), new Set(['public/model/avatar.png', ...textures]));
   assert.deepEqual(paths.filter(path => path.endsWith('/pack.json')), ['src/characters/langcore/pack.json']);
   assert.equal(paths.some(path => path.startsWith('public/characters/')), false);
-  for (const path of ['LICENSE', 'docs/ASSETS_LICENSE.md', 'public/model/NOTICE.txt', 'public/model/rig.json', ...images]) {
+  for (const path of ['scripts/texture-viewer/index.html', 'LICENSE', 'docs/ASSETS_LICENSE.md', 'public/model/NOTICE.txt', 'public/model/rig.json', ...images]) {
     assert.ok(read(path).equals(readFileSync(path)), path);
   }
   const instructions = read('README.txt').toString();
@@ -32,5 +36,27 @@ test('demo ZIP ships only LangCore art, preserves notices and publishes the same
     assert.match(text, /Copyright .*Misakago/);
     assert.match(text, /禁止商用/);
     assert.match(text, /CC BY-NC-ND 4\.0/);
+  }
+  const tmp = mkdtempSync(join(tmpdir(), 'langcore-source-zip-'));
+  try {
+    for (const [key, data] of Object.entries(zip)) {
+      const outPath = join(tmp, key.slice(prefix.length));
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, data);
+    }
+    const nodeModulesPath = fileURLToPath(new URL('../node_modules', import.meta.url));
+    if (existsSync(nodeModulesPath)) {
+      symlinkSync(
+        realpathSync(nodeModulesPath),
+        join(tmp, 'node_modules'),
+        process.platform === 'win32' ? 'junction' : 'dir'
+      );
+    }
+    execFileSync(process.execPath, ['scripts/check-character-decoupling.mjs'], { cwd: tmp, stdio: 'pipe' });
+    const testFiles = paths.filter((p) => /^tests\/.+\.test\.mjs$/.test(p)).sort();
+    assert.ok(testFiles.length > 0, 'extracted ZIP must ship runnable tests');
+    execFileSync(process.execPath, ['--test', '--test-concurrency=2', ...testFiles], { cwd: tmp, stdio: 'pipe' });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

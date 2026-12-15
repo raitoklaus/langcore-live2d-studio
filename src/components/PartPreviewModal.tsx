@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Live2DPartMeta } from '../types/live2d';
 import { useI18n } from '../i18n/translations';
+import { resolvePartDownloadHref } from '../utils/optimizedPartSrc';
 
 interface PartPreviewModalProps {
   parts: Live2DPartMeta[];
@@ -352,7 +353,7 @@ export const PartPreviewModal: React.FC<PartPreviewModalProps> = React.memo(({
             </button>
 
             <a
-              href={part.src}
+              href={resolvePartDownloadHref(part.src)}
               download={`${part.id}.png`}
               className="md3-interactive h-8 px-3 rounded-full text-[11.5px] font-semibold flex items-center gap-1"
               style={{

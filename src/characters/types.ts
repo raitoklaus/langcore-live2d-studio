@@ -1,5 +1,5 @@
 import type { Creator } from './creator';
-import type { Live2DPartMeta, ParamValues } from '../types/live2d';
+import type { ExpressionPreset, Live2DPartMeta } from '../types/live2d';
 import type { RigHead9AxisConfig } from '../engine/head9Axis';
 
 declare const CHARACTER_ID_BRAND: unique symbol;
@@ -72,21 +72,33 @@ export interface CharacterPropSpec {
     readonly en: string;
   };
   readonly keywords: string;
+  /** Optional part IDs hidden while this prop is equipped (e.g. swap a holding hand cleanly). */
+  readonly hidesParts?: readonly string[];
 }
 
-export interface CharacterExpressionSpec {
-  readonly id: string;
-  readonly accent: string;
-  readonly label: Partial<Record<PackLocale, string>> & {
+export interface CharacterExpressionSpec extends ExpressionPreset {
+  readonly partVisibility?: Record<string, boolean>;
+  readonly keywords?: string;
+  readonly label?: Partial<Record<PackLocale, string>> & {
     readonly 'zh-CN': string;
     readonly en: string;
   };
-  readonly description?: string;
-  readonly params: Partial<ParamValues>;
   /** Overlay part IDs (e.g. `fx_blush`, `fx_shock`) activated while this expression is selected. */
   readonly fxParts?: readonly string[];
   /** Optional overlay part ID that can be toggled independently while this expression is active. */
   readonly toggleFxPart?: string;
+}
+
+export interface CharacterTransformSpec {
+  readonly target: string;
+  readonly icon: string;
+  readonly label: Partial<Record<PackLocale, string>> & {
+    readonly 'zh-CN': string;
+    readonly en: string;
+  };
+  readonly keywords: string;
+  readonly accent?: string;
+  readonly flashColor?: string;
 }
 
 export interface CharacterPoseSpec {
@@ -133,6 +145,7 @@ export interface CharacterPack {
   readonly avatar: CharacterAvatarConfig;
   readonly render: CharacterRenderConfig;
   readonly props: readonly CharacterPropSpec[];
+  readonly transform?: CharacterTransformSpec;
   readonly expressions?: readonly CharacterExpressionSpec[];
   readonly poses?: readonly CharacterPoseSpec[];
   readonly license: string;
@@ -146,7 +159,7 @@ export interface CharacterPack {
 /** Capabilities derived purely from a loaded rig's parts — never hardcoded per character. */
 export interface RigCapabilities {
   readonly ledGlow: boolean;
-  readonly whaleTail: boolean;
+  readonly tail: boolean;
   readonly headFins: boolean;
   readonly catEars: boolean;
   readonly starryEyes: boolean;
@@ -195,6 +208,8 @@ export interface ParsedRigManifest {
   readonly eyeLCenter: readonly [number, number];
   readonly eyeRCenter: readonly [number, number];
   readonly mouthCenter: readonly [number, number];
+  /** 原画唇线在画布上的顺时针角度。启用后，口型和眼睑沿角色自身的坐标轴开合。 */
+  readonly expressionAxes?: { readonly openMouth: number; readonly closedMouth: number };
   readonly parts: Live2DPartMeta[];
   readonly bust: RigBustConfig | null;
   readonly head9Axis: RigHead9AxisConfig | null;

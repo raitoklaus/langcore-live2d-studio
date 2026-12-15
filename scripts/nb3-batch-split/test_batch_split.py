@@ -35,6 +35,18 @@ def _png_b64(size=(16, 16), color=(255, 255, 255, 255)):
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def _fg_png(size=(16, 16), color=(255, 255, 255, 255)):
+    im = batch_split.Image.new("RGBA", size, (0, 0, 0, 0))
+    im.putpixel((0, 0), color)
+    return im
+
+
+def _fg_png_b64(size=(16, 16), color=(255, 255, 255, 255)):
+    buf = io.BytesIO()
+    _fg_png(size=size, color=color).save(buf, "PNG")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 class FakeResponse:
     def __init__(self, payload_dict):
         self._buf = io.BytesIO(json.dumps(payload_dict).encode("utf-8"))
@@ -154,6 +166,13 @@ class CollectAndCliTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("--workers", proc.stdout)
 
+    def test_pass_label_extracts_tag_from_sha256_dir_and_preserves_direct_tag(self):
+        sha = "a" * 64
+        self.assertEqual(batch_split._pass_label(pathlib.Path("out/hero/raw/p1_body") / sha), "p1_body")
+        self.assertEqual(batch_split._pass_label(pathlib.Path("/tmp/test/p2_face")), "p2_face")
+        self.assertEqual(batch_split._pass_label(pathlib.Path("/") / sha), sha)
+        self.assertEqual(batch_split._pass_label(pathlib.Path(sha)), sha)
+
 
 @unittest.skipUnless(HAS_IMAGING, "Pillow and NumPy are required for imaging tests")
 class ApiCacheAndEdgeCaseTests(unittest.TestCase):
@@ -162,7 +181,7 @@ class ApiCacheAndEdgeCaseTests(unittest.TestCase):
             raw_dir = pathlib.Path(td) / "p1_body"
             src = batch_split.Image.new("RGB", (8, 8), (120, 130, 140))
             sem = threading.Semaphore(1)
-            ok_resp = FakeResponse({"outputs": [{"type": "image", "data": _png_b64()}, {"type": "image", "data": _png_b64()}]})
+            ok_resp = FakeResponse({"outputs": [{"type": "image", "data": _png_b64()}, {"type": "image", "data": _fg_png_b64()}]})
             calls = []
 
             def fake_urlopen(req, timeout=1200):
@@ -208,7 +227,7 @@ class ApiCacheAndEdgeCaseTests(unittest.TestCase):
             good_resp = FakeResponse({
                 "outputs": [
                     {"type": "image", "data": _png_b64(color=(10, 20, 30, 255))},
-                    {"type": "image", "data": _png_b64(color=(40, 50, 60, 255))},
+                    {"type": "image", "data": _fg_png_b64(color=(40, 50, 60, 255))},
                 ]
             })
             resps = [bad_resp, good_resp]
@@ -269,8 +288,8 @@ class ApiCacheAndEdgeCaseTests(unittest.TestCase):
             raw_dir.mkdir(parents=True)
             (raw_dir / "layer_tmp.png").write_bytes(b"stray non-numeric")
             batch_split.Image.new("RGBA", (8, 8), (1, 2, 3, 255)).save(raw_dir / "layer_0.png")
-            batch_split.Image.new("RGBA", (8, 8), (4, 5, 6, 255)).save(raw_dir / "layer_1.png")
-            batch_split.Image.new("RGBA", (8, 8), (7, 8, 9, 255)).save(raw_dir / "layer_2.png")
+            _fg_png((8, 8), (4, 5, 6, 255)).save(raw_dir / "layer_1.png")
+            _fg_png((8, 8), (7, 8, 9, 255)).save(raw_dir / "layer_2.png")
 
             src = batch_split.Image.new("RGB", (8, 8), (0, 0, 0))
             sem = threading.Semaphore(1)
@@ -283,7 +302,7 @@ class ApiCacheAndEdgeCaseTests(unittest.TestCase):
             (raw_dir / "layer_1.png").write_bytes(b"truncated")
             ok_resp = FakeResponse({
                 "usage": None,
-                "outputs": [{"type": "image", "data": _png_b64()}, {"type": "image", "data": _png_b64()}],
+                "outputs": [{"type": "image", "data": _png_b64()}, {"type": "image", "data": _fg_png_b64()}],
             })
 
             def check_purged_then_respond(req, timeout=1200):
@@ -308,6 +327,228 @@ class ApiCacheAndEdgeCaseTests(unittest.TestCase):
                  mock.patch.object(batch_split.time, "sleep"):
                 layers = batch_split.call_api(src, "prompt", "1:1", raw_dir, 1, "test", sem, "fake-key")
             self.assertEqual(len(layers), 1)
+
+    def test_split_pass_retries_opaque_foreground_without_poisoning_cache(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw_root = pathlib.Path(td) / "raw"
+            src = batch_split.Image.new("RGB", (8, 8), (10, 20, 30))
+            sem = threading.Semaphore(1)
+            opaque_resp = FakeResponse({
+                "outputs": [
+                    {"type": "image", "data": _png_b64(color=(10, 20, 30, 255))},
+                    {"type": "image", "data": _png_b64(color=(200, 100, 50, 255))},
+                ]
+            })
+            valid_resp = FakeResponse({
+                "outputs": [
+                    {"type": "image", "data": _png_b64(color=(10, 20, 30, 255))},
+                    {"type": "image", "data": _fg_png_b64(color=(40, 50, 60, 255))},
+                ]
+            })
+            resps = [opaque_resp, valid_resp]
+            sleep_checks = []
+
+            def fake_sleep(seconds):
+                acquired = sem.acquire(blocking=False)
+                if acquired:
+                    sem.release()
+                sleep_checks.append((seconds, acquired))
+
+            def fake_urlopen(req, timeout=1200):
+                if len(resps) == 1:
+                    # Attempt 1's opaque foreground must never have been committed to cache
+                    self.assertEqual(list(raw_root.rglob("layer_*.png")), [])
+                return resps.pop(0)
+
+            with mock.patch.object(batch_split.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                 mock.patch.object(batch_split.time, "sleep", side_effect=fake_sleep):
+                layers = batch_split.split_pass(src, "p2_face", "1:1", raw_root, 2, "hero", sem, "fake-key")
+
+            self.assertEqual(len(layers), 2)
+            self.assertEqual(sleep_checks, [(20, True)])
+            self.assertEqual(layers[1].getpixel((0, 0)), (40, 50, 60, 255))
+            self.assertEqual(layers[1].getchannel("A").getextrema()[0], 0)
+
+            # Subsequent call must hit the validated cache without touching the network
+            with mock.patch.object(batch_split.urllib.request, "urlopen", side_effect=AssertionError("should use cache")):
+                cached = batch_split.split_pass(src, "p2_face", "1:1", raw_root, 2, "hero", sem, "fake-key")
+            self.assertEqual(cached[1].getpixel((0, 0)), (40, 50, 60, 255))
+
+    def test_split_pass_leaves_no_cache_when_all_attempts_return_opaque_foreground(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw_root = pathlib.Path(td) / "raw"
+            src = batch_split.Image.new("RGB", (8, 8), (10, 20, 30))
+            sem = threading.Semaphore(1)
+            sleeps = []
+
+            def fake_urlopen(req, timeout=1200):
+                return FakeResponse({
+                    "outputs": [
+                        {"type": "image", "data": _png_b64()},
+                        {"type": "image", "data": _png_b64(color=(255, 0, 0, 255))},
+                    ]
+                })
+
+            with mock.patch.object(batch_split.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                 mock.patch.object(batch_split.time, "sleep", side_effect=sleeps.append):
+                with self.assertRaises(RuntimeError) as ctx:
+                    batch_split.split_pass(src, "p1_body", "1:1", raw_root, 2, "hero", sem, "fake-key")
+
+            self.assertIn("p1_body gave up", str(ctx.exception))
+            self.assertEqual(sleeps, [20, 40, 60, 80])
+            self.assertEqual(list(raw_root.rglob("layer_*.png")), [])
+
+    def test_split_pass_heals_already_poisoned_opaque_foreground_cache(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw_root = pathlib.Path(td) / "raw"
+            src = batch_split.Image.new("RGB", (8, 8), (10, 20, 30))
+            encoded = io.BytesIO()
+            src.save(encoded, "PNG")
+            folder = batch_split.request_dir(raw_root / "p3_hair", encoded.getvalue(), batch_split.PROMPTS["p3_hair"], "1:1", 2)
+            folder.mkdir(parents=True)
+            batch_split.Image.new("RGBA", (8, 8), (1, 2, 3, 255)).save(folder / "layer_0.png")
+            batch_split.Image.new("RGBA", (8, 8), (9, 9, 9, 255)).save(folder / "layer_1.png")
+
+            sem = threading.Semaphore(1)
+
+            def check_purged_then_respond(req, timeout=1200):
+                self.assertFalse((folder / "layer_0.png").exists())
+                self.assertFalse((folder / "layer_1.png").exists())
+                return FakeResponse({
+                    "outputs": [
+                        {"type": "image", "data": _png_b64(color=(1, 2, 3, 255))},
+                        {"type": "image", "data": _fg_png_b64(color=(8, 9, 10, 255))},
+                    ]
+                })
+
+            with mock.patch.object(batch_split.urllib.request, "urlopen", side_effect=check_purged_then_respond):
+                healed = batch_split.split_pass(src, "p3_hair", "1:1", raw_root, 2, "hero", sem, "fake-key")
+
+            self.assertEqual(healed[1].getpixel((0, 0)), (8, 9, 10, 255))
+            self.assertEqual(healed[1].getchannel("A").getextrema()[0], 0)
+
+    def test_split_pass_offline_invalid_cache_preserves_files_and_reports_reason(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw_root = pathlib.Path(td) / "raw"
+            src = batch_split.Image.new("RGB", (8, 8), (10, 20, 30))
+            encoded = io.BytesIO()
+            src.save(encoded, "PNG")
+            folder = batch_split.request_dir(raw_root / "p3_hair", encoded.getvalue(), batch_split.PROMPTS["p3_hair"], "1:1", 2)
+            folder.mkdir(parents=True)
+            batch_split.Image.new("RGBA", (8, 8), (1, 2, 3, 255)).save(folder / "layer_0.png")
+            # RGB PNG foreground (no alpha channel at all)
+            batch_split.Image.new("RGB", (8, 8), (9, 9, 9)).save(folder / "layer_1.png")
+
+            sem = threading.Semaphore(1)
+            logs = []
+            with mock.patch.object(batch_split, "log", side_effect=lambda name, msg: logs.append(msg)):
+                with self.assertRaises(RuntimeError) as ctx:
+                    batch_split.split_pass(src, "p3_hair", "1:1", raw_root, 2, "hero", sem, None)
+
+            self.assertIn("p3_hair: cached layer invalid", str(ctx.exception))
+            self.assertIn("GEMINI_API_KEY", str(ctx.exception))
+            self.assertEqual(logs, [])
+            self.assertTrue((folder / "layer_0.png").is_file())
+            self.assertTrue((folder / "layer_1.png").is_file())
+
+    def test_call_api_rejects_rgb_foreground_payload_and_retries(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw_dir = pathlib.Path(td) / "p2_face" / ("c" * 64)
+            src = batch_split.Image.new("RGB", (8, 8), (10, 20, 30))
+            rgb_buf = io.BytesIO()
+            batch_split.Image.new("RGB", (8, 8), (50, 60, 70)).save(rgb_buf, "PNG")
+            rgb_b64 = base64.b64encode(rgb_buf.getvalue()).decode("ascii")
+            resps = [
+                FakeResponse({"outputs": [{"type": "image", "data": _png_b64()}, {"type": "image", "data": rgb_b64}]}),
+                FakeResponse({"outputs": [{"type": "image", "data": _png_b64()}, {"type": "image", "data": _fg_png_b64(color=(7, 8, 9, 255))}]}),
+            ]
+            sem = threading.Semaphore(1)
+            sleeps = []
+            with mock.patch.object(batch_split.urllib.request, "urlopen", side_effect=lambda *a, **k: resps.pop(0)), \
+                 mock.patch.object(batch_split.time, "sleep", side_effect=sleeps.append):
+                layers = batch_split.call_api(src, "prompt", "1:1", raw_dir, 2, "hero", sem, "fake-key")
+
+            self.assertEqual(sleeps, [20])
+            self.assertEqual(layers[1].getpixel((0, 0)), (7, 8, 9, 255))
+
+    def test_call_api_backs_off_on_layer_count_mismatch_and_skips_final_sleep(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw_dir = pathlib.Path(td) / "p4_eyes" / ("b" * 64)
+            src = batch_split.Image.new("RGB", (8, 8), (0, 0, 0))
+            sem = threading.Semaphore(1)
+            sleep_checks = []
+            logs = []
+
+            def fake_sleep(seconds):
+                acquired = sem.acquire(blocking=False)
+                if acquired:
+                    sem.release()
+                sleep_checks.append((seconds, acquired))
+
+            def fake_urlopen(req, timeout=1200):
+                return FakeResponse({"status": "completed", "outputs": [{"type": "image", "data": _png_b64()}]})
+
+            with mock.patch.object(batch_split.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                 mock.patch.object(batch_split.time, "sleep", side_effect=fake_sleep), \
+                 mock.patch.object(batch_split, "log", side_effect=lambda name, msg: logs.append(msg)):
+                with self.assertRaises(RuntimeError) as ctx:
+                    batch_split.call_api(src, "prompt", "1:1", raw_dir, 2, "hero", sem, "fake-key")
+
+            self.assertEqual(sleep_checks, [(20, True), (40, True), (60, True), (80, True)])
+            self.assertIn("p4_eyes gave up", str(ctx.exception))
+            self.assertEqual(len(logs), 5)
+            for idx, msg in enumerate(logs):
+                self.assertIn("p4_eyes", msg)
+                self.assertNotIn("b" * 64, msg)
+                if idx < 4:
+                    self.assertIn("retrying", msg)
+                else:
+                    self.assertIn("failed:", msg)
+                    self.assertNotIn("retrying", msg)
+
+    def test_split_pass_logs_pass_tag_instead_of_sha256_hash(self):
+        with tempfile.TemporaryDirectory() as td:
+            raw_root = pathlib.Path(td) / "raw"
+            src = batch_split.Image.new("RGB", (8, 8), (15, 25, 35))
+            encoded = io.BytesIO()
+            src.save(encoded, "PNG")
+            folder = batch_split.request_dir(raw_root / "p2_face", encoded.getvalue(), batch_split.PROMPTS["p2_face"], "1:1", 2)
+            sha_name = folder.name
+            # Seed a poisoned opaque cache so cache-invalid log is exercised too
+            folder.mkdir(parents=True)
+            batch_split.Image.new("RGBA", (8, 8), (1, 2, 3, 255)).save(folder / "layer_0.png")
+            batch_split.Image.new("RGBA", (8, 8), (4, 5, 6, 255)).save(folder / "layer_1.png")
+
+            sem = threading.Semaphore(1)
+            logs = []
+            calls = [0]
+
+            def fake_urlopen(req, timeout=1200):
+                calls[0] += 1
+                if calls[0] == 1:
+                    raise urllib.error.HTTPError(batch_split.URL, 503, "Unavailable", {}, io.BytesIO(b"busy"))
+                if calls[0] == 2:
+                    raise TimeoutError("transient timeout")
+                if calls[0] == 3:
+                    return FakeResponse(None)
+                if calls[0] == 4:
+                    return FakeResponse({"outputs": [{"type": "image", "data": _png_b64()}, {"type": "image", "data": _png_b64()}]})
+                return FakeResponse({
+                    "outputs": [
+                        {"type": "image", "data": _png_b64()},
+                        {"type": "image", "data": _fg_png_b64()},
+                    ]
+                })
+
+            with mock.patch.object(batch_split.urllib.request, "urlopen", side_effect=fake_urlopen), \
+                 mock.patch.object(batch_split.time, "sleep"), \
+                 mock.patch.object(batch_split, "log", side_effect=lambda name, msg: logs.append(msg)):
+                batch_split.split_pass(src, "p2_face", "1:1", raw_root, 2, "hero", sem, "fake-key")
+
+            self.assertEqual(len(logs), 6)
+            for msg in logs:
+                self.assertIn("p2_face", msg)
+                self.assertNotIn(sha_name, msg)
 
     def test_main_rejects_same_input_and_output_dir_and_preserves_summary_on_empty_match(self):
         with tempfile.TemporaryDirectory() as td:

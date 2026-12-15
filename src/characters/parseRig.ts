@@ -1,7 +1,13 @@
 import type { Live2DPartMeta, PartRect } from '../types/live2d';
-import type { CharacterId, ParsedRigManifest, RigBustConfig, RigCapabilities } from './types';
+import type {
+  CharacterId,
+  ParsedRigManifest,
+  PropAttachAnchor,
+  RigBustConfig,
+  RigCapabilities,
+} from './types';
 import { normalizeManifestPartOpacity } from '../engine/eyeLayerOpacity.ts';
-import { isHead9AxisEligiblePart } from '../engine/partRole.ts';
+import { isHead9AxisEligiblePart, isTailPartId } from '../engine/partRole.ts';
 import {
   HEAD_9_AXIS_GROUP_IDS,
   HEAD_9_AXIS_POSE_KEYS,
@@ -50,6 +56,14 @@ function toCanvasPixels(pair: [number, number], width: number, height: number): 
 }
 
 const VALID_GROUPS = new Set<Live2DPartMeta['group']>(['hair', 'head', 'face', 'accessory', 'body']);
+const VALID_PART_ATTACH = new Set<PropAttachAnchor>([
+  'head',
+  'head_float',
+  'shoulder_L',
+  'shoulder_R',
+  'hand_L',
+  'hand_R',
+]);
 
 function fnv1aHash(str: string): string {
   let h = 0x811c9dc5;
@@ -489,23 +503,25 @@ export function deriveRigCapabilities(
   head9Axis: RigHead9AxisConfig | null = null
 ): RigCapabilities {
   let catEars = false;
-  let whaleTail = false;
+  let tail = false;
   let headFins = false;
   let starryEyes = false;
   let hasPartHead9Axis = false;
+  let hasGlowOverlay = false;
 
   for (const p of parts) {
     const id = p.id;
     if (id.startsWith('cat_ear')) catEars = true;
-    if (id.startsWith('whale_tail')) whaleTail = true;
+    if (isTailPartId(id)) tail = true;
     if (id.startsWith('head_fin')) headFins = true;
     if (id.endsWith('_starry')) starryEyes = true;
     if (p.angleOpacity || p.zShiftByAngleX) hasPartHead9Axis = true;
+    if (p.glowOverlay) hasGlowOverlay = true;
   }
 
   return {
-    ledGlow: catEars,
-    whaleTail,
+    ledGlow: catEars || hasGlowOverlay,
+    tail,
     headFins,
     catEars,
     starryEyes,
@@ -723,6 +739,17 @@ export function parseRigManifest(
   const mouthCenter: [number, number] =
     schema === 2 ? rawMouth : toCanvasPixels(rawMouth, canvasWidth, canvasHeight);
 
+  let expressionAxes: ParsedRigManifest['expressionAxes'];
+  if (raw.expressionAxes !== undefined) {
+    if (!isRecord(raw.expressionAxes)) throw new Error('Invalid expressionAxes in rig.json');
+    const openMouth = asNumber(raw.expressionAxes.openMouth, 'expressionAxes.openMouth');
+    const closedMouth = asNumber(raw.expressionAxes.closedMouth, 'expressionAxes.closedMouth');
+    if (Math.abs(openMouth) > 90 || Math.abs(closedMouth) > 90 || eyeLCenter[0] <= eyeRCenter[0]) {
+      throw new Error('Invalid expressionAxes angles or eye centers in rig.json');
+    }
+    expressionAxes = { openMouth, closedMouth };
+  }
+
   if (!Array.isArray(raw.parts) || raw.parts.length === 0) {
     throw new Error('rig.json must include a non-empty parts array');
   }
@@ -807,6 +834,39 @@ export function parseRigManifest(
     if (entry.zShiftByAngleX !== undefined) {
       meta.zShiftByAngleX = parsePartZShiftByAngleX(entry.zShiftByAngleX, `parts[${idx}].zShiftByAngleX`);
     }
+    if (entry.physicsScale !== undefined) {
+      const physicsScale = asNumber(entry.physicsScale, `parts[${idx}].physicsScale`);
+      if (physicsScale < 0 || physicsScale > 2) {
+        throw new Error(`Invalid physicsScale on part "${id}": expected number in [0, 2]`);
+      }
+      meta.physicsScale = physicsScale;
+    }
+    if (entry.attach !== undefined) {
+      if (typeof entry.attach !== 'string' || !VALID_PART_ATTACH.has(entry.attach as PropAttachAnchor)) {
+        throw new Error(`Invalid attach "${String(entry.attach)}" on part "${id}"`);
+      }
+      meta.attach = entry.attach as PropAttachAnchor;
+    }
+    if (entry.overBangs !== undefined) {
+      if (typeof entry.overBangs !== 'boolean') {
+        throw new Error(`Invalid overBangs on part "${id}": expected boolean`);
+      }
+      if (entry.overBangs === false) {
+        meta.overBangs = false;
+      }
+    }
+    if (entry.glowOverlay !== undefined) {
+      if (typeof entry.glowOverlay !== 'boolean') {
+        throw new Error(`Invalid glowOverlay on part "${id}": expected boolean`);
+      }
+      if (entry.glowOverlay) {
+        meta.glowOverlay = true;
+      }
+    }
+    if (entry.glowPhase !== undefined) {
+      const glowPhase = asNumber(entry.glowPhase, `parts[${idx}].glowPhase`);
+      meta.glowPhase = glowPhase;
+    }
     return meta;
   });
 
@@ -855,12 +915,14 @@ export function parseRigManifest(
     neckPivot.join(','),
     hipPivot ? hipPivot.join(',') : 'nohip',
     floorY !== undefined ? floorY.toFixed(1) : 'nofloor',
+    ...(expressionAxes ? [eyeLCenter.join(','), eyeRCenter.join(','), mouthCenter.join(','),
+      String(expressionAxes.openMouth), String(expressionAxes.closedMouth)] : []),
     bust ? `${bust.left.join(',')}|${bust.right.join(',')}|${bust.radius.join(',')}|${bust.amount}` : 'nobust',
     fingerprintHead9Axis(head9Axis),
     parts
       .map(
         (p) =>
-          `${p.id}:${p.group}:${p.zIndex}:${p.bounds.x},${p.bounds.y},${p.bounds.w},${p.bounds.h}:${p.pivot[0].toFixed(1)},${p.pivot[1].toFixed(1)}:${p.meshCols}x${p.meshRows}:${p.src}:${p.clipBy ?? ''}${p.grip ? `:${p.grip.part}@${p.grip.at.join(',')}` : ''}${p.angleOpacity ? `:ao(${fingerprintPartAngleOpacity(p.angleOpacity)})` : ''}${p.zShiftByAngleX ? `:zs(${p.zShiftByAngleX.neg},${p.zShiftByAngleX.pos},${p.zShiftByAngleX.threshold})` : ''}`
+          `${p.id}:${p.group}:${p.zIndex}:${p.bounds.x},${p.bounds.y},${p.bounds.w},${p.bounds.h}:${p.pivot[0].toFixed(1)},${p.pivot[1].toFixed(1)}:${p.meshCols}x${p.meshRows}:${p.src}:${p.clipBy ?? ''}${p.grip ? `:${p.grip.part}@${p.grip.at.join(',')}` : ''}${p.angleOpacity ? `:ao(${fingerprintPartAngleOpacity(p.angleOpacity)})` : ''}${p.zShiftByAngleX ? `:zs(${p.zShiftByAngleX.neg},${p.zShiftByAngleX.pos},${p.zShiftByAngleX.threshold})` : ''}${p.physicsScale !== undefined ? `:ps(${p.physicsScale})` : ''}${p.attach ? `:att(${p.attach})` : ''}${p.overBangs === false ? ':ob(0)' : ''}${p.glowOverlay ? ':go(1)' : ''}${p.glowPhase !== undefined ? `:gp(${p.glowPhase})` : ''}`
       )
       .join('|'),
   ].join('#');
@@ -898,6 +960,7 @@ export function parseRigManifest(
     eyeLCenter,
     eyeRCenter,
     mouthCenter,
+    ...(expressionAxes ? { expressionAxes } : {}),
     parts,
     bust,
     head9Axis,

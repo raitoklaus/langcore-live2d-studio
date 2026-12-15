@@ -22,6 +22,10 @@
     554.44,
     272.26
   ],
+  "expressionAxes": {
+    "openMouth": -11,
+    "closedMouth": -11
+  },
   "bust": false,
   "canvasWidth": 1152,
   "canvasHeight": 1536,

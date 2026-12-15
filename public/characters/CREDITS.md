@@ -8,6 +8,7 @@ Capsule characters may be used for non-commercial promotion with credit. Commerc
 
 | Character | Contributor / credit | Submission | Source |
 | --- | --- | --- | --- |
+| [XiaoXiao · 宵宵](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=xiaoxiao) | xuep-137 | [#271](https://github.com/Misakago/langcore-live2d-studio/issues/271) | [#317](https://github.com/Misakago/langcore-live2d-studio/pull/317) · [License](xiaoxiao/LICENSE.md) |
 | [Idunn](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=idunn) | 3106852682-stack | [#123](https://github.com/Misakago/langcore-live2d-studio/issues/123) | [a20052f5](https://github.com/3106852682-stack/idunn-live2d-pack/tree/a20052f5a671bc0a82543f3fd1b4012fb17c9cae) |
 | [Pandaman](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=xiongmaoren) | yihango | [#124](https://github.com/Misakago/langcore-live2d-studio/issues/124) | [031917ce](https://github.com/yihango/langcore-live2d-studio/tree/031917ce7b2c02c4712224cb3e900a11e0bddd51) |
 | [Nukoruku](https://langcore-live2d-studio.togetherconsider.workers.dev/?char=nukoruku) | Nukoruk7 | [#133](https://github.com/Misakago/langcore-live2d-studio/issues/133) | [059ada1f](https://github.com/Nukoruk7/langcore-live2d-studio/tree/059ada1f14e242ab541d75a401b2dcf9b3a516eb) |

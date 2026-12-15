@@ -8,7 +8,7 @@ Use this guide to recover a failed split, clean up layers and prepare a characte
 
 ## 1. Nano Banana 3 returns `503` / Antigravity image quota exceeded?
 
-Generate the 2K or 4K part sheets in **Google AI Studio** or **Google Flow**. Save them to your working folder, then resume extraction, alignment and rigging in Antigravity or Codex. You can also use an image tool that produces transparent layers. See the local Qwen + Astra setup in [Workshop entry 3](https://github.com/Misakago/langcore-live2d-studio/discussions/49).
+Generate the 2K or 4K part sheets in **Google AI Studio** or **Google Flow**. Save them to your working folder, then resume extraction, alignment and rigging in Antigravity or Codex. You can also use an image tool that produces transparent layers. See the local Qwen + Astra setup in [Workshop entry 3](https://github.com/Misakago/langcore-live2d-studio/discussions).
 
 ### No image tool or API key?
 
@@ -22,11 +22,11 @@ Use native RGBA transparent PNGs when available. Green-screen keying can erase g
 
 ## 3. Leftover dark lines in the eyes, or chopped blocks on sleeve or hair edges?
 
-Look at the boundary between the sclera and lashes on overlapping sheets. Open the affected layer in `public/characters/<your_pack>/parts/` (for example `eye_L_sclera.png` or `face_base.png`). Remove stray marks or repair the edge, keep the canvas size and save. Refresh the browser to check the result.
+Look at the boundary between the sclera and lashes on overlapping sheets. Open the affected layer in `public/characters/<your_pack>/parts/` (for example `eye_L_sclera.png` or `face_base.png`). Remove stray marks or repair the edge, keep the canvas size and save. Refresh the browser to check the result. For inspecting the six mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
 
-## 4. Can I take paid commissions with my own character?
+## 4. Which terms apply to my original character?
 
-If the artwork, layered PNGs and rig data are all original and you own the rights, you can price these files yourself, set your own license and use them in monetized streams. Putting your work in the local `public/characters/<id>/` directory does not automatically apply the official capsule terms. When you deliver a whole ZIP, a player or a modified service, check the included files against the [deliverable types and source notes](./ASSETS_LICENSE.md#original-characters).
+If the artwork, layered PNGs and rig data are all original and you own the rights, you can set the license for those files. Putting your work in the local `public/characters/<id>/` directory does not automatically apply the official capsule terms. When you deliver a whole ZIP, a player or a modified service, check the included files against the [deliverable types and source notes](./ASSETS_LICENSE.md#original-characters).
 
 ## 5. How do I submit a character for the top bar?
 
@@ -44,7 +44,6 @@ If the artwork, layered PNGs and rig data are all original and you own the right
 
 ## Help and submissions
 
-- 💬 QQ group · [langcore-live2d-studio community](https://qm.qq.com/q/y1q9qcWsQa) (`1137322972`)
 - 🌐 [Discord](https://discord.gg/8xuhXXWG8)
 - 🛠️ Splitting Q&A · [Discussions #15](https://github.com/Misakago/langcore-live2d-studio/discussions/15)
-- 🎨 Workshop submissions · [Discussions #49](https://github.com/Misakago/langcore-live2d-studio/discussions/49)
+- 🎨 Workshop submissions · [Discussions #49](https://github.com/Misakago/langcore-live2d-studio/discussions)

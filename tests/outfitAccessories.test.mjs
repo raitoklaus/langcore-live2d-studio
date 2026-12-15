@@ -5,6 +5,7 @@ import {
   countWornOutfitAccessories,
   resolveOutfitAccessoryIds,
 } from '../src/characters/outfitAccessories.ts';
+import { PartRole, classifyPartRole, isTailPartId } from '../src/engine/partRole.ts';
 
 function part(id, group, y, h, visible = true) {
   return { id, group, visible, bounds: { x: 0, y, w: 100, h } };
@@ -39,7 +40,12 @@ test('resolveOutfitAccessoryIds skips props, hidden layers and anatomy features'
   const rig = {
     neckPivot: [400, 400],
     parts: [
+      part('tail', 'accessory', 840, 290),
+      part('tail_base', 'accessory', 840, 290),
+      part('tail_glow', 'accessory', 840, 290),
       part('whale_tail', 'accessory', 840, 290),
+      part('whale_tail_base', 'accessory', 840, 290),
+      part('whale_tail_glow', 'accessory', 840, 290),
       part('cat_ear_L', 'accessory', 500, 100),
       part('head_fin_R', 'accessory', 500, 100),
       part('prop_rice_bowl', 'accessory', 570, 190, false),
@@ -49,6 +55,17 @@ test('resolveOutfitAccessoryIds skips props, hidden layers and anatomy features'
     ],
   };
   assert.deepEqual(resolveOutfitAccessoryIds(rig, ['held_fan']), ['ribbon_R']);
+});
+
+test('isTailPartId and classifyPartRole accept canonical tail* and legacy whale_tail* without hijacking non-tail parts', () => {
+  for (const id of ['tail', 'tail_base', 'tail_glow', 'whale_tail', 'whale_tail_base', 'whale_tail_glow']) {
+    assert.equal(isTailPartId(id), true, `${id} should be recognized as tail`);
+    assert.equal(classifyPartRole({ id, group: 'body' }).role, PartRole.TAIL);
+  }
+  for (const id of ['jacket_back_tail', 'ribbon_tail', 'cat_tail', 'twintail_L', 'twintail_R', 'body_tail']) {
+    assert.equal(isTailPartId(id), false, `${id} must not be hijacked as PartRole.TAIL`);
+    assert.notEqual(classifyPartRole({ id, group: 'body' }).role, PartRole.TAIL);
+  }
 });
 
 test('resolveOutfitAccessoryIds on the bundled rigs', () => {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createServer } from 'vite';
-import { buildKitPrompt, CUBISM_EXPORT_COPY } from '../src/export/cubismPrompt.ts';
+import { CUBISM_EXPORT_COPY } from '../src/export/cubismPrompt.ts';
+import { buildKitPrompt } from '../src/export/cubismRiggingPrompt.ts';
 
 // Exercise the same raw imports and glob mapping used by the lazy export chunk.
 test('VTube Studio exports retain helper sources, notices and the full code license', async (t) => {

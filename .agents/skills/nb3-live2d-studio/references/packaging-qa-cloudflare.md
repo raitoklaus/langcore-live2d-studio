@@ -20,11 +20,10 @@ const browser = await chromium.launch({
 
 ### Headless QA Setup Notes (Current Studio)
 1. **Target character URL**: Open `/?char=<id>` for built-in packs (or `/?pkg=<owner>/<repo>` for decentralized GitHub packages).
-2. **Suppress first-visit modals**: Pre-populate `localStorage` via `context.addInitScript` before `page.goto()` so onboarding dialogs (`music-prompt-title`, `qq-support-title`, `studio-tour-title`) do not intercept Playwright clicks:
+2. **Suppress first-visit modals**: Pre-populate `localStorage` via `context.addInitScript` before `page.goto()` so onboarding dialogs (`music-prompt-title`, `studio-tour-title`) do not intercept Playwright clicks:
    ```js
    localStorage.setItem('live2d-studio-tour-done', '1');
    localStorage.setItem('live2d-studio-bgm-consent', 'off');
-   localStorage.setItem('live2d-studio-qq-support-seen', '1');
    ```
 3. **Optional runtime API routes on static `dist/`**: When serving `dist/` from a bare static HTTP server (without Cloudflare Worker / Vite dev bridge), stub `/api/presence` (`200 {"online":1}`) and `/api/iphone/status` + `/api/iphone/stream` (or exclude those optional endpoints from the static asset failure check) so business-asset errors (`status >= 400`) remain strictly `0`.
 

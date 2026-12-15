@@ -51,7 +51,7 @@ Keep a single checkout and build. These are responsibility boundaries within the
 | Renderer and tracking | [Parameter definitions](../src/types/live2d.ts) and [parsed rigs](../src/characters/parseRig.ts) feed [WebGL2](../src/engine/webglRenderer.ts) and [physics](../src/engine/physics.ts). [Face tracking](../src/engine/faceTracker.ts) and [cast](../src/stage/cast.ts) supply motion. Keep UI, files and character-specific choices out of the deformation math. | `node --test tests/eyeGazeConfig.test.mjs tests/physicsGravity.test.mjs tests/remoteCharacterRig.test.mjs`. Compare neutral and ±30° poses on two rigs. |
 | Character packs and offline tools | [Registry](../src/characters/registry.ts) reads pack metadata. [Rigkit](../scripts/rigkit/index.mjs) writes independent assets. [Batch split](../scripts/nb3-batch-split/README.en.md) prepares layers outside the Studio runtime. Keep its Python dependencies outside the Studio bundle. | `node --test tests/rigkit.test.mjs tests/batchSplit.test.mjs`, `npm run check:packs`. Switch to the pack and back on desktop and mobile. |
 | Exports and cards | [Cubism export](../src/export/cubismExport.ts), [Holo Card](../src/engine/holoCardExport.ts) and [SAR](../src/sarCard/SarCardStage.tsx) own their respective output formats. | `node --test tests/poseChecks.test.mjs tests/holoCard.test.mjs tests/sarCard*.test.mjs`. Open a real export and verify cancel and retry. |
-| Community Workshop | [pieces.json](../src/workshop/pieces.json) drives [Studio](../src/components/WorkshopShelf.tsx) and all four README grids. Keep its order aligned with [discussion #49](https://github.com/Misakago/langcore-live2d-studio/discussions/49). | `npm run workshop:sync`, then `node --test tests/workshop*.test.mjs`. Check the author, source and cover. |
+| Community Workshop | [pieces.json](../src/workshop/pieces.json) drives [Studio](../src/components/WorkshopShelf.tsx) and all four README grids. Keep its order aligned with [discussion #49](https://github.com/Misakago/langcore-live2d-studio/discussions). | `npm run workshop:sync`, then `node --test tests/workshop*.test.mjs`. Check the author, source and cover. |
 
 For example, a head-direction button that sets existing X/Y parameters belongs in Studio. Send both values in one undo step. Change the engine only when a parameter's meaning or deformation changes. Before submitting, run `npm run check:packs`, `npm test` and `npm run build` from the root.
 
@@ -69,6 +69,7 @@ Review binary sizes with `git diff --cached --stat` before committing. Explain a
 ## 4. Review bar
 
 - Keep the WebGL2 engine **zero Cubism SDK**.
+- Keep `src/engine/` character-agnostic: put character behavior in `rig.json` and canonical roles from `src/engine/partRole.ts`, and follow the [new character compatibility checklist](../docs/CHARACTER_COMPATIBILITY_CHECKLIST.en.md).
 - Match existing i18n keys if you add UI copy (zh-CN / zh-TW / en / ja / ko).
 - One concern per PR.
 
@@ -78,7 +79,7 @@ Filter issues by [`good first issue`](https://github.com/Misakago/langcore-live2
 
 ## 中文
 
-中文速查：界面控件在 Studio 层处理，参数含义或变形逻辑变化才涉及引擎。离线拆件工具与网页运行时分开。新演示视频优先链接到发布附件或原帖，仓库保留小封面。角色运行素材、MediaPipe 模型与 WASM 保留在普通 Git 中。
+中文速查：界面控件在 Studio 层处理，参数含义或变形逻辑变化才涉及引擎。离线拆件工具与网页运行时分开。新演示视频优先链接到发布附件或原帖，仓库保留小封面。角色运行素材、MediaPipe 模型与 WASM 保留在普通 Git 中。引擎层（`src/engine/`）保持角色无关，角色行为写入 `rig.json` 与标准部位角色；新增角色包请对照 [新角色兼容适配清单](../docs/CHARACTER_COMPATIBILITY_CHECKLIST.md)。
 
 ## 한국어
 

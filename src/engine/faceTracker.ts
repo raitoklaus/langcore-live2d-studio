@@ -22,10 +22,79 @@ interface CalibrationOffsets {
 const WASM_LOCAL = './mediapipe/wasm';
 const MODEL_LOCAL = './mediapipe/face_landmarker.task';
 const DEFAULT_WEBCAM_DEPTH_Z = -40;
+export const AUDIO_LIPSYNC_RESUME_TIMEOUT_MS = 1_500;
+export const AUDIO_LIPSYNC_RESUME_RETRY_COOLDOWN_MS = 1_000;
 
 function clamp(v: number, lo: number, hi: number): number {
+  if (!Number.isFinite(v)) return lo <= 0 && hi >= 0 ? 0 : lo;
   const clamped = Math.max(lo, Math.min(hi, v));
   return clamped === 0 ? 0 : clamped;
+}
+
+function createIdleTelemetry(active: boolean, fps: number): TrackingTelemetry {
+  return {
+    active,
+    fps,
+    faceDetected: false,
+    confidence: 0,
+    headYaw: 0,
+    headPitch: 0,
+    headRoll: 0,
+    jawOpen: 0,
+    eyeBlinkL: 0,
+    eyeBlinkR: 0,
+  };
+}
+
+/**
+ * Checks whether an HTMLVideoElement has decoded a non-empty frame that can be
+ * safely passed to MediaPipe `detectForVideo()`.
+ */
+export function isVideoFrameReady(
+  video: Pick<HTMLVideoElement, 'readyState' | 'videoWidth' | 'videoHeight'> | null | undefined
+): boolean {
+  if (!video || video.readyState < 2) return false;
+  return (
+    Number.isFinite(video.videoWidth) &&
+    Number.isFinite(video.videoHeight) &&
+    video.videoWidth > 0 &&
+    video.videoHeight > 0
+  );
+}
+
+/**
+ * Computes a strictly increasing non-negative integer millisecond timestamp for
+ * MediaPipe VIDEO-mode `detectForVideo()`, protecting against coarse clocks
+ * (Firefox/Safari 1-2ms quantization) and reused landmarker instances across restarts.
+ */
+export function computeMonotonicVideoTimestampMs(nowMs: number, lastTimestampMs: number): number {
+  const raw = Number.isFinite(nowMs) ? Math.floor(nowMs) : 0;
+  if (!Number.isFinite(lastTimestampMs) || lastTimestampMs < 0) {
+    return Math.max(0, raw);
+  }
+  return Math.max(raw, Math.floor(lastTimestampMs) + 1);
+}
+
+function isAudioContextRunning(ctx: AudioContext): boolean {
+  return ctx.state === 'running';
+}
+
+function safeResumeAudioContext(ctx: AudioContext): Promise<void> {
+  if (typeof ctx.resume !== 'function') return Promise.resolve();
+  try {
+    return Promise.resolve(ctx.resume()).catch(() => undefined);
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+function safeCloseAudioContext(ctx: AudioContext): void {
+  if (typeof ctx.close !== 'function') return;
+  try {
+    void Promise.resolve(ctx.close()).catch(() => undefined);
+  } catch {
+    // Ignore synchronous close errors on already-closed contexts
+  }
 }
 
 function applyDeadzone(delta: number, dz: number): number {
@@ -179,10 +248,12 @@ export class WebcamFaceTracker {
   private running = false;
   private sessionSeq = 0;
   private lastVideoTime = -1;
+  private lastDetectTimestampMs = -1;
   private lastStepMs = performance.now();
   private frameCounter = 0;
   private fpsTimestamp = performance.now();
   private currentFps = 0;
+  private lastTelemetry: TrackingTelemetry | null = null;
 
   private calibration: CalibrationOffsets = { yaw: 0, pitch: 0, roll: 0, mouthOpen: 0 };
   private lastRawPose: {
@@ -319,6 +390,7 @@ export class WebcamFaceTracker {
     this.running = false;
     this.lastVideoTime = -1;
     this.latestLandmarks = [];
+    this.lastTelemetry = null;
     this.filters.clear();
     this.smoothed = {};
     this.hasPoseSample = false;
@@ -357,39 +429,31 @@ export class WebcamFaceTracker {
     config: FaceTrackingConfig,
     options?: { petEyeCompensation?: boolean }
   ): { params: Partial<ParamValues> | null; telemetry: TrackingTelemetry } {
-    if (!this.running || !this.video || !this.landmarker || this.video.readyState < 2) {
+    if (!this.running || !this.video || !this.landmarker || !isVideoFrameReady(this.video)) {
+      this.lastVideoTime = -1;
+      this.latestLandmarks = [];
+      this.lastTelemetry = null;
+      this.smoothed = {};
       return {
         params: null,
-        telemetry: {
-          active: this.running,
-          fps: this.currentFps,
-          faceDetected: false,
-          confidence: 0,
-          headYaw: 0,
-          headPitch: 0,
-          headRoll: 0,
-          jawOpen: 0,
-          eyeBlinkL: 0,
-          eyeBlinkR: 0,
-        },
+        telemetry: createIdleTelemetry(this.running, this.running ? this.currentFps : 0),
       };
     }
 
     const now = performance.now();
     if (this.video.currentTime === this.lastVideoTime) {
+      if (this.latestLandmarks.length === 0 || !this.lastTelemetry) {
+        return {
+          params: null,
+          telemetry: createIdleTelemetry(true, this.currentFps),
+        };
+      }
       return {
         params: Object.keys(this.smoothed).length ? this.smoothed : null,
         telemetry: {
+          ...this.lastTelemetry,
           active: true,
           fps: this.currentFps,
-          faceDetected: this.latestLandmarks.length > 0,
-          confidence: this.latestLandmarks.length > 0 ? 0.96 : 0,
-          headYaw: this.smoothed.ParamAngleX ?? 0,
-          headPitch: this.smoothed.ParamAngleY ?? 0,
-          headRoll: this.smoothed.ParamAngleZ ?? 0,
-          jawOpen: this.smoothed.ParamMouthOpenY ?? 0,
-          eyeBlinkL: 1 - (this.smoothed.ParamEyeLOpen ?? 1),
-          eyeBlinkR: 1 - (this.smoothed.ParamEyeROpen ?? 1),
         },
       };
     }
@@ -397,6 +461,23 @@ export class WebcamFaceTracker {
     const dt = Math.min(Math.max((now - this.lastStepMs) / 1000, 0.004), 0.1);
     this.lastStepMs = now;
     this.lastVideoTime = this.video.currentTime;
+
+    const detectTimestampMs = computeMonotonicVideoTimestampMs(now, this.lastDetectTimestampMs);
+    this.lastDetectTimestampMs = detectTimestampMs;
+
+    let result: ReturnType<FaceLandmarker['detectForVideo']>;
+    try {
+      result = this.landmarker.detectForVideo(this.video, detectTimestampMs);
+    } catch {
+      this.latestLandmarks = [];
+      this.lastTelemetry = null;
+      this.smoothed = {};
+      return {
+        params: null,
+        telemetry: createIdleTelemetry(true, this.currentFps),
+      };
+    }
+
     this.frameCounter++;
     if (now - this.fpsTimestamp >= 1000) {
       this.currentFps = Math.round((this.frameCounter * 1000) / (now - this.fpsTimestamp));
@@ -404,25 +485,17 @@ export class WebcamFaceTracker {
       this.fpsTimestamp = now;
     }
 
-    const result = this.landmarker.detectForVideo(this.video, now);
-    const hasFace = result.faceLandmarks && result.faceLandmarks.length > 0;
+    const hasFace = Boolean(
+      Array.isArray(result?.faceLandmarks?.[0]) && result.faceLandmarks[0].length > 0
+    );
 
     if (!hasFace) {
       this.latestLandmarks = [];
+      this.lastTelemetry = null;
+      this.smoothed = {};
       return {
         params: null,
-        telemetry: {
-          active: true,
-          fps: this.currentFps,
-          faceDetected: false,
-          confidence: 0,
-          headYaw: 0,
-          headPitch: 0,
-          headRoll: 0,
-          jawOpen: 0,
-          eyeBlinkL: 0,
-          eyeBlinkR: 0,
-        },
+        telemetry: createIdleTelemetry(true, this.currentFps),
       };
     }
 
@@ -639,42 +712,191 @@ export class WebcamFaceTracker {
       this.smoothed[key] = f.filter(val, dt);
     }
 
+    const telemetry: TrackingTelemetry = {
+      active: true,
+      fps: this.currentFps,
+      faceDetected: true,
+      confidence: 0.97,
+      headYaw: yawDeg,
+      headPitch: pitchDeg,
+      headRoll: rollDeg,
+      jawOpen: mouthOpenY,
+      eyeBlinkL: clamp(blinkL, 0, 1),
+      eyeBlinkR: clamp(blinkR, 0, 1),
+    };
+    this.lastTelemetry = telemetry;
+
     return {
       params: this.smoothed,
-      telemetry: {
-        active: true,
-        fps: this.currentFps,
-        faceDetected: true,
-        confidence: 0.97,
-        headYaw: yawDeg,
-        headPitch: pitchDeg,
-        headRoll: rollDeg,
-        jawOpen: mouthOpenY,
-        eyeBlinkL: blinkL,
-        eyeBlinkR: blinkR,
-      },
+      telemetry: { ...telemetry },
     };
   }
 }
 
+export interface AudioLipSyncAnalyzerOptions {
+  audioContextCtor?: typeof AudioContext;
+  getUserMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>;
+  audioResumeTimeoutMs?: number;
+  resumeRetryCooldownMs?: number;
+}
+
 export class AudioLipSyncAnalyzer {
   private ctx: AudioContext | null = null;
+  private sourceNode: MediaStreamAudioSourceNode | null = null;
   private analyser: AnalyserNode | null = null;
   private stream: MediaStream | null = null;
   private data: Uint8Array<ArrayBuffer> | null = null;
   private smoothVol = 0;
   private sessionSeq = 0;
+  private resumeToken = 0;
+  private resumeInFlight = false;
+  private lastResumeAttemptMs = -Infinity;
+  private cancelResumeWait: (() => void) | null = null;
+  private removeGestureUnlock: (() => void) | null = null;
+  private readonly audioContextCtor?: typeof AudioContext;
+  private readonly getUserMediaImpl?: (constraints: MediaStreamConstraints) => Promise<MediaStream>;
+  private readonly audioResumeTimeoutMs: number;
+  private readonly resumeRetryCooldownMs: number;
+
+  constructor(options?: AudioLipSyncAnalyzerOptions) {
+    this.audioContextCtor = options?.audioContextCtor;
+    this.getUserMediaImpl = options?.getUserMedia;
+    this.audioResumeTimeoutMs =
+      options?.audioResumeTimeoutMs !== undefined &&
+      Number.isFinite(options.audioResumeTimeoutMs) &&
+      options.audioResumeTimeoutMs >= 0
+        ? options.audioResumeTimeoutMs
+        : AUDIO_LIPSYNC_RESUME_TIMEOUT_MS;
+    this.resumeRetryCooldownMs =
+      options?.resumeRetryCooldownMs !== undefined &&
+      Number.isFinite(options.resumeRetryCooldownMs) &&
+      options.resumeRetryCooldownMs >= 0
+        ? options.resumeRetryCooldownMs
+        : AUDIO_LIPSYNC_RESUME_RETRY_COOLDOWN_MS;
+  }
+
+  private resolveAudioContextCtor(): typeof AudioContext | null {
+    if (this.audioContextCtor) return this.audioContextCtor;
+    const host = (typeof window !== 'undefined' ? window : globalThis) as unknown as {
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+    };
+    return host.AudioContext ?? host.webkitAudioContext ?? null;
+  }
+
+  private triggerContextResume(ctx: AudioContext): Promise<void> {
+    const token = ++this.resumeToken;
+    this.resumeInFlight = true;
+    this.lastResumeAttemptMs = performance.now();
+    return safeResumeAudioContext(ctx).finally(() => {
+      if (this.ctx === ctx && this.resumeToken === token) {
+        this.resumeInFlight = false;
+      }
+      if (this.ctx === ctx && isAudioContextRunning(ctx)) {
+        this.detachGestureUnlock();
+      }
+    });
+  }
+
+  private detachGestureUnlock(): void {
+    if (this.removeGestureUnlock) {
+      this.removeGestureUnlock();
+      this.removeGestureUnlock = null;
+    }
+  }
+
+  private attachGestureUnlock(ctx: AudioContext, seq: number): void {
+    if (this.removeGestureUnlock || seq !== this.sessionSeq || this.ctx !== ctx) return;
+    if (ctx.state === 'closed' || isAudioContextRunning(ctx)) return;
+    const host = typeof window !== 'undefined' ? window : null;
+    if (
+      !host ||
+      typeof host.addEventListener !== 'function' ||
+      typeof host.removeEventListener !== 'function'
+    ) {
+      return;
+    }
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'touchend', 'keydown'];
+    const onGesture = (event?: Event) => {
+      if (event?.type === 'keydown' && (event as KeyboardEvent).repeat) return;
+      if (
+        seq !== this.sessionSeq ||
+        this.ctx !== ctx ||
+        ctx.state === 'closed' ||
+        isAudioContextRunning(ctx)
+      ) {
+        this.detachGestureUnlock();
+        return;
+      }
+      void this.triggerContextResume(ctx);
+    };
+    for (const event of events) {
+      host.addEventListener(event, onGesture, { capture: true, passive: true });
+    }
+    this.removeGestureUnlock = () => {
+      for (const event of events) {
+        host.removeEventListener(event, onGesture, { capture: true });
+      }
+    };
+  }
+
+  private waitForResume(promise: Promise<void>, seq: number): Promise<void> {
+    if (seq !== this.sessionSeq) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        globalThis.clearTimeout(timer);
+        if (this.cancelResumeWait === finish) {
+          this.cancelResumeWait = null;
+        }
+        resolve();
+      };
+      const timer = globalThis.setTimeout(finish, this.audioResumeTimeoutMs);
+      this.cancelResumeWait = finish;
+      void promise.finally(finish);
+    });
+  }
 
   public async start(onEnded?: () => void): Promise<void> {
     this.stop();
     const seq = ++this.sessionSeq;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    if (seq !== this.sessionSeq) {
-      stream.getTracks().forEach((t) => t.stop());
-      return;
+
+    const requestUserMedia =
+      this.getUserMediaImpl ??
+      (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia
+        ? (constraints: MediaStreamConstraints) => navigator.mediaDevices.getUserMedia(constraints)
+        : null);
+    if (!requestUserMedia) {
+      throw new Error('Microphone access is unavailable.');
     }
-    this.stream = stream;
+
+    const Ctor = this.resolveAudioContextCtor();
+    if (!Ctor) {
+      throw new Error('AudioContext is unavailable.');
+    }
+
+    // Create and pre-unlock the AudioContext synchronously inside the user-gesture
+    // stack before awaiting getUserMedia() so Safari/iOS does not leave it suspended.
+    const ctx = new Ctor();
+    this.ctx = ctx;
+
+    let initialResumeSettled = false;
+    let initialResumePromise: Promise<void> | null = null;
+    if (ctx.state !== 'running') {
+      initialResumePromise = this.triggerContextResume(ctx).finally(() => {
+        initialResumeSettled = true;
+      });
+    }
+
     try {
+      const stream = await requestUserMedia({ audio: true, video: false });
+      if (seq !== this.sessionSeq) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      this.stream = stream;
       for (const track of stream.getAudioTracks()) {
         track.addEventListener('ended', () => {
           if (seq !== this.sessionSeq) return;
@@ -682,14 +904,37 @@ export class AudioLipSyncAnalyzer {
           onEnded?.();
         }, { once: true });
       }
-      this.ctx = new AudioContext();
-      const src = this.ctx.createMediaStreamSource(this.stream);
-      this.analyser = this.ctx.createAnalyser();
+      const src = ctx.createMediaStreamSource(this.stream);
+      this.sourceNode = src;
+      this.analyser = ctx.createAnalyser();
       this.analyser.fftSize = 256;
       src.connect(this.analyser);
       this.data = new Uint8Array(new ArrayBuffer(this.analyser.frequencyBinCount));
+
+      if (ctx.state !== 'closed' && !isAudioContextRunning(ctx)) {
+        // Retry once after getUserMedia() granted microphone capture (even if the
+        // pre-permission resume parked outside a user gesture, e.g. Desktop Pet IPC),
+        // waiting within one bounded timeout window.
+        const postGumResume = this.triggerContextResume(ctx);
+        const resumeReady =
+          initialResumePromise && !initialResumeSettled
+            ? new Promise<void>((resolve) => {
+                void initialResumePromise.finally(() => {
+                  if (isAudioContextRunning(ctx)) resolve();
+                });
+                void postGumResume.finally(resolve);
+              })
+            : postGumResume;
+        await this.waitForResume(resumeReady, seq);
+        if (seq !== this.sessionSeq) return;
+        if (!isAudioContextRunning(ctx)) {
+          this.attachGestureUnlock(ctx, seq);
+        }
+      }
     } catch (err) {
-      this.stop();
+      if (seq === this.sessionSeq) {
+        this.stop();
+      }
       throw err;
     }
   }
@@ -700,21 +945,71 @@ export class AudioLipSyncAnalyzer {
 
   public stop(): void {
     this.sessionSeq++;
+    this.resumeToken++;
+    this.detachGestureUnlock();
+    if (this.cancelResumeWait) {
+      this.cancelResumeWait();
+      this.cancelResumeWait = null;
+    }
+    this.resumeInFlight = false;
+    this.lastResumeAttemptMs = -Infinity;
+    if (this.sourceNode) {
+      try {
+        this.sourceNode.disconnect();
+      } catch {
+        // Ignore disconnect errors on already-torn-down nodes
+      }
+      this.sourceNode = null;
+    }
+    if (this.analyser) {
+      try {
+        this.analyser.disconnect();
+      } catch {
+        // Ignore disconnect errors on already-torn-down nodes
+      }
+      this.analyser = null;
+    }
     if (this.stream) {
       this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
     }
     if (this.ctx) {
-      void this.ctx.close();
+      const ctx = this.ctx;
       this.ctx = null;
+      safeCloseAudioContext(ctx);
     }
-    this.analyser = null;
     this.data = null;
     this.smoothVol = 0;
   }
 
   public getMouthOpen(): number {
     if (!this.analyser || !this.data) return 0;
+    if (this.ctx && this.ctx.state !== 'running') {
+      if (this.ctx.state !== 'closed') {
+        this.attachGestureUnlock(this.ctx, this.sessionSeq);
+        const now = performance.now();
+        if (
+          !this.resumeInFlight &&
+          now - this.lastResumeAttemptMs >= this.resumeRetryCooldownMs
+        ) {
+          void this.triggerContextResume(this.ctx);
+        }
+      } else {
+        this.detachGestureUnlock();
+      }
+      this.smoothVol *= 0.62;
+      if (this.smoothVol < 1e-3) {
+        this.smoothVol = 0;
+        return 0;
+      }
+      return this.smoothVol;
+    }
+    if (this.ctx && isAudioContextRunning(this.ctx)) {
+      this.resumeInFlight = false;
+    }
+    if (this.removeGestureUnlock) {
+      this.detachGestureUnlock();
+    }
     this.analyser.getByteTimeDomainData(this.data);
     let sum = 0;
     for (let i = 0; i < this.data.length; i++) {

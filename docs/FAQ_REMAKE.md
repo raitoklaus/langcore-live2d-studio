@@ -8,7 +8,7 @@
 
 ## 1. Nano Banana 3 返回 `503` / Antigravity 生图限额怎么办？
 - **备选渠道**：可以在 **Google AI Studio** 或 **Google Flow** 中生成 2K/4K 拆分原图，再把下载好的图片放回本地目录交给 Antigravity / Codex 继续走后续自动提取、对齐与绑定流程。
-- **社区验证**：你也可以换用其他支持高质量透明图层的生图模型（例如社区已验证的本地 Qwen + Astra 方案，见 [创意工坊 #3](https://github.com/Misakago/langcore-live2d-studio/discussions/49)）。
+- **社区验证**：你也可以换用其他支持高质量透明图层的生图模型（例如社区已验证的本地 Qwen + Astra 方案，见 [创意工坊 #3](https://github.com/Misakago/langcore-live2d-studio/discussions)）。
 
 ### 没有生图工具或 API 密钥怎么办？
 保留母图。已有分层时，可以直接使用画师提供的透明 PNG，或在绘图软件里手动分层并补齐遮挡区。每层按母图原尺寸导出，保留透明边距和相同坐标。用 `scripts/rigkit` 检查每层的透明通道、透明棋盘格和边界，再裁切、绑定。只有一张扁平母图时，先记录缺少的图层，等拿到分层或配置好[批量拆件工具](../scripts/nb3-batch-split/README.md)再继续。请勿在 Issue 上传密钥。
@@ -21,7 +21,7 @@
 
 ## 3. 眼睛残留黑线、袖子或头发边缘被切块？
 - **原因**：原设定图过于复杂或局部重叠严重时，生图模型会在眼白/睫毛交界留下残线。
-- **快速修复**：直接在 `public/characters/<your_pack>/parts/` 中找到对应的单个 PNG（例如 `eye_L_sclera.png` 或 `face_base.png`），用任意画图软件手动擦除 10 秒，保存后刷新浏览器即可立即生效，无需重跑整套流程。
+- **快速修复**：直接在 `public/characters/<your_pack>/parts/` 中找到对应的单个 PNG（例如 `eye_L_sclera.png` 或 `face_base.png`），用任意画图软件手动擦除 10 秒，保存后刷新浏览器即可立即生效，无需重跑整套流程。若需逐像素检查嘴部 6 层纹理、透明边缘或暂存替换对比，可运行 `npm run texture-viewer`（纯本地工具，不修改 `rig.json`）。
 
 ## 4. 自己制作的角色可以接商单吗？
 
@@ -44,14 +44,13 @@
 
 1. **503 / Image Quota Limits**: Generate 2K/4K part sheets in **Google AI Studio** or **Google Flow**, then drop them into your local workspace for Antigravity / `rigkit` to finish alignment and rigging.
 2. **Green / Cyan Outfits**: Prefer native RGBA transparent PNGs (default in `nb3-live2d-studio`). If falling back to matte keying on green/cyan characters, use a **pure white background + boundary flood-fill** instead of `#00FF00` green screen.
-3. **Minor Artifacts (eye lines / sleeve edges)**: Edit the individual PNG directly under `public/characters/<id>/parts/` and reload — no need to rerun the full pipeline.
+3. **Minor Artifacts (eye lines / sleeve edges)**: Edit the individual PNG directly under `public/characters/<id>/parts/` and reload — no need to rerun the full pipeline. For inspecting the 6 mouth layers' alpha edges, staging in-memory PNG replacements, and verifying draw order / `clipBy` before saving, run `npm run texture-viewer` (local-only, never edits `rig.json`).
 4. **Original work**. You choose the terms for independent artwork and new rig data you own. See the [delivery checklist](./ASSETS_LICENSE.md#original-characters) for paid work, complete exports, the runtime and hosted versions.
 5. **Official capsule**. Apply first and wait for confirmation, include `Fixes #<issue>` in the PR body, keep the pack decoupled under `src/characters/<id>/` + `public/characters/<id>/`, and verify `npm run check:packs && npm test && npm run build`.
 
 ---
 
 **求助与投稿 / Help & Submissions**
-- 💬 QQ 交流群：[langcore-live2d-studio 交流群](https://qm.qq.com/q/y1q9qcWsQa)（`1137322972`）
 - 🌐 Discord：https://discord.gg/8xuhXXWG8
 - 🛠️ 拆件问答：[Discussions #15](https://github.com/Misakago/langcore-live2d-studio/discussions/15)
-- 🎨 创意工坊投稿：[Discussions #49](https://github.com/Misakago/langcore-live2d-studio/discussions/49)
+- 🎨 创意工坊投稿：[Discussions #49](https://github.com/Misakago/langcore-live2d-studio/discussions)

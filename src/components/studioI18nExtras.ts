@@ -57,6 +57,10 @@ export interface StudioExtrasDict {
   framingFullBody: string;
   framingBustUp: string;
   framingToggleTooltip: string;
+  cursorEyesOnly: string;
+  cursorEyesOnlyTitle: string;
+  toastEyesOnlyOn: string;
+  toastEyesOnlyOff: string;
 }
 
 const EXTRAS: Record<Locale, StudioExtrasDict> = {
@@ -90,6 +94,7 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       { keys: ['1', '–', '8'], label: '快速切换8 个预设表情' },
       { keys: ['M'], label: '一键热切换角色' },
       { keys: ['W'], label: '开关网格线框透视' },
+      { keys: ['E'], label: '切换仅眼神追鼠标 / 头身联动跟随' },
       { keys: ['R'], label: '重置全部姿态与表情参数' },
       { keys: ['0'], label: '居中舞台' },
       { keys: ['空格'], label: '切换演示与跟随' },
@@ -143,6 +148,10 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     framingFullBody: '全身',
     framingBustUp: '半身特写',
     framingToggleTooltip: '切换全身 / 半身特写',
+    cursorEyesOnly: '仅眼神',
+    cursorEyesOnlyTitle: '仅眼神追鼠标（头身保持静止 · E）',
+    toastEyesOnlyOn: '仅眼神追鼠标 · 头身已保持静止',
+    toastEyesOnlyOff: '已恢复头身 + 眼神联动跟随',
   },
   'zh-TW': {
     advancedTuning: '進階微調',
@@ -174,6 +183,7 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       { keys: ['1', '–', '8'], label: '快速切換8 個預設表情' },
       { keys: ['M'], label: '一鍵熱切換角色' },
       { keys: ['W'], label: '開關網格線框透視' },
+      { keys: ['E'], label: '切換僅眼神追滑鼠 / 頭身聯動跟隨' },
       { keys: ['R'], label: '重設全部姿態與表情參數' },
       { keys: ['0'], label: '置中舞台' },
       { keys: ['空白鍵'], label: '切換示範與跟隨' },
@@ -227,6 +237,10 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     framingFullBody: '全身',
     framingBustUp: '半身特寫',
     framingToggleTooltip: '切換全身 / 半身特寫',
+    cursorEyesOnly: '僅眼神',
+    cursorEyesOnlyTitle: '僅眼神追滑鼠（頭身保持靜止 · E）',
+    toastEyesOnlyOn: '僅眼神追滑鼠 · 頭身已保持靜止',
+    toastEyesOnlyOff: '已恢復頭身 + 眼神聯動跟隨',
   },
   en: {
     advancedTuning: 'Advanced Tuning',
@@ -258,6 +272,7 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       { keys: ['1', '–', '8'], label: 'Switch expressions (1–8)' },
       { keys: ['M'], label: 'Hot-swap character' },
       { keys: ['W'], label: 'Toggle wireframe mesh' },
+      { keys: ['E'], label: 'Toggle eyes-only cursor gaze' },
       { keys: ['R'], label: 'Reset pose & expression params' },
       { keys: ['0'], label: 'Recenter stage' },
       { keys: ['Space'], label: 'Switch between demo and follow' },
@@ -311,6 +326,10 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     framingFullBody: 'Full Body',
     framingBustUp: 'Bust-Up',
     framingToggleTooltip: 'Toggle Full Body / Bust-Up',
+    cursorEyesOnly: 'Eyes Only',
+    cursorEyesOnlyTitle: 'Track cursor with eyes & pupils only (E)',
+    toastEyesOnlyOn: 'Eyes-only gaze on (head & body held steady)',
+    toastEyesOnlyOff: 'Full head, body & eye cursor follow',
   },
   ja: {
     advancedTuning: '詳細調整',
@@ -342,6 +361,7 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       { keys: ['1', '–', '8'], label: '表情プリセット 1–8 を切替' },
       { keys: ['M'], label: 'キャラクターをホットスワップ' },
       { keys: ['W'], label: 'ワイヤーフレーム表示を切替' },
+      { keys: ['E'], label: '視線のみカーソル追従を切替' },
       { keys: ['R'], label: '姿勢と表情パラメータをリセット' },
       { keys: ['0'], label: 'ステージを中央に戻す' },
       { keys: ['スペース'], label: 'デモと追従の切り替え' },
@@ -395,6 +415,10 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     framingFullBody: '全身',
     framingBustUp: 'バストアップ',
     framingToggleTooltip: '全身 / バストアップ切替',
+    cursorEyesOnly: '視線のみ',
+    cursorEyesOnlyTitle: '瞳と視線だけでカーソルを追従 (E)',
+    toastEyesOnlyOn: '視線のみ追従モード（頭・体は静止）',
+    toastEyesOnlyOff: '頭・体＋視線の連動追従に戻しました',
   },
   ko: {
     advancedTuning: '고급 미세 조정',
@@ -426,6 +450,7 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       { keys: ['1', '–', '8'], label: '표정 프리셋 1–8 전환' },
       { keys: ['M'], label: '캐릭터 즉시 전환' },
       { keys: ['W'], label: '메시 와이어프레임 토글' },
+      { keys: ['E'], label: '시선만 커서 추적 전환' },
       { keys: ['R'], label: '포즈 및 표정 파라미터 초기화' },
       { keys: ['0'], label: '무대 가운데 맞춤' },
       { keys: ['스페이스'], label: '시연 및 따라가기 전환' },
@@ -479,6 +504,10 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
     framingFullBody: '전신',
     framingBustUp: '상반신',
     framingToggleTooltip: '전신 / 상반신 전환',
+    cursorEyesOnly: '시선만',
+    cursorEyesOnlyTitle: '눈동자만 커서를 따라감 (E)',
+    toastEyesOnlyOn: '시선만 커서 추적 켜짐 (머리·몸 고정)',
+    toastEyesOnlyOff: '머리·몸 + 시선 연동 추적으로 복귀',
   },
 };
 

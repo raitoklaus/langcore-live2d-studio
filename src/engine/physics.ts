@@ -7,21 +7,21 @@ import {
 import { MultiPendulumChain } from './bezierWarp.ts';
 
 /**
- * Commercial Live2D Physics3 Engine
+ * WebGL2 Coupled Pendulum Physics Engine
  *
- * Implements coupled multi-stage pendulum chains (Live2D Cubism Physics3 spec):
- * - 2-step Bangs chain
- * - 3-step Side Hair chain (mid + trailing sky-cyan tips)
- * - 3-step Back Hair chain (mid + trailing fluffy tips)
- * - 2-step High-Bounce Ahoge chain
- * - 2-step Cybernetic Cat-Ear metallic spring
- * - 2D Liquid "Eye Jelly" X/Y wobble oscillator (for glossy iris highlights)
- * - High-frequency Outer Eyelash Wing micro-wiggle
- * - 2-step Heavy Pleated Skirt cloth pendulum
- * - 3-step Light Dangling Ribbon & Hip Pouch pendulum
- * - 3-step Aquatic Whale Tail coupled S-wave pendulum (Dafeiyu)
- * - Smooth Shoulder/Sleeve Arm follow-through
- * - 2D under-damped Bust spring (drives the renderer's local chest mesh-deform field)
+ * Implements 11 coupled damped spring-pendulum chains plus a 2D bust spring:
+ * - 1-stage front bangs chain
+ * - 2-stage side hair chain (mid + trailing tips)
+ * - 2-stage back hair chain (mid + trailing tips)
+ * - 1-stage ahoge spring chain
+ * - 1-stage articulated head ear / headgear spring
+ * - 2D "Eye Jelly" X/Y wobble oscillator (two 1-stage chains for iris highlights)
+ * - 1-stage high-frequency outer eyelash micro-wiggle
+ * - 1-stage heavy skirt cloth pendulum
+ * - 2-stage light dangling ribbon & accessory pendulum
+ * - 3-stage articulated tail coupled S-wave pendulum
+ * - Smooth shoulder/sleeve arm follow-through
+ * - 2D under-damped bust spring (drives the renderer's local chest mesh-deform field)
  */
 export class Live2DPhysicsEngine {
   private hairFrontChain = new MultiPendulumChain([
@@ -67,7 +67,7 @@ export class Live2DPhysicsEngine {
     { length: 1.4, reaction: 1.35, damping: 3.1, stiffness: 26, scale: 1.2 },
   ]);
 
-  private whaleTailChain = new MultiPendulumChain([
+  private tailChain = new MultiPendulumChain([
     { length: 1.05, reaction: 0.9, damping: 3.4, stiffness: 28, scale: 0.85 },
     { length: 1.35, reaction: 1.15, damping: 2.8, stiffness: 22, scale: 1.05 },
     { length: 1.65, reaction: 1.35, damping: 2.3, stiffness: 17, scale: 1.2 },
@@ -111,7 +111,7 @@ export class Live2DPhysicsEngine {
     this.lashWiggleChain.reset();
     this.skirtChain.reset();
     this.ribbonChain.reset();
-    this.whaleTailChain.reset();
+    this.tailChain.reset();
     this.bustX = 0;
     this.bustVX = 0;
     this.bustY = 0;
@@ -140,10 +140,10 @@ export class Live2DPhysicsEngine {
       out.ParamBreath = Math.min(1, Math.max(0, wave * Math.min(1.4, config.breathAmp)));
     }
 
-    // 2. Cybernetic Cat-Ear LED subtle alive pulse
-    if (config.ledPulse) {
-      const pulse = 0.09 * Math.sin(this.elapsed * 2.55) + 0.03 * Math.sin(this.elapsed * 5.2);
-      out.ParamCatEarGlow = Math.max(0, Math.min(1.5, out.ParamCatEarGlow + pulse));
+    // 2. Optional emissive ear / headgear glow pulse (stays off when glow slider is at 0)
+    if (config.ledPulse && out.ParamCatEarGlow > 0.01) {
+      const pulse = 0.16 * Math.sin(this.elapsed * 2.4) + 0.06 * Math.sin(this.elapsed * 5.3);
+      out.ParamCatEarGlow = Math.max(0.05, Math.min(1.5, out.ParamCatEarGlow + pulse));
     }
 
     // 3. Natural Asymmetric Anime Auto-Blink (occasional double-blink!)
@@ -174,7 +174,7 @@ export class Live2DPhysicsEngine {
       }
     }
 
-    // 4. Multi-Stage Coupled Pendulum Physics3 Simulation
+    // 4. Multi-Stage Coupled Pendulum Physics Simulation
     if (config.enabled) {
       const avgEyeOpen = (out.ParamEyeLOpen + out.ParamEyeROpen) * 0.5;
       const curPosX = Number.isFinite(out.ParamBodyPosX) ? out.ParamBodyPosX : 0;
@@ -252,7 +252,7 @@ export class Live2DPhysicsEngine {
       );
       out.ParamHairFront = this.stageScratch[0];
 
-      // Side Hair 2-Stage Coupled Chain (Mid -> Sky-Cyan Tips cascading lag!)
+      // Side Hair 2-Stage Coupled Chain (mid -> tips cascading lag)
       this.hairSideChain.stepInto(
         dt,
         headGravityTilt + breeze1,
@@ -295,7 +295,7 @@ export class Live2DPhysicsEngine {
       );
       out.ParamAhoge = this.stageScratch[0];
 
-      // Cybernetic Cat Ears / Dafeiyu Head Fins
+      // Articulated Head Ears / Headgear Fins
       const earImpulse =
         ((-vy * 0.036 + Math.abs(vz) * 0.014) * 20 + vpy * 7.5 + vpz * 3.8 + extImpY * 14) * config.earBounce;
       const earTarget = (out.ParamBreath - 0.5) * 0.14 * config.earBounce + extGravY * 0.16 * config.earBounce;
@@ -330,7 +330,7 @@ export class Live2DPhysicsEngine {
       );
       out.ParamSkirtSway = this.stageScratch[0];
 
-      // Dangling Tech Ribbons & Hip Pouch 2-Stage Chain
+      // Dangling Ribbons & Accessories 2-Stage Chain
       this.ribbonChain.stepInto(
         dt,
         (bodyGravityTilt * 1.15 + breeze1 * 1.25) * clothMult,
@@ -341,16 +341,16 @@ export class Live2DPhysicsEngine {
       );
       out.ParamRibbonSway = this.stageScratch[1];
 
-      // Dafeiyu 3-Stage Aquatic Whale Tail S-Wave Pendulum (BodyAngleX/Z + gentle breath buoyancy)
-      const aquaticWave =
+      // 3-Stage Articulated Tail S-Wave Pendulum (BodyAngleX/Z + gentle breath sway)
+      const tailWave =
         Math.sin(this.elapsed * 1.35) * 0.14 +
         Math.sin(this.elapsed * 0.68 + 1.1) * 0.06 +
         (out.ParamBreath - 0.5) * 0.12;
       const tailGravityTarget =
         ((out.ParamBodyAngleZ / 12) * 0.48 + (-out.ParamBodyAngleX / 15) * 0.25 + extGravX * 0.65) * clothMult +
-        aquaticWave * (0.65 + 0.35 * clothMult);
+        tailWave * (0.65 + 0.35 * clothMult);
       const tailImpulse = ((-vbx * 0.048 - vbz * 0.052) * 16 - vpx * 8.5 - extImpX * 14) * clothMult;
-      this.whaleTailChain.stepInto(
+      this.tailChain.stepInto(
         dt,
         tailGravityTarget,
         tailImpulse,

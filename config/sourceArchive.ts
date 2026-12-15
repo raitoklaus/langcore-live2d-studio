@@ -12,6 +12,7 @@ const rootFiles = new Set([
   'docs/ASSETS_LICENSE.md', 'public/_headers', 'public/manifest.webmanifest',
   'public/model/NOTICE.txt', 'public/model/rig.json', 'public/model/avatar.png',
   'public/mediapipe/face_landmarker.task',
+  'scripts/texture-viewer/index.html',
   'src/workshop/pieces.json', 'src/sarCard/HOLO_CARD_3D_LICENSE.txt', 'src/export/vtsKit/get-vts-kit.py',
   'src/characters/langcore/pack.json',
 ]);
@@ -64,14 +65,6 @@ export function sourceArchive(): Plugin {
         entries[prefix + path] = readFileSync(path);
       }
       entries[prefix + 'README.txt'] = Buffer.from(instructions);
-      // The compact edition uses the bundled portrait instead of separate app icons.
-      entries[prefix + 'index.html'] = Buffer.from(readFileSync('index.html', 'utf8')
-        .replace('./apple-touch-icon.png', './model/avatar.png')
-        .replace('./icon-192.png', './model/avatar.png')
-        .replaceAll('og-cover.jpg', 'model/avatar.png'));
-      const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8'));
-      manifest.icons = [{ src: './model/avatar.png', type: 'image/png' }];
-      entries[prefix + 'public/manifest.webmanifest'] = Buffer.from(JSON.stringify(manifest, null, 2));
       source = zipSync(entries, { level: 6, mtime: new Date(2020, 0, 1) });
       if (source.length > 25 * 1024 * 1024) throw new Error('Source ZIP exceeds 25 MiB');
       const version = createHash('sha256').update(source).digest('hex').slice(0, 12);

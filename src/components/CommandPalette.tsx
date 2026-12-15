@@ -1,8 +1,8 @@
+import { QQLogoIcon, DiscordLogoIcon, DISCORD_URL } from './BrandLinkWithGuide';
 import { SAR_CARD_COPY } from '../sarCard/sarCardI18n';
 import { MD3_BACKDROPS, md3BackdropLabel } from '../stage/md3Backdrops';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { COMMAND_TABS, findCommands, nextCommandTab, type CommandTab, type SearchableCommand } from './commandMenu';
-import { QQLogoIcon } from './BrandLinkWithGuide';
 import {
   Camera,
   WandSparkles,
@@ -21,7 +21,6 @@ import {
   Layers,
   Maximize2,
   Mic,
-  MessagesSquare,
   Moon,
   MousePointer2,
   Palette,
@@ -44,7 +43,6 @@ import {
   Ribbon,
 } from 'lucide-react';
 import {
-  EXPRESSION_PRESETS,
   type RigCapabilities,
   type ParamDefinition,
   type RenderOptions,
@@ -55,7 +53,8 @@ import { filterParamDefinitionsForCapabilities } from './studioPanelModel';
 import type { InspectorTab } from './InspectorPanel';
 import { useSpeechDict } from './SpeechPanel';
 import { resolvePropLabel } from '../characters/registry';
-import type { CharacterPropSpec } from '../characters/types';
+import { formatExpressionLabel, listExpressionPresets } from '../characters/expressions';
+import type { CharacterExpressionSpec, CharacterPropSpec } from '../characters/types';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
 import { useI18n } from '../i18n/translations';
 import { CUBISM_EXPORT_COPY } from '../export/cubismPrompt';
@@ -76,12 +75,11 @@ interface CommandPaletteProps {
   onClose: () => void;
   capabilities: RigCapabilities;
   onOpenEditor: (tab: InspectorTab, parameter?: ParamDefinition) => void;
-  onOpenGroup: () => void;
-  onOpenWeChat: () => void;
   feedbackLabel: string;
   onFeedback?: () => void;
   activeExpressionId: string;
   onSelectExpression: (id: string) => void;
+  extraExpressions?: readonly CharacterExpressionSpec[];
   characterProps: readonly CharacterPropSpec[];
   partStates: Record<string, { visible: boolean; opacity: number }>;
   onToggleProp: (propId: string) => void;
@@ -130,6 +128,7 @@ interface CommandPaletteProps {
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  onOpenGroup: () => void;
   onOpenShortcuts: () => void;
   onReplayTour?: () => void;
   onToggleChrome?: () => void;
@@ -149,14 +148,13 @@ const EXPR_INTENT_KEYWORDS: Record<string, string> = {
 export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
   ({
     onClose,
-    onOpenGroup,
-    onOpenWeChat,
     feedbackLabel,
     onFeedback,
     capabilities,
     onOpenEditor,
     activeExpressionId,
     onSelectExpression,
+    extraExpressions,
     characterProps,
     partStates,
     onToggleProp,
@@ -201,6 +199,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     onRedo,
     canUndo,
     canRedo,
+    onOpenGroup,
     onOpenShortcuts,
     onReplayTour,
     onToggleChrome,
@@ -263,14 +262,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       });
 
       // Expressions
-      EXPRESSION_PRESETS.forEach((expr, idx) => {
-        const label = t.exprNames[expr.id] ?? expr.nameZh;
+      listExpressionPresets(
+        extraExpressions ? { expressions: extraExpressions } : null
+      ).forEach((expr, idx) => {
+        const label = formatExpressionLabel(expr, locale, t.exprNames);
         items.push({
           id: `expr-${expr.id}`,
           group: 'expressions',
           title: `${t.expressions}: ${label}`,
           subtitle: expr.name,
-          keywords: `${label} ${expr.name} ${expr.nameZh} ${EXPR_INTENT_KEYWORDS[expr.id] ?? ''}`,
+          keywords: `${label} ${expr.name} ${expr.nameZh} ${EXPR_INTENT_KEYWORDS[expr.id] ?? ''} ${expr.keywords ?? ''}`,
           shortcut: idx < 9 ? String(idx + 1) : undefined,
           active: activeExpressionId === expr.id,
           icon: <Smile className="w-4 h-4" style={{ color: expr.accent }} />,
@@ -620,12 +621,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           run: onOpenGroup,
         },
         {
-          id: 'action-wechat',
+          id: 'action-discord',
           group: 'help',
-          title: t.weChatTitle,
-          keywords: 'wechat weixin contact commissions paid custom Live2D SAR 闪卡 微信 好友码 二维码 付费 有偿 定制',
-          icon: <MessagesSquare size={16} />,
-          run: onOpenWeChat,
+          title: t.discordTooltip,
+          keywords: 'discord dc chat community help support 社区 交流',
+          icon: <DiscordLogoIcon className="size-4" />,
+          run: () => window.open(DISCORD_URL, '_blank', 'noopener,noreferrer'),
         },
         ...(onFeedback ? [{
           id: 'action-feedback',
@@ -671,8 +672,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         (canUndo || item.id !== 'action-undo') && (canRedo || item.id !== 'action-redo')
       );
     }, [
-      onOpenGroup,
-      onOpenWeChat,
       feedbackLabel,
       onFeedback,
       speech.tab,
@@ -682,6 +681,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       canRedo,
       canUndo,
       characterProps,
+      extraExpressions,
       extras,
       getBgLabel,
       getModeLabel,
@@ -699,6 +699,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       onUploadMusic,
       onExportRigJson,
       onExportCubism,
+      onOpenGroup,
       onOpenShortcuts,
       onReplayTour,
       onToggleChrome,

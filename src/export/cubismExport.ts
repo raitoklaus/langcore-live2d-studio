@@ -1,6 +1,7 @@
 import type { Locale } from '../i18n/translations';
+import { listExpressionPresets } from '../characters/expressions';
+import type { CharacterExpressionSpec } from '../characters/types';
 import {
-  EXPRESSION_PRESETS,
   PARAM_DEFINITIONS,
   VOWEL_PRESETS,
   type ExpressionPreset,
@@ -8,7 +9,7 @@ import {
   type ParamDefinition,
   type RigManifest,
 } from '../types/live2d';
-import { buildKitPrompt, buildRiggingPrompt } from './cubismPrompt';
+import { buildKitPrompt, buildRiggingPrompt } from './cubismRiggingPrompt';
 import { buildPoseChecks } from './poseChecks';
 import { writePsd, type PsdLayer } from './psdWriter';
 import { writeZip, type ZipEntry } from './zipWriter';
@@ -199,6 +200,8 @@ export interface CubismExportInput {
   manifest: RigManifest;
   characterName: string;
   locale: Locale;
+  /** Optional pack-declared extra expressions to include alongside built-in `.exp3.json` presets. */
+  packExpressions?: readonly CharacterExpressionSpec[];
   /** Reports 0..1 while layers are being read. */
   onProgress?: (fraction: number) => void;
 }
@@ -209,7 +212,7 @@ export interface CubismExportInput {
  * script that fetches the VTube Studio conversion kit, and PROMPT.md for rigging by hand in Cubism Editor.
  */
 export async function exportCubismPackage(input: CubismExportInput): Promise<CubismExportResult> {
-  const { manifest, characterName, locale, onProgress } = input;
+  const { manifest, characterName, locale, packExpressions, onProgress } = input;
   const parts: Live2DPartMeta[] = [...manifest.parts].sort((a, b) => a.zIndex - b.zIndex);
   if (parts.length === 0) throw new Error('This rig has no parts to export');
 
@@ -292,7 +295,10 @@ export async function exportCubismPackage(input: CubismExportInput): Promise<Cub
 
   const expressions: Array<{ id: string; name: string; nameZh: string; file: string }> = [];
   const entries: ZipEntry[] = [{ path: `${stem}.psd`, data: psd }];
-  for (const preset of EXPRESSION_PRESETS) {
+  const allPresets = listExpressionPresets(
+    packExpressions ? { expressions: packExpressions } : null
+  );
+  for (const preset of allPresets) {
     const file = buildExpressionFile(preset, PARAM_DEFINITIONS);
     if (!file) continue;
     const path = `expressions/${preset.id}.exp3.json`;

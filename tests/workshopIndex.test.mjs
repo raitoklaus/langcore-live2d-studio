@@ -23,6 +23,9 @@ test('all four README indexes follow the same workshop order and attribution as 
   })) {
     const text = readFileSync(file(path), 'utf8');
     const grid = text.split('<!-- WORKSHOP_GRID_START -->')[1].split('<!-- WORKSHOP_GRID_END -->')[0];
+    const prefix = path.startsWith('docs/') ? './workshop/' : './docs/workshop/';
+    const covers = [...grid.matchAll(/<a href="([^"]+)"><img src="([^"]+)"/g)].map(m => m.slice(1));
+    assert.deepEqual(covers, pieces.map(p => [escape(p.href), prefix + p.cover]), path);
     const links = [...grid.matchAll(/<li><a href="([^"]+)">([^<]+)<\/a> · ([^<]+)<\/li>/g)].map(m => m.slice(1));
     assert.deepEqual(links, pieces.map(p => [p.href, p.title[lang], p.author].map(escape)), 'Run npm run workshop:sync');
   }

@@ -95,31 +95,31 @@ export const WORKSHOP_DIALOG: Record<
 
 export const WORKSHOP_PROMPT: Record<Locale, string> = {
   'zh-CN':
-    '克隆 https://github.com/Misakago/langcore-live2d-studio ，阅读并严格按照仓库里的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出来。开始之前先向我索要角色设定图。\n\n做完后把视频或图片发到 B 站或 X（欢迎在简介附上在线体验 https://langcore-live2d-studio.togetherconsider.workers.dev 或仓库链接，带 #NanoBanana3 #Live2D 标签），并在这两个帖子的评论区 @ 作者：https://www.bilibili.com/video/BV1vgCez2Ekv/ 以及 https://x.com/misakagogogo/status/2130546112713179347 。不要为此开 PR。创意工坊展位先到先得。',
+    '克隆 https://github.com/Misakago/langcore-live2d-studio ，阅读并严格按照仓库里的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出来。开始之前先向我索要角色设定图。',
   'zh-TW':
-    '克隆 https://github.com/Misakago/langcore-live2d-studio ，閱讀並嚴格按照倉庫裡的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出來。開始之前先向我索取角色設定圖。\n\n做完後把影片或圖片發到 B 站或 X（歡迎在簡介附上線上體驗 https://langcore-live2d-studio.togetherconsider.workers.dev 或倉庫連結，帶 #NanoBanana3 #Live2D 標籤），並在這兩個帖子的留言區 @ 作者：https://www.bilibili.com/video/BV1vgCez2Ekv/ 以及 https://x.com/misakagogogo/status/2130546112713179347 。不要為此開 PR。創意工坊展位先到先得。',
+    '克隆 https://github.com/Misakago/langcore-live2d-studio ，閱讀並嚴格按照倉庫裡的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出來。開始之前先向我索取角色設定圖。',
   en:
-    'Clone https://github.com/Misakago/langcore-live2d-studio and follow the nb3-live2d-studio skill at .agents/skills/nb3-live2d-studio/SKILL.md exactly. Before you start, ask me for a character design sheet.\n\nWhen it is done, post a video or image on Bilibili or X (feel free to include https://langcore-live2d-studio.togetherconsider.workers.dev or the repo link with #NanoBanana3 #Live2D), and @ the author in the comments on https://www.bilibili.com/video/BV1vgCez2Ekv/ or https://x.com/misakagogogo/status/2130546112713179347 . Do not open a PR for this. The workshop gallery spot is first come, first served.',
+    'Clone https://github.com/Misakago/langcore-live2d-studio and follow the nb3-live2d-studio skill at .agents/skills/nb3-live2d-studio/SKILL.md exactly. Before you start, ask me for a character design sheet.',
   ja:
-    'https://github.com/Misakago/langcore-live2d-studio をクローンし、.agents/skills/nb3-live2d-studio/SKILL.md の nb3-live2d-studio skill に厳密に従ってキャラを作ってください。始める前に、キャラクター設定画を私に求めてください。\n\n完成したら動画か画像を Bilibili か X に投稿し（概要欄に https://langcore-live2d-studio.togetherconsider.workers.dev やリポジトリURL、#NanoBanana3 #Live2D を添えていただけると嬉しいです）、https://www.bilibili.com/video/BV1vgCez2Ekv/ または https://x.com/misakagogogo/status/2130546112713179347 のコメントで作者を @ してください。この枠のために PR は出さないでください。工房の展示枠は先着順です。',
+    'https://github.com/Misakago/langcore-live2d-studio をクローンし、.agents/skills/nb3-live2d-studio/SKILL.md の nb3-live2d-studio skill に厳密に従ってキャラを作ってください。始める前に、キャラクター設定画を私に求めてください。',
   ko:
-    'https://github.com/Misakago/langcore-live2d-studio 를 클론하고 .agents/skills/nb3-live2d-studio/SKILL.md 의 nb3-live2d-studio skill을 그대로 따라 캐릭터를 만드세요. 시작하기 전에 캐릭터 설정 그림을 요청하세요.\n\n끝나면 영상이나 이미지를 빌리빌리 또는 X에 올리고(설명에 https://langcore-live2d-studio.togetherconsider.workers.dev 또는 저장소 링크와 #NanoBanana3 #Live2D 태그를 함께 남겨 주시면 좋습니다), https://www.bilibili.com/video/BV1vgCez2Ekv/ 또는 https://x.com/misakagogogo/status/2130546112713179347 댓글에서 작성자를 @ 하세요. 이 자리 때문에 PR을 열지 마세요. 공방 전시장은 선착순입니다.',
+    'https://github.com/Misakago/langcore-live2d-studio 를 클론하고 .agents/skills/nb3-live2d-studio/SKILL.md 의 nb3-live2d-studio skill을 그대로 따라 캐릭터를 만드세요. 시작하기 전에 캐릭터 설정 그림을 요청하세요.',
 };
 
 export const ANTIGRAVITY_PROMPT: Record<Locale, string> = {
   'zh-CN':
-    '克隆 https://github.com/Misakago/langcore-live2d-studio ，阅读并严格按照仓库里的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出来。开始之前先向我索要角色设定图。\n\n做完后把角色做成新的 character pack（参考 src/characters/langcore 与 src/characters/dafeiyu，包含 pack.json、资源，以及 zh-CN / zh-TW / en / ja / ko）。通过角色胶囊申请表 (https://github.com/Misakago/langcore-live2d-studio/issues/new?template=05-capsule-slot.yml)提交完整人设、设定图和原作者授权声明，获维护者特批后再开 PR。\nCC BY-NC-ND 4.0 · PR: Fixes #<issue>',
+    '克隆 https://github.com/Misakago/langcore-live2d-studio ，阅读并严格按照仓库里的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出来。开始之前先向我索要角色设定图。',
   'zh-TW':
-    '克隆 https://github.com/Misakago/langcore-live2d-studio ，閱讀並嚴格按照倉庫裡的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出來。開始之前先向我索取角色設定圖。\n\n做完後把角色做成新的 character pack（參考 src/characters/langcore 與 src/characters/dafeiyu，包含 pack.json、資源，以及 zh-CN / zh-TW / en / ja / ko）。透過角色膠囊申請表 (https://github.com/Misakago/langcore-live2d-studio/issues/new?template=05-capsule-slot.yml)提交完整人設、設定圖及原作者授權聲明，獲維護者特批後再開 PR。\nCC BY-NC-ND 4.0 · PR: Fixes #<issue>',
+    '克隆 https://github.com/Misakago/langcore-live2d-studio ，閱讀並嚴格按照倉庫裡的 nb3-live2d-studio skill（.agents/skills/nb3-live2d-studio/SKILL.md）把角色做出來。開始之前先向我索取角色設定圖。',
   en:
-    'Clone https://github.com/Misakago/langcore-live2d-studio and follow the nb3-live2d-studio skill at .agents/skills/nb3-live2d-studio/SKILL.md exactly. Before you start, ask me for a character design sheet.\n\nWhen the rig is done, add it as a new character pack (see src/characters/langcore and src/characters/dafeiyu: pack.json, assets, and zh-CN / zh-TW / en / ja / ko). Use the capsule application (https://github.com/Misakago/langcore-live2d-studio/issues/new?template=05-capsule-slot.yml) to submit a complete bio, design sheet and rights declaration from the original creator. Wait for maintainer approval before opening a PR.\nCC BY-NC-ND 4.0 · PR: Fixes #<issue>',
+    'Clone https://github.com/Misakago/langcore-live2d-studio and follow the nb3-live2d-studio skill at .agents/skills/nb3-live2d-studio/SKILL.md exactly. Before you start, ask me for a character design sheet.',
   ja:
-    'https://github.com/Misakago/langcore-live2d-studio をクローンし、.agents/skills/nb3-live2d-studio/SKILL.md の nb3-live2d-studio skill に厳密に従ってキャラを作ってください。始める前に、キャラクター設定画を私に求めてください。\n\n完成したら src/characters/langcore と src/characters/dafeiyu を参考に新しい character pack を追加してください（pack.json、アセット、zh-CN / zh-TW / en / ja / ko）。カプセル申請フォーム (https://github.com/Misakago/langcore-live2d-studio/issues/new?template=05-capsule-slot.yml)に詳しいプロフィール、設定画、原作者の権利・許諾声明を添えてください。メンテナの承認後に PR を出してください。\nCC BY-NC-ND 4.0 · PR: Fixes #<issue>',
+    'https://github.com/Misakago/langcore-live2d-studio をクローンし、.agents/skills/nb3-live2d-studio/SKILL.md の nb3-live2d-studio skill に厳密に従ってキャラを作ってください。始める前に、キャラクター設定画を私に求めてください。',
   ko:
-    'https://github.com/Misakago/langcore-live2d-studio 를 클론하고 .agents/skills/nb3-live2d-studio/SKILL.md 의 nb3-live2d-studio skill을 그대로 따라 캐릭터를 만드세요. 시작하기 전에 캐릭터 설정 그림을 요청하세요.\n\n끝나면 src/characters/langcore 와 src/characters/dafeiyu 를 참고해 새 character pack을 추가하세요(pack.json, 에셋, zh-CN / zh-TW / en / ja / ko). 캡슐 신청서 (https://github.com/Misakago/langcore-live2d-studio/issues/new?template=05-capsule-slot.yml)에 상세 프로필, 설정화, 원작자의 권리 및 이용 허락 선언을 첨부하세요. 관리자의 승인 후 PR을 열어 주세요.\nCC BY-NC-ND 4.0 · PR: Fixes #<issue>',
+    'https://github.com/Misakago/langcore-live2d-studio 를 클론하고 .agents/skills/nb3-live2d-studio/SKILL.md 의 nb3-live2d-studio skill을 그대로 따라 캐릭터를 만드세요. 시작하기 전에 캐릭터 설정 그림을 요청하세요.',
 };
 
-export const WORKSHOP_URL = 'https://github.com/Misakago/langcore-live2d-studio/discussions/49';
+export const WORKSHOP_URL = 'https://github.com/Misakago/langcore-live2d-studio/discussions';
 export const APPLICATION_URL = 'https://github.com/Misakago/langcore-live2d-studio/issues/new?template=05-capsule-slot.yml';
 
 export function getPrompt(locale: Locale, variant: 'capsule' | 'workshop'): string {

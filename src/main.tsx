@@ -1,10 +1,11 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
-import PetApp from './PetApp';
 import { I18nProvider } from './i18n/translations';
 import { installFastTooltips } from './utils/fastTooltip';
+
+const PetApp = lazy(() => import('./PetApp'));
 
 const isPetMode =
   typeof window !== 'undefined' &&
@@ -20,6 +21,14 @@ if (typeof document !== 'undefined') {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <I18nProvider>{isPetMode ? <PetApp /> : <App />}</I18nProvider>
+    <I18nProvider>
+      {isPetMode ? (
+        <Suspense fallback={null}>
+          <PetApp />
+        </Suspense>
+      ) : (
+        <App />
+      )}
+    </I18nProvider>
   </StrictMode>
 );

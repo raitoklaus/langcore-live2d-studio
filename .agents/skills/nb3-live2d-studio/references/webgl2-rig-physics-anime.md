@@ -7,10 +7,10 @@ Avoid closed-source Live2D Cubism SDK lock-in by implementing pure TypeScript + 
 - **MultiPendulumChain**: Coupled damped spring-pendulum ODE chain where each child link inherits parent angular velocity/acceleration with configurable `{ length, reaction, damping, stiffness, scale }`.
 
 ## 2. Hardware Stencil Masking (`src/engine/webglRenderer.ts`)
-Initialize WebGL2 with `{ alpha: true, antialias: true, stencil: true, premultipliedAlpha: true }`:
-1. **Eye Masking**: Write `eye_L_sclera` / `eye_R_sclera` alpha (`> 0.08`) into Stencil Buffer (`ref = 1` / `ref = 2`), then render `iris`, `highlight_sub`, `highlight_main`, and `starry` with `STENCIL_TEST` (`gl.EQUAL`).
-2. **Mouth Masking**: Write `mouth_cavity` into Stencil Buffer (`ref = 3`), then render `mouth_tongue` and `mouth_teeth` clipped strictly inside the cavity.
-3. **Neck Shadow Masking**: Write `body_inner` into Stencil Buffer (`ref = 4`), then render `neck_shadow` so the jaw shadow never spills outside the neck silhouette.
+Initialize WebGL2 with `{ alpha: true, antialias: true, stencil: true, premultipliedAlpha: true }`. Each masked draw clears the stencil buffer, writes the mask alpha (`u_alphaCutoff = 0.32`, `ref = 1`), and clips under `STENCIL_TEST` (`gl.EQUAL`, `1`). When `faceTurn` (`skull.active`) is active, clipped draws switch to an anti-aliased FBO clip mask (`u_mode == 4`):
+1. **Eye Masking**: Clip `iris`, `highlight_sub`, `highlight_main`, and `starry` to `eye_L_sclera` / `eye_R_sclera`.
+2. **Mouth Masking**: Clip `mouth_tongue` and `mouth_teeth` inside `mouth_cavity`.
+3. **Neck Shadow Masking**: Clip `neck_shadow` onto `body_inner` so the jaw shadow never spills outside the neck silhouette.
 
 ## 3. Battle-Tested Distortion Pitfalls & Fixes
 
@@ -45,14 +45,15 @@ Initialize WebGL2 with `{ alpha: true, antialias: true, stencil: true, premultip
 Real anime & commercial VTuber models intentionally break strict 3D occlusion to keep expressions readable through bangs:
 1. **Translucent Brows Over Bangs**: After drawing `hair_bangs`, draw a second pass of `brow_L` and `brow_R` on top of bangs at **`alpha = 0.68`** so raised/furrowed brows always read cleanly.
 2. **Translucent Upper Lashes Over Bangs**: Draw a subtle second pass of `eye_L_lashes_upper` and `eye_R_lashes_upper` over `hair_bangs` at **`alpha = 0.28`** so eye contours stay crisp behind hair strands.
-3. **Dynamic Bangs Cast Shadow (`u_mode == 3`)**: Immediately after `face_base` (and before eyes/brows), render `hair_bangs` in a tinted multiply/shadow shader mode (`u_mode == 3`, soft cool-indigo tint, low opacity, offset downward/sideways by `AngleX / AngleY`) clipped onto `face_base` to cast realistic forehead shadows.
+3. **Dynamic Bangs Cast Shadow (`u_mode == 3`)**: Immediately after `face_base` (and before eyes/brows), render `hair_bangs` in a tinted multiply/shadow shader mode (`u_mode == 3`, soft cool-indigo tint, low opacity, offset horizontally by `AngleX` and vertically by `offsetY * (1 + body6Dof.posZ * 0.13)`) clipped onto `face_base` to cast realistic forehead shadows.
 
 ## 5. Physics3 Coupled Pendulum Tuning (`src/engine/physics.ts`)
-Run 10 independent `MultiPendulumChain` instances updated with clamped `dt = clamp(dtRaw, 0.001, 0.05)`:
-- `hairFrontChain` (1-link bangs), `hairSideChain` (2-link mid+tip cascade), `hairBackChain` (2-link fluffy S-wave)
-- `ahogeChain` (low damping `3.6`, high reaction `1.45` for springy bounce)
-- `catEarChain` (stiff metallic spring `stiffness: 88`)
-- `eyeJellyXChain` / `eyeJellyYChain` (driven by gaze velocity + head acceleration; drives glossy iris highlights)
-- `lashWiggleChain` (high-frequency `stiffness: 120` outer lash micro-wiggle on blink)
-- `skirtChain` (heavy cloth `length: 1.45, stiffness: 32`), `ribbonChain` (2-link whip `damping: 3.1`), and `whaleTailChain` (3-stage coupled S-wave along `pivot → bounds center` for any `whale_tail*` animal tail)
+Run 11 independent `MultiPendulumChain` instances plus a 2D under-damped bust spring (`stepBust` → `ParamBustX` / `ParamBustY`) updated with clamped `dt = clamp(dtRaw, 0.001, 0.05)`:
+- `hairFrontChain` (1-stage bangs), `hairSideChain` (2-stage mid+tip cascade), `hairBackChain` (2-stage S-wave)
+- `ahogeChain` (1-stage, low damping `3.6`, high reaction `1.45` for springy bounce)
+- `catEarChain` (1-stage stiff spring `stiffness: 88` for articulated ears/headgear)
+- `eyeJellyXChain` / `eyeJellyYChain` (two 1-stage chains driven by gaze velocity + head acceleration; drives glossy iris highlights)
+- `lashWiggleChain` (1-stage high-frequency `stiffness: 120` outer lash micro-wiggle on blink)
+- `skirtChain` (1-stage heavy cloth `length: 1.45, stiffness: 32`), `ribbonChain` (2-stage whip `damping: 3.1`), and a 3-stage tail S-wave chain along `pivot → bounds center` (`tail` / `tail_*` and legacy `whale_tail*`)
+- `stepBust` (2D under-damped chest spring outputting `ParamBustX` / `ParamBustY` for local torso mesh deformation)
 - Plus organic auto-blink timer (`2.2–5.0s` randomized interval) and chest breathing (`sin(t)`).

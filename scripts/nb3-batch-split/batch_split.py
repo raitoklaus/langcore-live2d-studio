@@ -90,6 +90,17 @@ def strip(node):
     return node
 
 
+_SHA256_DIR_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _pass_label(raw_dir):
+    """Return the human-readable pass tag for `<out>/<name>/raw/<tag>/<sha256>` or direct `<dir>/<tag>` paths."""
+    raw_path = pathlib.Path(raw_dir)
+    if _SHA256_DIR_RE.fullmatch(raw_path.name) and raw_path.parent.name:
+        return raw_path.parent.name
+    return raw_path.name
+
+
 def request_dir(raw_dir, png, prompt, aspect, n_layers):
     # Keep old versions when the input, model or prompt changes: stale splits must never pass as new results.
     settings = json.dumps([MODEL, URL, "2K", aspect, n_layers, prompt]).encode()
@@ -141,24 +152,25 @@ def _atomic_write_bytes(path, payload):
 def call_api(img, prompt, aspect, raw_dir, n_layers, name, sem, key):
     """Return list of PIL layers; cached in raw_dir."""
     _require_imaging_deps()
+    pass_label = _pass_label(raw_dir)
     raw_dir.mkdir(parents=True, exist_ok=True)
     cache_paths = [raw_dir / f"layer_{i}.png" for i in range(n_layers)]
     if all(p.is_file() for p in cache_paths):
         try:
-            cached_layers = []
-            for p in cache_paths:
-                with Image.open(p) as im:
-                    cached_layers.append(im.convert("RGBA"))
-            return cached_layers
+            return [read_layer(p, i) for i, p in enumerate(cache_paths)]
         except Exception as e:
-            log(name, f"{raw_dir.name} cached layer unreadable ({e!r}), refetching")
+            if not key:
+                raise RuntimeError(
+                    f"{pass_label}: cached layer invalid ({e}); set GEMINI_API_KEY to regenerate"
+                ) from e
+            log(name, f"{pass_label} cached layer invalid ({e!r}), refetching")
             for p in cache_paths:
                 try:
                     p.unlink(missing_ok=True)
                 except OSError:
                     pass
     if not key:
-        raise RuntimeError(f"{raw_dir.parent.name}: cache miss, set GEMINI_API_KEY for generation")
+        raise RuntimeError(f"{pass_label}: cache miss, set GEMINI_API_KEY for generation")
     buf = io.BytesIO()
     img.save(buf, "PNG")
     input_png = buf.getvalue()
@@ -194,11 +206,11 @@ def call_api(img, prompt, aspect, raw_dir, n_layers, name, sem, key):
                     raise Blocked(last)
                 if e.code == 400 and "token count" not in txt:
                     raise RuntimeError(last)
-                log(name, f"{raw_dir.name} attempt {attempt + 1} failed: {last}")
+                log(name, f"{pass_label} attempt {attempt + 1} failed: {last}")
                 retry_wait = 30 * (attempt + 1)
             except Exception as e:  # timeouts, connection resets
                 last = repr(e)
-                log(name, f"{raw_dir.name} attempt {attempt + 1} failed: {last}")
+                log(name, f"{pass_label} attempt {attempt + 1} failed: {last}")
                 retry_wait = 20 * (attempt + 1)
         if retry_wait is not None:
             if attempt + 1 < max_attempts:
@@ -206,7 +218,7 @@ def call_api(img, prompt, aspect, raw_dir, n_layers, name, sem, key):
             continue
         if not isinstance(data, dict):
             last = f"unexpected JSON payload ({type(data).__name__})"
-            log(name, f"{raw_dir.name} attempt {attempt + 1} failed: {last}")
+            log(name, f"{pass_label} attempt {attempt + 1} failed: {last}")
             if attempt + 1 < max_attempts:
                 time.sleep(20 * (attempt + 1))
             continue
@@ -219,22 +231,23 @@ def call_api(img, prompt, aspect, raw_dir, n_layers, name, sem, key):
         images_in(data.get("steps", data), found)
         if len(found) != n_layers:
             last = f"expected {n_layers} layers, got {len(found)} (status {data.get('status')})"
-            log(name, f"{raw_dir.parent.name} attempt {attempt + 1}: {last}, retrying")
+            if attempt + 1 < max_attempts:
+                log(name, f"{pass_label} attempt {attempt + 1}: {last}, retrying")
+                time.sleep(20 * (attempt + 1))
+            else:
+                log(name, f"{pass_label} attempt {attempt + 1} failed: {last}")
             continue
         try:
             decoded = []
             for index, blk in enumerate(found):
                 raw_bytes = base64.b64decode(blk["data"])
-                with Image.open(io.BytesIO(raw_bytes)) as opened:
-                    if opened.format != "PNG" or (index and opened.mode != "RGBA"):
-                        raise ValueError(f"Layer {index} lacks native PNG transparency")
-                    im = opened.convert("RGBA")
+                im = read_layer(io.BytesIO(raw_bytes), index)
                 out_buf = io.BytesIO()
                 im.save(out_buf, "PNG")
                 decoded.append((im, out_buf.getvalue()))
         except Exception as e:
-            last = f"corrupt layer payload: {e!r}"
-            log(name, f"{raw_dir.name} attempt {attempt + 1} failed: {last}")
+            last = f"invalid layer payload: {e!r}"
+            log(name, f"{pass_label} attempt {attempt + 1} failed: {last}")
             if attempt + 1 < max_attempts:
                 time.sleep(20 * (attempt + 1))
             continue
@@ -247,9 +260,9 @@ def call_api(img, prompt, aspect, raw_dir, n_layers, name, sem, key):
         for i, (im, png_bytes) in enumerate(decoded):
             _atomic_write_bytes(raw_dir / f"layer_{i}.png", png_bytes)
             layers.append(im)
-        log(name, f"{raw_dir.name} ok: {len(found)} layers in {took:.0f}s, usage {(data.get('usage') or {}).get('total_tokens')}")
+        log(name, f"{pass_label} ok: {len(found)} layers in {took:.0f}s, usage {(data.get('usage') or {}).get('total_tokens')}")
         return layers
-    raise RuntimeError(f"{raw_dir.parent.name} gave up: {last}")
+    raise RuntimeError(f"{pass_label} gave up: {last}")
 
 
 _TLS = threading.local()

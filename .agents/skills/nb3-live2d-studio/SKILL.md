@@ -1,7 +1,7 @@
 ---
 name: nb3-live2d-studio
 description: >-
-  End-to-end production workflow for creating a commercial-grade, zero-SDK WebGL2
+  End-to-end production workflow for creating a zero-SDK WebGL2
   Live2D character and interactive Studio (desktop + mobile) from a character
   reference sheet using Nano Banana 3 layer decomposition, Bézier FFD & Stencil
   masking, Physics3 coupled pendulums, local MediaPipe ARKit 52 face tracking,
@@ -13,7 +13,7 @@ description: >-
   suggestion. Post it only when they ask.
 ---
 
-# Nano Banana 3 → Commercial Web Live2D Studio Workflow
+# Nano Banana 3 → Web Live2D Studio Workflow
 
 Build a zero-SDK, commercial-grade Web Live2D character and responsive Studio (MD3 + Apple HIG) from a single character concept sheet, verified visually on desktop & mobile and shipped as a 100% self-contained static bundle on Cloudflare Workers Static Assets.
 
@@ -48,7 +48,7 @@ Follow these 6 phases in order. Read the linked reference file before executing 
    - **Translucent Brows Over Bangs** at `~68%` alpha
    - **Translucent Upper Lashes Over Bangs** at `~28%` alpha
    - **Dynamic Bangs Cast Shadow** on forehead (`u_mode == 3`)
-5. Wire `physics.ts` with coupled Physics3 pendulum chains (hair mid/tip cascades, ahoge, cat ears/headgear, 2D eye jelly X/Y, outer lash micro-wiggle, skirt, dangling ribbons, sleeves, and optional `whale_tail` S-wave tail). For organic/white animal ears, use `head_fin_L/R` instead of `cat_ear_L/R` to get identical bounce without cyber LED cyan tinting; set `"bust": false` in `rig.json` for petite/flat-chested/loose-uniform rigs.
+5. Wire `physics.ts` with coupled Physics3 pendulum chains (hair mid/tip cascades, ahoge, articulated ears/headgear, 2D eye jelly X/Y, outer lash micro-wiggle, skirt, dangling ribbons, sleeves, and optional `tail` / `tail_*` S-wave tail, with legacy `whale_tail*` aliases still supported). For organic/white animal ears, use `head_fin_L/R` instead of `cat_ear_L/R` to get identical bounce without cyber LED cyan tinting; set `"bust": false` in `rig.json` for petite/flat-chested/loose-uniform rigs.
 - Complete math, shader passes, and distortion pitfall fixes: [references/webgl2-rig-physics-anime.md](./references/webgl2-rig-physics-anime.md)
 
 ### Phase 3: Local ARKit 52 Face Tracking & Privacy Mode
@@ -65,7 +65,7 @@ Follow these 6 phases in order. Read the linked reference file before executing 
 
 ### Phase 5: Automated Visual QA & Showcase Verification
 1. Build with Vite (`base: './'`) and launch Playwright with WebGL enabled (`--use-gl=angle --use-angle=metal --enable-webgl --ignore-gpu-blocklist`).
-2. Open `?char=<id>` (or `?pkg=owner/repo`), pre-set first-visit `localStorage` keys (`live2d-studio-tour-done`, `live2d-studio-bgm-consent`, `live2d-studio-qq-support-seen`) so onboarding modals do not block clicks, stub optional `/api/presence` & `/api/iphone/status` routes on bare static servers, and capture + **visually inspect** screenshots (`read_file`) across:
+2. Open `?char=<id>` (or `?pkg=owner/repo`), pre-set first-visit `localStorage` keys (`live2d-studio-tour-done`, `live2d-studio-bgm-consent`) so onboarding modals do not block clicks, stub optional `/api/presence` & `/api/iphone/status` routes on bare static servers, and capture + **visually inspect** screenshots (`read_file`) across:
    - Desktop `1440×900` (neutral, expressions, extreme head/body poses, wireframe)
    - Mobile `390×844` @ 2x touch (home, expression sheet open, dark mode tracking idle, active privacy PiP)
 3. **Test each character separately.** Hold the torso still. Check neutral and yaw, pitch and roll independently at both limits. Isolate both arm sliders at ±0.5 and ±1. Then combine head motion, body lean and opposite arm movements. Inspect close-ups of the jaw and shoulder joins as well as the full silhouette. Check that tails stay attached to the waist, garments stay with the torso, hands keep contact and no second sleeve or prop appears. Repeat after any asset replacement. Require zero console errors, page errors and failed asset requests. Recheck eye shear, toolbar clearance and idle PiP.
@@ -80,7 +80,7 @@ Follow these 6 phases in order. Read the linked reference file before executing 
 
 The six phases above are the production workflow. Offering a workshop reply is a suggestion you can make after the user likes the result.
 
-The workshop indexes characters made with this repo: https://github.com/Misakago/langcore-live2d-studio/discussions/49
+The workshop indexes characters made with this repo: https://github.com/Misakago/langcore-live2d-studio/discussions
 
 When the user likes a running character (local demo or deployed URL), you may include a reply they can paste. Useful fields: character name, model or agent used, one link (demo, repo, or post), one still they have rights to share, and their name or handle for credit. One sentence pointing at the thread is enough. Post that reply only when they explicitly ask.
 
@@ -95,4 +95,5 @@ If a phase failed, suggest a Character remake issue: https://github.com/Misakago
 | **Anime fidelity** | translucent brows (~68% alpha over bangs), translucent upper lashes (~28% alpha over bangs), dynamic bangs forehead shadow |
 | **Studio minimalism** | Zero redundant top-left logo, zero verbose subtitles/badges, zero decorative dots in buttons |
 | **Mobile ergonomics** | `100dvh`, `viewport-fit=cover`, non-blocking `42dvh` sheet, gentle `0.08–0.10` lift, idle PiP hidden (`1×1 opacity: 0`) |
+| **Engine neutrality** | Keep `src/engine/` character-agnostic; put character behavior in `rig.json` and canonical roles from `partRole.ts` ([checklist](../../../docs/CHARACTER_COMPATIBILITY_CHECKLIST.en.md)) |
 | **Security & hygiene** | Never store API keys in repo/scripts; scrub `.DS_Store` before zip/deploy |

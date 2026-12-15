@@ -110,6 +110,7 @@ When starting work on a new device or handing off to another AI agent:
 
 ## 6. Handoff Log
 
+- **2026-12-15**: Merged upstream `origin/main` (`87b103a..22ed119`: declarative `physicsScale`/`attach`/`overBangs`/`glowOverlay`, `expressionAxes`, seekable music player + beat groove, eyes-only cursor gaze, local mouth Texture Viewer, iPhone VTS/webcam/gyro fixes, XiaoXiao pack, lazy `PetApp` & OBS perf optimizations) while preserving all Axia Aoi features, `README.md`, and `AGENTS.md`.
 - **2026-12-15 (`a55b7d6`)**: Replaced `README.md` with Axia Aoi OC documentation (crediting `Misakago/langcore-live2d-studio`), included `Axia Aoi.png` and `assets-src/` in the personal fork, and synced `fork/main` with `fork/feat/character-axia-aoi`.
 - **2026-12-14 (`36d3c24`)**: Fixed diagonal `Down-Left`/`Down-Right` skull denting by replacing sheared hair dome with a true 3D spherical-dome depth envelope (`hc=-0.53`, `R=1.60`) + rigid 2D diagonal roll + calibrated short-bob Physics3 sway (`0.42x` side / `0.48x` back).
 - **2026-12-14 (`f9dabb3`)**: Added optional `faceTurn.turnScale` (`0.76`) and `faceTurn.hairMode` (`'dome'`) for Axia Aoi's calibrated 9-axis 3D head.

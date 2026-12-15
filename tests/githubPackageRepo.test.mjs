@@ -481,3 +481,159 @@ test('fetchGitHubPackage resolves floating refs to commit SHA via /api/github-re
   assert.equal(pinnedSha, null);
   assert.equal(resolverCalled, false);
 });
+
+test('fetchGitHubPackage preserves remote expressions, hidesParts, sibling transforms, 5-locale prop labels, and multi-codepoint emoji', async () => {
+  const rawBase = 'https://raw.githubusercontent.com/alice/duo-pack/main';
+  const tooManyExpressions = Array.from({ length: 30 }, (_, i) => ({
+    id: `expr_${i}`,
+    name: `Expr ${i}`,
+    nameZh: `表情${i}`,
+    accent: i === 0 ? '#FF66CC' : 'not-a-color',
+    params: {
+      ParamEyeLOpen: 1,
+      ParamEyeROpen: i === 0 ? 0 : 1,
+      ParamUnknownInjected: 99,
+      ParamMouthOpenY: Number.NaN,
+    },
+    partVisibility: i === 0 ? { hand_R: false, hand_R_peace: true } : undefined,
+    keywords: i === 0 ? ['wink', '剪刀手'] : undefined,
+  }));
+
+  const packA = {
+    schema: 1,
+    id: 'angel',
+    accent: '#F472B6',
+    assetBase: '.',
+    rig: 'rig.json',
+    avatar: { candidates: ['avatar.png'], badgeStyle: 'portrait' },
+    render: { bangsShadow: { alpha: 0.2, offsetY: 10 } },
+    license: 'MIT',
+    props: [
+      {
+        id: 'prop_hand_smartphone_R',
+        icon: '📱✨🌈🔥🚀', // >4 surrogate-pair emoji: must slice cleanly to 4 code points, never torn surrogate!
+        attach: 'hand_R',
+        hidesParts: ['hand_R', 'hand_R_nails'],
+        label: {
+          'zh-CN': '手机',
+          'zh-TW': '手機',
+          en: 'Smartphone',
+          ja: 'スマホ',
+          ko: '스마트폰',
+        },
+        keywords: ['手机', 'phone'],
+      },
+    ],
+    transform: {
+      target: 'dark',
+      icon: '🌙✨',
+      label: {
+        'zh-CN': '下播切换',
+        'zh-TW': '下播切換',
+        en: 'End Stream',
+        ja: '配信終了',
+        ko: '방송 종료',
+      },
+      keywords: ['end stream', '下播'],
+      accent: '#A855F7',
+      flashColor: '#C084FC',
+    },
+    expressions: tooManyExpressions,
+    i18n: {
+      'zh-CN': { name: '天使', studioTitle: '天使', tagline: '测试', featureHint: '', keywords: 'angel' },
+      en: { name: 'Angel', studioTitle: 'Angel', tagline: 'Test', featureHint: '', keywords: 'angel' },
+    },
+  };
+
+  const packB = {
+    schema: 1,
+    id: 'dark',
+    accent: '#7C3AED',
+    assetBase: '.',
+    rig: 'rig.json',
+    avatar: { candidates: ['avatar.png'], badgeStyle: 'portrait' },
+    render: { bangsShadow: { alpha: 0.2, offsetY: 10 } },
+    license: 'MIT',
+    transform: {
+      target: 'angel',
+      icon: '👼✨',
+      label: {
+        'zh-CN': '开播变身',
+        'zh-TW': '開播變身',
+        en: 'Go Live',
+        ja: '配信開始',
+        ko: '방송 시작',
+      },
+      keywords: ['go live', '开播'],
+    },
+    i18n: {
+      'zh-CN': { name: '暗面', studioTitle: '暗面', tagline: '测试', featureHint: '', keywords: 'dark' },
+      en: { name: 'Dark', studioTitle: 'Dark', tagline: 'Test', featureHint: '', keywords: 'dark' },
+    },
+  };
+
+  const langcore = {
+    schema: 1,
+    name: 'Duo Pack',
+    author: 'alice',
+    characters: [
+      { pack: 'characters/angel/pack.json' },
+      { pack: 'characters/dark/pack.json' },
+    ],
+  };
+
+  const pkg = await fetchGitHubPackage('alice/duo-pack', async (url) => {
+    const u = String(url);
+    if (u === `${rawBase}/langcore.json`) return { ok: true, status: 200, json: async () => langcore };
+    if (u === `${rawBase}/characters/angel/pack.json`) return { ok: true, status: 200, json: async () => packA };
+    if (u === `${rawBase}/characters/dark/pack.json`) return { ok: true, status: 200, json: async () => packB };
+    return { ok: false, status: 404 };
+  });
+
+  assert.equal(pkg.characters.length, 2);
+  const [angel, dark] = pkg.characters;
+
+  // Prop preserves hidesParts, all 5 locales, and intact 4-codepoint surrogate-pair emoji
+  assert.equal(angel.props.length, 1);
+  const phone = angel.props[0];
+  assert.deepEqual(phone.hidesParts, ['hand_R', 'hand_R_nails']);
+  assert.equal(phone.icon, '📱✨🌈🔥');
+  assert.equal([...phone.icon].length, 4);
+  assert.equal(phone.icon.isWellFormed(), true);
+  assert.deepEqual(phone.label, {
+    'zh-CN': '手机',
+    'zh-TW': '手機',
+    en: 'Smartphone',
+    ja: 'スマホ',
+    ko: '스마트폰',
+  });
+  assert.equal(phone.keywords, '手机 phone');
+
+  // Sibling transform targets resolve to namespaced gh:<repo.spec>:<target> and keep 5 locales + emoji
+  assert.equal(angel.transform?.target, 'gh:alice/duo-pack:dark');
+  assert.equal(dark.transform?.target, 'gh:alice/duo-pack:angel');
+  assert.equal(angel.transform?.icon, '🌙✨');
+  assert.equal(angel.transform?.accent, '#A855F7');
+  assert.equal(angel.transform?.flashColor, '#C084FC');
+  assert.deepEqual(angel.transform?.label, {
+    'zh-CN': '下播切换',
+    'zh-TW': '下播切換',
+    en: 'End Stream',
+    ja: '配信終了',
+    ko: '방송 종료',
+  });
+
+  // Expressions capped at PACKAGE_LIMITS.maxDeclarativeExpressions (24), invalid params stripped, partVisibility preserved
+  assert.equal(angel.expressions?.length, 24);
+  assert.deepEqual(angel.expressions?.[0], {
+    id: 'expr_0',
+    name: 'Expr 0',
+    nameZh: '表情0',
+    accent: '#FF66CC',
+    description: '表情0',
+    params: { ParamEyeLOpen: 1, ParamEyeROpen: 0 },
+    partVisibility: { hand_R: false, hand_R_peace: true },
+    keywords: 'wink 剪刀手',
+  });
+  assert.equal(angel.expressions?.[1].accent, '#EC4899');
+});

@@ -17,7 +17,9 @@ import {
   MINI_STAGE_DEFAULT_PAN_X,
   MINI_STAGE_DEFAULT_PAN_Y,
   MINI_STAGE_DEFAULT_ZOOM,
+  resolveMiniStageBackground,
   type MiniStageBackground,
+  type MiniStageCustomBackground,
 } from '../bridge/miniStagePip';
 import { useI18n } from '../i18n/translations';
 import { installFastTooltips } from '../utils/fastTooltip';
@@ -29,6 +31,7 @@ export interface MiniStagePipViewProps {
   partStates: Record<string, { visible: boolean; opacity: number }>;
   showMeshWireframe: boolean;
   head9AxisEnabled?: boolean;
+  customBackground?: MiniStageCustomBackground | null;
   webcamActive: boolean;
   cameraStarting: boolean;
   faceDetected: boolean;
@@ -47,6 +50,7 @@ export const MiniStagePipView: React.FC<MiniStagePipViewProps> = ({
   partStates,
   showMeshWireframe,
   head9AxisEnabled = true,
+  customBackground = null,
   webcamActive,
   cameraStarting,
   faceDetected,
@@ -63,7 +67,22 @@ export const MiniStagePipView: React.FC<MiniStagePipViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<Live2DWebGLRenderer | null>(null);
 
-  const [bgStyle, setBgStyle] = useState<MiniStageBackground>('theme');
+  const [bgStyle, setBgStyle] = useState<MiniStageBackground>(() =>
+    customBackground ? 'stage' : 'theme'
+  );
+  const prevCustomBgKeyRef = useRef<string | null>(customBackground?.key ?? null);
+
+  useEffect(() => {
+    const nextKey = customBackground?.key ?? null;
+    if (nextKey === prevCustomBgKeyRef.current) return;
+    prevCustomBgKeyRef.current = nextKey;
+    if (nextKey) {
+      // Auto-adopt new main-stage background only when user has not pinned Dark or Chroma (OBS)
+      setBgStyle((cur) => (cur === 'theme' ? 'stage' : cur));
+    } else {
+      setBgStyle((cur) => resolveMiniStageBackground(cur, false));
+    }
+  }, [customBackground?.key]);
   const [zoom, setZoom] = useState<number>(MINI_STAGE_DEFAULT_ZOOM);
   const [pan, setPan] = useState<{ x: number; y: number }>({
     x: MINI_STAGE_DEFAULT_PAN_X,
@@ -234,20 +253,27 @@ export const MiniStagePipView: React.FC<MiniStagePipViewProps> = ({
     dragRef.current.active = false;
   };
 
-  const bgLabel =
-    bgStyle === 'theme'
-      ? t.miniStageBgTheme
-      : bgStyle === 'dark'
-        ? t.miniStageBgDark
-        : t.miniStageBgChroma;
+  const hasCustomBackground = Boolean(customBackground);
+  const effectiveBgStyle = resolveMiniStageBackground(bgStyle, hasCustomBackground);
 
-  const stageBgClass = bgStyle === 'theme' ? 'studio-stage-grid' : '';
+  const bgLabel =
+    effectiveBgStyle === 'stage'
+      ? t.miniStageBgStage
+      : effectiveBgStyle === 'theme'
+        ? t.miniStageBgTheme
+        : effectiveBgStyle === 'dark'
+          ? t.miniStageBgDark
+          : t.miniStageBgChroma;
+
+  const stageBgClass = effectiveBgStyle === 'theme' ? 'studio-stage-grid' : '';
   const stageBgStyle: React.CSSProperties =
-    bgStyle === 'dark'
-      ? { background: 'radial-gradient(circle at 50% 40%, #17223a 0%, #090d16 100%)' }
-      : bgStyle === 'chroma'
-        ? { background: '#00b140' }
-        : {};
+    effectiveBgStyle === 'stage' && customBackground
+      ? customBackground.style
+      : effectiveBgStyle === 'dark'
+        ? { background: 'radial-gradient(circle at 50% 40%, #17223a 0%, #090d16 100%)' }
+        : effectiveBgStyle === 'chroma'
+          ? { background: '#00b140' }
+          : {};
 
   return (
     <div
@@ -314,7 +340,7 @@ export const MiniStagePipView: React.FC<MiniStagePipViewProps> = ({
       >
         <button
           type="button"
-          onClick={() => setBgStyle((cur) => cycleMiniStageBackground(cur))}
+          onClick={() => setBgStyle((cur) => cycleMiniStageBackground(cur, hasCustomBackground))}
           className="md3-interactive h-7 px-2 rounded-full text-[11px] font-medium flex items-center gap-1 cursor-pointer whitespace-nowrap"
           style={{
             background: 'var(--md-sys-color-surface-container)',

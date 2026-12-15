@@ -2,7 +2,7 @@ import { copyTextToClipboard, selectCopyField } from '../utils/clipboard';
 import { useRef, useState, type ReactNode } from 'react';
 import { useModalDialog } from '../hooks/useModalDialog';
 import {
-  Camera, Check, ChevronDown, CircleHelp, Copy, Download, ExternalLink, EyeOff, Grid3X3, Layers, Link2,
+  Check, Copy, Camera, ChevronDown, CircleHelp, Download, ExternalLink, EyeOff, Grid3X3, Layers, Link2,
   Moon, Music2, Ribbon, Sun, Upload, Users, X,
 } from 'lucide-react';
 import { useI18n } from '../i18n/translations';
@@ -14,14 +14,9 @@ import { Md3BackdropSelect } from './Md3BackdropSelect';
 import type { MusicChoice } from './OptionMenu';
 import {
   BilibiliLogoIcon, BILIBILI_URL, DiscordLogoIcon, DISCORD_URL, GitHubLogoIcon,
-  GITHUB_REPO_URL, QQ_GROUP_URL, XLogoIcon, X_POST_URL,
+  GITHUB_REPO_URL, QQ_GROUP_URL, QQLogoIcon, XLogoIcon, X_POST_URL,
 } from './BrandLinkWithGuide';
 
-const contacts = import.meta.glob<string>(['../../docs/qq-group.png', '../../docs/wechat-contact.jpg'], {
-  eager: true, import: 'default',
-});
-const qqGroupImage = contacts['../../docs/qq-group.png'];
-const weChatContact = contacts['../../docs/wechat-contact.jpg'];
 
 interface Props {
   mobile: boolean;
@@ -84,34 +79,10 @@ export function ShareFallback({ url, title, note, onClose }: { url: string; titl
   );
 }
 
-export function WeChatContactDialog({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n();
-  return (
-    <Panel title={t.weChatTitle} onClose={onClose}>
-      {weChatContact ? <div className="wechat-invite">
-        <a className="wechat-image" href={weChatContact} target="_blank" rel="noopener noreferrer"
-          aria-label={t.weChatAlt}>
-          <img src={weChatContact} alt={t.weChatAlt} width="1092" height="1490" />
-        </a>
-        <div className="flex flex-col gap-3">
-          <p className="text-sm leading-relaxed">{t.weChatGuide}</p>
-          <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">{t.weChatPhone}</p>
-          <div className="wechat-actions">
-            <a className="md3-interactive" href={weChatContact} download="langcore-wechat.jpg">
-              <Download size={16} />{t.weChatSave}
-            </a>
-            <a className="md3-interactive" href={weChatContact} target="_blank" rel="noopener noreferrer">
-              {t.weChatOriginal}<ExternalLink size={15} />
-            </a>
-          </div>
-        </div>
-      </div> : (
-        <a className="flex items-center gap-2 py-3 underline" href={GITHUB_REPO_URL + '/blob/main/docs/wechat-contact.jpg'}
-          target="_blank" rel="noopener noreferrer">{t.weChatOriginal}<ExternalLink size={15} /></a>
-      )}
-    </Panel>
-  );
-}
+// The single-character source ZIP omits community artwork.
+const qqGroupImage = import.meta.glob<string>('../../docs/qq-group.png', {
+  eager: true, import: 'default',
+})['../../docs/qq-group.png'];
 
 const QQ_GROUP_NUMBER = '1137322972';
 
@@ -148,9 +119,6 @@ export function QQGroupDialog({ onClose }: { onClose: () => void }) {
           </p>
         </div>
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-        {t.feedbackGuide}
-      </p>
     </Panel>
   );
 }
@@ -162,6 +130,7 @@ export function StudioTools(p: Props) {
     action();
   };
   const sources = [
+    [QQ_GROUP_URL, t.qqLabel, t.qqTooltip, <QQLogoIcon />],
     [GITHUB_REPO_URL, 'GitHub', t.githubTooltip, <GitHubLogoIcon />],
     [BILIBILI_URL, 'Bilibili', t.biliTooltip, <BilibiliLogoIcon />],
     [X_POST_URL, 'X', t.xPostTooltip, <XLogoIcon />],

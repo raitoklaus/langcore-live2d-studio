@@ -1,4 +1,9 @@
 import { parseCreator } from './creator';
+import {
+  parseExpressionSpec,
+  parsePropSpec,
+  parseTransformSpec,
+} from './packSpecParsers';
 import type {
   CharacterExpressionSpec,
   CharacterId,
@@ -6,10 +11,9 @@ import type {
   CharacterPackCopy,
   CharacterPoseSpec,
   CharacterPropSpec,
+  CharacterTransformSpec,
   PackLocale,
-  PropAttachAnchor,
 } from './types';
-import type { ParamId, ParamValues } from '../types/live2d';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -40,37 +44,6 @@ function parseCopy(raw: unknown, field: string): CharacterPackCopy {
   };
 }
 
-const VALID_PROP_ANCHORS = new Set<PropAttachAnchor>([
-  'head',
-  'head_float',
-  'hand_R',
-  'hand_L',
-  'shoulder_R',
-  'shoulder_L',
-]);
-
-function parsePropSpec(raw: unknown, field: string): CharacterPropSpec {
-  if (!isRecord(raw)) throw new Error(`Invalid prop spec "${field}"`);
-  const id = asNonEmptyString(raw.id, `${field}.id`);
-  const icon = asNonEmptyString(raw.icon, `${field}.icon`);
-  const attachRaw = asNonEmptyString(raw.attach, `${field}.attach`) as PropAttachAnchor;
-  if (!VALID_PROP_ANCHORS.has(attachRaw)) {
-    throw new Error(`Invalid prop attach "${attachRaw}" in ${field}`);
-  }
-  if (!isRecord(raw.label)) throw new Error(`Missing prop label in ${field}`);
-  const label: Partial<Record<PackLocale, string>> & { 'zh-CN': string; en: string } = {
-    'zh-CN': asNonEmptyString(raw.label['zh-CN'], `${field}.label.zh-CN`),
-    en: asNonEmptyString(raw.label.en, `${field}.label.en`),
-  };
-  for (const loc of ['zh-TW', 'ja', 'ko'] as const) {
-    if (typeof raw.label[loc] === 'string' && raw.label[loc].trim().length > 0) {
-      label[loc] = raw.label[loc];
-    }
-  }
-  const keywords = typeof raw.keywords === 'string' ? raw.keywords : id;
-  return { id, icon, attach: attachRaw, label, keywords };
-}
-
 function parseLocaleLabel(
   raw: unknown,
   field: string
@@ -88,30 +61,6 @@ function parseLocaleLabel(
   return label;
 }
 
-function parseExpressionSpec(raw: unknown, field: string): CharacterExpressionSpec {
-  if (!isRecord(raw)) throw new Error(`Invalid expression spec "${field}"`);
-  const id = asNonEmptyString(raw.id, `${field}.id`);
-  const accent = typeof raw.accent === 'string' && raw.accent.trim() ? raw.accent : '#2894F4';
-  const label = parseLocaleLabel(raw.label, `${field}.label`);
-  const description = typeof raw.description === 'string' ? raw.description : undefined;
-  const params: Partial<ParamValues> = {};
-  if (isRecord(raw.params)) {
-    for (const [k, v] of Object.entries(raw.params)) {
-      if (typeof v === 'number' && Number.isFinite(v)) {
-        params[k as ParamId] = v;
-      }
-    }
-  }
-  const fxParts = Array.isArray(raw.fxParts)
-    ? raw.fxParts.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
-    : undefined;
-  const toggleFxPart =
-    typeof raw.toggleFxPart === 'string' && raw.toggleFxPart.trim().length > 0
-      ? raw.toggleFxPart
-      : undefined;
-  return { id, accent, label, description, params, fxParts, toggleFxPart };
-}
-
 function parsePoseSpec(raw: unknown, field: string): CharacterPoseSpec {
   if (!isRecord(raw)) throw new Error(`Invalid pose spec "${field}"`);
   const id = asNonEmptyString(raw.id, `${field}.id`);
@@ -125,7 +74,6 @@ function parsePoseSpec(raw: unknown, field: string): CharacterPoseSpec {
   const label = parseLocaleLabel(raw.label, `${field}.label`);
   return { id, partId, hideParts, label };
 }
-
 function parseCharacterPack(raw: unknown, sourcePath: string): CharacterPack {
   if (!isRecord(raw)) {
     throw new Error(`Character pack ${sourcePath} must export an object`);
@@ -212,10 +160,27 @@ function parseCharacterPack(raw: unknown, sourcePath: string): CharacterPack {
   const props: CharacterPropSpec[] = Array.isArray(raw.props)
     ? raw.props.map((item, idx) => parsePropSpec(item, `${sourcePath}.props[${idx}]`))
     : [];
-
-  const expressions: CharacterExpressionSpec[] | undefined = Array.isArray(raw.expressions)
-    ? raw.expressions.map((item, idx) => parseExpressionSpec(item, `${sourcePath}.expressions[${idx}]`))
-    : undefined;
+  const transform =
+    raw.transform !== undefined
+      ? parseTransformSpec(raw.transform, `${sourcePath}.transform`)
+      : undefined;
+  const expressions: CharacterExpressionSpec[] | undefined =
+    raw.expressions !== undefined
+      ? (() => {
+          if (!Array.isArray(raw.expressions)) {
+            throw new Error(`Invalid expressions list in ${sourcePath}`);
+          }
+          const seenIds = new Set<string>();
+          return raw.expressions.map((item, idx) => {
+            const spec = parseExpressionSpec(item, `${sourcePath}.expressions[${idx}]`);
+            if (seenIds.has(spec.id)) {
+              throw new Error(`Duplicate expression id "${spec.id}" in ${sourcePath}`);
+            }
+            seenIds.add(spec.id);
+            return spec;
+          });
+        })()
+      : undefined;
 
   const poses: CharacterPoseSpec[] | undefined = Array.isArray(raw.poses)
     ? raw.poses.map((item, idx) => parsePoseSpec(item, `${sourcePath}.poses[${idx}]`))
@@ -240,8 +205,9 @@ function parseCharacterPack(raw: unknown, sourcePath: string): CharacterPack {
       ...(mouthLine ? { mouthLine } : {}),
     },
     props,
-    expressions,
-    poses,
+    ...(transform ? { transform } : {}),
+    ...(expressions && expressions.length > 0 ? { expressions } : {}),
+    ...(poses && poses.length > 0 ? { poses } : {}),
     license,
     i18n,
   };
@@ -367,9 +333,16 @@ export function resolvePropLabel(prop: CharacterPropSpec, locale: PackLocale): s
 }
 
 export function resolveExpressionLabel(spec: CharacterExpressionSpec, locale: PackLocale): string {
-  return spec.label[locale] ?? spec.label.en ?? spec.label['zh-CN'];
+  return spec.label?.[locale] ?? spec.label?.en ?? spec.label?.['zh-CN'] ?? (locale === 'zh-CN' || locale === 'zh-TW' ? spec.nameZh : spec.name);
 }
 
 export function resolvePoseLabel(spec: CharacterPoseSpec, locale: PackLocale): string {
   return spec.label[locale] ?? spec.label.en ?? spec.label['zh-CN'];
+}
+
+export function resolveTransformLabel(
+  transform: CharacterTransformSpec,
+  locale: PackLocale
+): string {
+  return transform.label[locale] ?? transform.label.en ?? transform.label['zh-CN'];
 }

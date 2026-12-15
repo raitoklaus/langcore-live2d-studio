@@ -22,6 +22,10 @@
     590.29,
     215.35
   ],
+  "expressionAxes": {
+    "openMouth": -8,
+    "closedMouth": -12
+  },
   "bust": false,
   "canvasWidth": 1152,
   "canvasHeight": 1536,
@@ -715,7 +719,7 @@
       "src": "./characters/ai-claude/parts/mouth_tongue.png",
       "bounds": {
         "x": 581,
-        "y": 212,
+        "y": 216,
         "w": 19,
         "h": 10
       },

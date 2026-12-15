@@ -35,6 +35,11 @@ import {
 
 export { parseSpeechEmotionTags, type ParsedSpeechEmotionTags, type SpeechEmotionTag };
 
+import {
+  normalizePrefixedCloudVoice,
+  resolveCloudSpeechPayload,
+  syncCloudVoiceForModelChange,
+} from './cloudTtsProviders.ts';
 import { speechEndpoint, speechEndpointChanged } from './speechEndpoint.ts';
 
 export type SpeechEngineId = 'browser' | 'cloud';
@@ -186,8 +191,22 @@ function loadSettings(): SpeechSettings {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return base;
-    const parsed = JSON.parse(raw) as Partial<SpeechSettings>;
-    return { ...base, ...parsed };
+    const parsed = JSON.parse(raw) as Partial<SpeechSettings> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return base;
+    const merged: SpeechSettings = {
+      ...base,
+      ...parsed,
+      cloudBaseUrl: typeof parsed.cloudBaseUrl === 'string' ? parsed.cloudBaseUrl : base.cloudBaseUrl,
+      cloudApiKey: typeof parsed.cloudApiKey === 'string' ? parsed.cloudApiKey : base.cloudApiKey,
+      cloudModel: typeof parsed.cloudModel === 'string' ? parsed.cloudModel : base.cloudModel,
+      cloudVoice: typeof parsed.cloudVoice === 'string' ? parsed.cloudVoice : base.cloudVoice,
+    };
+    merged.cloudVoice = normalizePrefixedCloudVoice(
+      merged.cloudBaseUrl,
+      merged.cloudModel,
+      merged.cloudVoice
+    );
+    return merged;
   } catch {
     return base;
   }
@@ -373,9 +392,27 @@ export class SpeechEngine {
   }
 
   public updateSettings(patch: Partial<SpeechSettings>): void {
+    const previous = this.settings;
     const endpointChanged = patch.cloudBaseUrl !== undefined &&
-      speechEndpointChanged(this.settings.cloudBaseUrl, patch.cloudBaseUrl);
-    this.settings = { ...this.settings, ...patch };
+      speechEndpointChanged(previous.cloudBaseUrl, patch.cloudBaseUrl);
+    const next: SpeechSettings = { ...previous, ...patch };
+    if (patch.cloudVoice === undefined) {
+      if (patch.cloudModel !== undefined) {
+        next.cloudVoice = syncCloudVoiceForModelChange({
+          baseUrl: next.cloudBaseUrl,
+          previousModel: previous.cloudModel,
+          nextModel: next.cloudModel,
+          cloudVoice: next.cloudVoice,
+        });
+      } else if (patch.cloudBaseUrl !== undefined) {
+        next.cloudVoice = normalizePrefixedCloudVoice(
+          next.cloudBaseUrl,
+          next.cloudModel,
+          next.cloudVoice
+        );
+      }
+    }
+    this.settings = next;
     // A preset or a custom URL must never inherit another endpoint's credential.
     if (endpointChanged && patch.cloudApiKey === undefined) this.settings.cloudApiKey = '';
     try {
@@ -955,6 +992,11 @@ export class SpeechEngine {
       }
     };
 
+    const { model: requestModel, voice: requestVoice } = resolveCloudSpeechPayload({
+      cloudBaseUrl,
+      cloudModel,
+      cloudVoice,
+    });
     const requestInit: RequestInit = {
       method: 'POST',
       headers: {
@@ -962,8 +1004,8 @@ export class SpeechEngine {
         Authorization: `Bearer ${key}`,
       },
       body: JSON.stringify({
-        model: cloudModel.trim() || 'tts-1',
-        voice: cloudVoice.trim() || 'alloy',
+        model: requestModel,
+        voice: requestVoice,
         input: text,
         response_format: 'mp3',
         speed: clamp(rate, 0.25, 4),

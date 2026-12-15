@@ -187,6 +187,20 @@ export function resolvePetCloseResult<T extends PetStatusLike>(
 }
 
 /**
+ * Decides whether Studio may execute interactive voice/keyword stage commands (character
+ * transform, expression switch, prop toggle). Blocked in OBS mode and whenever a mutually
+ * exclusive full-stage mode (Holo Card, SAR Card, Desktop Pet) owns the stage.
+ */
+export function canAcceptStageInteractiveCommand(input: {
+  isObsMode: boolean;
+  holoCardOpen: boolean;
+  sarCardOpen: boolean;
+  petOpen: boolean;
+}): boolean {
+  return !input.isObsMode && !input.holoCardOpen && !input.sarCardOpen && !input.petOpen;
+}
+
+/**
  * Decides whether the Studio Agent Driver client should report itself paused to the bridge.
  * Matches every non-OBS condition where Studio skips `agentDriver.sample(...)` (Desktop Pet
  * active, or SAR Card modal pausing the hidden main loop without PiP / OBS streaming).
@@ -203,6 +217,11 @@ export function shouldPauseStudioAgentDriver(input: {
 /**
  * Decides what the main Studio `requestAnimationFrame` loop should execute on a given tick.
  *
+ * In OBS Browser Source mode (`isObsMode`):
+ * - The main WebGL2 stage always renders regardless of Studio overlay flags, while ~15Hz React
+ *   `setUiParams` / `setTelemetry` commits are disabled (`syncUiState: false`) because Studio
+ *   UI chrome is unmounted in OBS mode.
+ *
  * When the full-screen SAR Card modal covers Studio (`sarCardOpen && !isObsMode`):
  * - Hidden main-stage rendering and ~15Hz React `setUiParams` updates are always paused so
  *   `SarCardStage` and `SarLibraryPanel` do not re-render behind the modal.
@@ -215,7 +234,7 @@ export function resolveMainLoopPolicy(input: MainLoopPolicyInput): MainLoopPolic
       skipFrame: false,
       renderMainStage: true,
       renderMiniStage: false,
-      syncUiState: true,
+      syncUiState: false,
     };
   }
 

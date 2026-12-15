@@ -1,11 +1,15 @@
 import { parseCreator } from '../characters/creator.ts';
+import {
+  sanitizeExpressionList,
+  sanitizePropSpec,
+  sanitizeTransformSpec,
+} from '../characters/packSpecParsers.ts';
 import type {
   CharacterId,
   CharacterPack,
   CharacterPackCopy,
   CharacterPropSpec,
   PackLocale,
-  PropAttachAnchor,
 } from '../characters/types.ts';
 import {
   buildRepoBaseUrls,
@@ -161,15 +165,6 @@ export function parsePackageSpecList(raw: string | null | undefined): ParsedGitH
   return out;
 }
 
-const VALID_PROP_ANCHORS = new Set<PropAttachAnchor>([
-  'head',
-  'head_float',
-  'hand_R',
-  'hand_L',
-  'shoulder_R',
-  'shoulder_L',
-]);
-
 function parseRemoteCopy(raw: unknown, fallbackName: string): CharacterPackCopy {
   const rec = isRecord(raw) ? raw : {};
   const name = cleanText(rec.name, 36) || fallbackName;
@@ -197,6 +192,8 @@ export function parseRemoteCharacterPack(
     assetBaseUrl: string;
     fallbackAssetBaseUrl?: string;
     order?: number;
+    /** Optional raw character IDs belonging to the same repository for resolving sibling transform targets. */
+    siblingCharacterIds?: ReadonlySet<string> | readonly string[];
   }
 ): CharacterPack {
   if (!isRecord(raw)) {
@@ -327,23 +324,35 @@ export function parseRemoteCharacterPack(
 
   const props: CharacterPropSpec[] = [];
   if (Array.isArray(raw.props)) {
+    const seenPropIds = new Set<string>();
     for (const p of raw.props) {
-      if (!isRecord(p)) continue;
-      const pid = cleanText(p.id, 32);
-      const icon = cleanText(p.icon, 4) || '✨';
-      const attach = p.attach as PropAttachAnchor;
-      if (!pid || !VALID_PROP_ANCHORS.has(attach) || !isRecord(p.label)) continue;
-      const zh = cleanText(p.label['zh-CN'], 24) || pid;
-      const en = cleanText(p.label.en, 24) || zh;
-      props.push({
-        id: pid,
-        icon,
-        attach,
-        label: { 'zh-CN': zh, en },
-        keywords: cleanText(p.keywords, 64) || pid,
-      });
+      if (props.length >= 32) break;
+      const spec = sanitizePropSpec(p);
+      if (!spec || seenPropIds.has(spec.id)) continue;
+      seenPropIds.add(spec.id);
+      props.push(spec);
     }
   }
+
+  const siblingSet = opts.siblingCharacterIds
+    ? opts.siblingCharacterIds instanceof Set
+      ? opts.siblingCharacterIds
+      : new Set(opts.siblingCharacterIds)
+    : null;
+  const transform =
+    raw.transform !== undefined
+      ? sanitizeTransformSpec(raw.transform, (target) => {
+          if (siblingSet && siblingSet.has(target) && !target.startsWith('gh:')) {
+            return `gh:${opts.repo.spec}:${target}`;
+          }
+          return target;
+        }) ?? undefined
+      : undefined;
+
+  const expressions = sanitizeExpressionList(
+    raw.expressions,
+    PACKAGE_LIMITS.maxDeclarativeExpressions
+  );
 
   const accent =
     typeof raw.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.accent.trim())
@@ -369,6 +378,8 @@ export function parseRemoteCharacterPack(
       ...(mouthLine ? { mouthLine } : {}),
     },
     props,
+    ...(transform ? { transform } : {}),
+    ...(expressions ? { expressions } : {}),
     license,
     i18n,
     remoteSource: {
@@ -573,6 +584,30 @@ export async function fetchGitHubPackage(
           characters.push(charPack);
         } catch {
           // Skip malformed character entry rather than failing the whole repo
+        }
+      }
+    }
+
+    // Resolve sibling transform targets (`"ame"` -> `"gh:<repo.spec>:ame"`) across repo characters.
+    if (characters.length > 1) {
+      const repoIdPrefix = `gh:${repo.spec}:`;
+      const siblingRawIds = new Set<string>();
+      for (const ch of characters) {
+        if (ch.id.startsWith(repoIdPrefix)) {
+          siblingRawIds.add(ch.id.slice(repoIdPrefix.length));
+        }
+      }
+      for (let i = 0; i < characters.length; i++) {
+        const ch = characters[i];
+        const rawTarget = ch.transform?.target;
+        if (rawTarget && !rawTarget.startsWith('gh:') && siblingRawIds.has(rawTarget)) {
+          characters[i] = {
+            ...ch,
+            transform: {
+              ...ch.transform!,
+              target: `${repoIdPrefix}${rawTarget}`,
+            },
+          };
         }
       }
     }

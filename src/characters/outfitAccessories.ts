@@ -1,10 +1,11 @@
 import type { Live2DPartMeta } from '../types/live2d';
+import { isTailPartId } from '../engine/partRole.ts';
 
 /**
  * Body features that live in the `accessory` group but belong to the character itself
- * (same id prefixes `deriveRigCapabilities` reads) — never treated as removable outfit pieces.
+ * (same id rules `deriveRigCapabilities` reads) — never treated as removable outfit pieces.
  */
-const ANATOMY_ID_PREFIXES = ['cat_ear', 'whale_tail', 'head_fin'] as const;
+const ANATOMY_ID_PREFIXES = ['cat_ear', 'head_fin'] as const;
 
 export interface OutfitAccessoryRig {
   readonly neckPivot: readonly [number, number];
@@ -29,7 +30,7 @@ export function resolveOutfitAccessoryIds(
     if (part.group !== 'accessory') continue;
     if (!part.visible) continue;
     if (props.has(part.id) || part.id.startsWith('prop_')) continue;
-    if (ANATOMY_ID_PREFIXES.some((prefix) => part.id.startsWith(prefix))) continue;
+    if (isTailPartId(part.id) || ANATOMY_ID_PREFIXES.some((prefix) => part.id.startsWith(prefix))) continue;
     const centerY = part.bounds.y + part.bounds.h * 0.5;
     if (centerY <= neckY) continue;
     out.push(part.id);

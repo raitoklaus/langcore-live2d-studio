@@ -6,7 +6,7 @@ This repository uses a **Dual-Scope Licensing Model** that separates **Source Co
 
 ## Original characters
 
-**Can I sell my own model or use it in a monetized stream?** Yes, as far as Studio's licenses are concerned, if you control the rights to the art and new rig data and have used no bundled artwork, rig data or code in that deliverable. You can take commissions and choose your own terms for those files. Using Studio or saving a pack in your local `public/characters/<id>/` does not change its license. [AGPL §2](../LICENSE#L142-L151) looks at what the output contains. Check any third-party inputs and agreements separately.
+**Which terms apply to original models?** If you control the rights to the art and new rig data and have used no bundled artwork, rig data or code in that deliverable, you can choose your own terms for those files. Using Studio or saving a pack in your local `public/characters/<id>/` does not change its license. [AGPL §2](../LICENSE#L142-L151) looks at what the output contains. Check any third-party inputs and agreements separately.
 
 | Deliverable | What to include |
 |---|---|
@@ -16,7 +16,7 @@ This repository uses a **Dual-Scope Licensing Model** that separates **Source Co
 | Player or renderer, including a browser build | The Studio code is AGPL-3.0-only. Keep the license, copyright and warranty notices. For source copies follow [§§4–5](../LICENSE#L183-L232). For compiled or bundled code, provide [Corresponding Source](../LICENSE#L100-L140) for the exact build under [§6](../LICENSE#L233-L277), including the source and scripts needed to build and install it. For a download, one option is equivalent access to that source alongside the build at no extra charge. This applies to unmodified builds too. |
 | Modified runtime or hosted Studio | Distribute covered modifications under the AGPL with change notices and dates. For a modified version supporting remote interaction, prominently offer all remote users free network access to the complete corresponding source of the running version under [§13](../LICENSE#L540-L549). A link to an unrelated upstream revision cannot supply local changes. |
 
-**自己的角色可以接单或开收益直播吗？** 就本项目协议而言，如果画稿、拆件和新建绑定数据的权利都由你掌握，交付物中没有使用仓库自带美术、绑定数据或程序代码，你可以自行约定这些原创文件的许可与收费方式。在本机使用 `public/characters/<id>/` 目录不会自动改变许可。第三方素材及服务条款需单独核对。
+**原创角色适用什么许可？** 就本项目协议而言，如果画稿、拆件和新建绑定数据的权利都由你掌握，交付物中没有使用仓库自带美术、绑定数据或程序代码，你可以自行约定这些原创文件的许可条款。在本机使用 `public/characters/<id>/` 目录不会自动改变许可。第三方素材及服务条款需单独核对。
 
 独立包请自附授权。申请内置胶囊须按申请表确认署名和分发范围。交付完整导出 ZIP 时请保留辅助脚本、说明和随附的代码许可。若交付播放器或引擎，请按上表提供对应版本源码和构建脚本。修改版提供网络交互时，须向远程用户显著提供免费获取对应源码的入口。
 
@@ -27,7 +27,6 @@ This repository uses a **Dual-Scope Licensing Model** that separates **Source Co
 All source code, WebGL2 rendering engine, physics simulation, face-tracking integration, build scripts, and Agent Skills (including but not limited to `src/`, `scripts/`, `.agents/`, `index.html`, and configuration files) are licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See [`../LICENSE`](../LICENSE) for the full text.
 
 - For distribution and network use, see the [delivery checklist](#original-characters) and the full [AGPL text](../LICENSE).
-- **Commercial Dual License**: If you wish to embed this software into a closed-source commercial product or operate a proprietary SaaS without open-sourcing your modifications under AGPL-3.0, please contact the maintainers to obtain a commercial license.
 
 ---
 

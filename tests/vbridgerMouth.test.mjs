@@ -16,7 +16,7 @@ import {
 } from '../src/types/live2d.ts';
 import { mirrorParams } from '../src/stage/castCore.ts';
 import { AgentDriverEngine } from '../src/engine/agentDriver.ts';
-import { buildRiggingPrompt } from '../src/export/cubismPrompt.ts';
+import { buildRiggingPrompt } from '../src/export/cubismRiggingPrompt.ts';
 
 test('mapVBridgerFineMouthAndNose maps all 13 ARKit channels cleanly on iPhone TrueDepth', () => {
   const zero = mapVBridgerFineMouthAndNose({}, { source: 'iphone', mouthSensitivity: 1, screenRightSign: 1 });

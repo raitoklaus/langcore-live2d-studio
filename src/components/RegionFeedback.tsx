@@ -231,7 +231,7 @@ interface SidebarCopy {
 
 const SIDEBAR_COPY: Record<Locale, SidebarCopy> = {
   'zh-CN': {
-    empty: '在模型上拖框，写下修改意见，再复制图文给 AI 或群友。不会自动发送。',
+    empty: '在模型上拖框，写下修改意见，再复制图文给 AI。不会自动发送。',
     save: '保存图片',
     toolBox: '框选',
     toolPen: '红笔',
@@ -242,7 +242,7 @@ const SIDEBAR_COPY: Record<Locale, SidebarCopy> = {
     clearStrokes: '擦掉全部笔迹',
   },
   'zh-TW': {
-    empty: '在模型上拖框，寫下修改意見，再複製圖文給 AI 或群友。不會自動傳送。',
+    empty: '在模型上拖框，寫下修改意見，再複製圖文給 AI。不會自動傳送。',
     save: '儲存圖片',
     toolBox: '框選',
     toolPen: '紅筆',
@@ -253,7 +253,7 @@ const SIDEBAR_COPY: Record<Locale, SidebarCopy> = {
     clearStrokes: '擦掉全部筆跡',
   },
   en: {
-    empty: 'Drag a box on the model and write a note. Copy it with the image to an AI chat or QQ group. Nothing is sent automatically.',
+    empty: 'Drag a box on the model and write a note. Copy it with the image to an AI chat. Nothing is sent automatically.',
     save: 'Save image',
     toolBox: 'Box',
     toolPen: 'Red pen',
@@ -264,7 +264,7 @@ const SIDEBAR_COPY: Record<Locale, SidebarCopy> = {
     clearStrokes: 'Erase all strokes',
   },
   ja: {
-    empty: 'モデル上をドラッグで囲み、コメントを書いて画像と一緒にコピーします。AI や QQ には自動送信されません。',
+    empty: 'モデル上をドラッグで囲み、コメントを書いて画像と一緒にコピーします。外部には自動送信されません。',
     save: '画像を保存',
     toolBox: '範囲',
     toolPen: '赤ペン',
@@ -275,7 +275,7 @@ const SIDEBAR_COPY: Record<Locale, SidebarCopy> = {
     clearStrokes: '線をすべて消す',
   },
   ko: {
-    empty: '모델 위를 드래그해 영역을 선택하고 의견을 적으세요. 이미지와 함께 복사해 AI나 QQ에 직접 전달할 수 있어요.',
+    empty: '모델 위를 드래그해 영역을 선택하고 의견을 적으세요. 이미지와 함께 복사해 AI에 직접 전달할 수 있어요.',
     save: '이미지 저장',
     toolBox: '영역',
     toolPen: '빨간 펜',

@@ -148,7 +148,7 @@ test('WebcamFaceTracker.step aligns head X/Y/Z, eye blink, eye gaze, and mouth X
       { categoryName: 'browOuterUpLeft', score: 0.0 },
     ];
     tracker.running = true;
-    tracker.video = { readyState: 4, currentTime: 1.0 };
+    tracker.video = { readyState: 4, videoWidth: 640, videoHeight: 480, currentTime: 1.0 };
     tracker.landmarker = {
       detectForVideo: () => ({
         faceLandmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
@@ -199,6 +199,8 @@ test('WebcamFaceTracker.calibrateNeutral keeps neutral centered across mirror to
   tracker.running = true;
   tracker.video = {
     readyState: 4,
+    videoWidth: 640,
+    videoHeight: 480,
     get currentTime() {
       return frameTime;
     },
@@ -444,7 +446,7 @@ test('WebcamFaceTracker suppresses closed-mouth smile leakage via mouthClose and
   function runWebcamMouth(categories) {
     const tracker = new WebcamFaceTracker();
     tracker.running = true;
-    tracker.video = { readyState: 4, currentTime: 1.0 };
+    tracker.video = { readyState: 4, videoWidth: 640, videoHeight: 480, currentTime: 1.0 };
     tracker.landmarker = {
       detectForVideo: () => ({
         faceLandmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
@@ -487,6 +489,8 @@ test('WebcamFaceTracker suppresses closed-mouth smile leakage via mouthClose and
   calTracker.running = true;
   calTracker.video = {
     readyState: 4,
+    videoWidth: 640,
+    videoHeight: 480,
     get currentTime() {
       return frameTime;
     },
@@ -523,7 +527,7 @@ test('Webcam and iPhone trackers align bilateral cheekSquint, lateral jaw, mouth
   function runWebcamShapes(blendShapes, mirror = true) {
     const tracker = new WebcamFaceTracker();
     tracker.running = true;
-    tracker.video = { readyState: 4, currentTime: 1.0 };
+    tracker.video = { readyState: 4, videoWidth: 640, videoHeight: 480, currentTime: 1.0 };
     const categories = Object.entries(blendShapes).map(([categoryName, score]) => ({
       categoryName,
       score,
@@ -1205,7 +1209,7 @@ test('WebcamFaceTracker auto-baselines startup Z and calibrates 6DoF X/Y/Z clean
   let frameTime = 1.0;
   let activeMatrix = buildColumnMajorTransform(0, 0, 0, 0, 0, -55);
   tracker.running = true;
-  tracker.video = { readyState: 4, get currentTime() { return frameTime; } };
+  tracker.video = { readyState: 4, videoWidth: 640, videoHeight: 480, get currentTime() { return frameTime; } };
   tracker.landmarker = {
     detectForVideo: () => ({
       faceLandmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
@@ -1252,7 +1256,7 @@ test('WebcamFaceTracker auto-baselines startup Z and calibrates 6DoF X/Y/Z clean
   tracker.stop();
   tracker.calibrateNeutral(); // must be a safe no-op while stopped
   tracker.running = true;
-  tracker.video = { readyState: 4, get currentTime() { return frameTime; } };
+  tracker.video = { readyState: 4, videoWidth: 640, videoHeight: 480, get currentTime() { return frameTime; } };
   activeMatrix = buildColumnMajorTransform(0, 0, 0, 0, 0, -70);
   // Reuse the same frameTime=1.0 to verify lastVideoTime was reset by stop()
   const restarted = tracker.step(cfg);
@@ -1444,7 +1448,7 @@ test('IPhoneVtsTracker maps ARKit tongueOut with deadzone, mouth-open coupling, 
   // WebcamFaceTracker does not clobber ParamMouthTongueOut (MediaPipe omits tongueOut)
   const webcam = new WebcamFaceTracker();
   webcam.running = true;
-  webcam.video = { readyState: 4, currentTime: 2.0 };
+  webcam.video = { readyState: 4, videoWidth: 640, videoHeight: 480, currentTime: 2.0 };
   webcam.landmarker = {
     detectForVideo: () => ({
       faceLandmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
@@ -1518,6 +1522,8 @@ test('IPhoneVtsTracker.step and WebcamFaceTracker.step drive VBridger fine mouth
   webcam.running = true;
   webcam.video = {
     readyState: 4,
+    videoWidth: 640,
+    videoHeight: 480,
     get currentTime() {
       return frameTime;
     },

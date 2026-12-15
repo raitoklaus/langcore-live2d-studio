@@ -1,4 +1,4 @@
-import type { CharacterId } from '../characters/types';
+import type { CharacterId, PropAttachAnchor } from '../characters/types';
 import { OVERHAULED_VISEME_SHAPES } from '../engine/vowelCoarticulation.ts';
 
 export type ParamId =
@@ -43,7 +43,7 @@ export type ParamId =
   | 'ParamArmR'
   | 'ParamBreath'
   | 'ParamCatEarGlow'
-  // Live2D Physics3 Multi-Stage Pendulum Outputs
+  // Coupled Multi-Stage Pendulum Outputs
   | 'ParamHairFront'
   | 'ParamHairSide1'
   | 'ParamHairSide2'
@@ -126,6 +126,16 @@ export interface Live2DPartMeta {
   angleOpacity?: PartAngleOpacity;
   /** Optional yaw-driven zIndex offset so far-side ears/hair tuck behind the face on large turns. */
   zShiftByAngleX?: PartZShiftByAngleX;
+  /** Optional per-part secondary physics amplitude multiplier in [0, 2] (defaults to 1 when omitted). */
+  physicsScale?: number;
+  /** Optional declarative attachment anchor overriding legacy prop ID heuristics. */
+  attach?: PropAttachAnchor;
+  /** Set false on covered-eye lashes/brows so they do not draw over bangs in the anime through-bangs pass. */
+  overBangs?: boolean;
+  /** Marks a paired emissive overlay part that crossfades in with ParamCatEarGlow (0 = off, >0 = lit). */
+  glowOverlay?: boolean;
+  /** Optional phase offset in radians for breathing shimmer on a glowOverlay part (defaults to 0). */
+  glowPhase?: number;
 }
 
 export interface PartGrip {
@@ -140,6 +150,8 @@ export interface ExpressionPreset {
   accent: string;
   description: string;
   params: Partial<ParamValues>;
+  partVisibility?: Record<string, boolean>;
+  keywords?: string;
 }
 
 export interface VowelPreset {
@@ -193,6 +205,8 @@ export interface SharedStudioControl {
   characterId?: CharacterId;
   expressionId?: string;
   partVisibility?: Record<string, boolean>;
+  basePartVisibility?: Record<string, boolean>;
+  exprPartOverrides?: Record<string, boolean>;
   calibrateSeq?: number;
   trackingConfig?: Partial<FaceTrackingConfig>;
 }
@@ -378,7 +392,7 @@ export const PARAM_DEFINITIONS: ParamDefinition[] = [
   { id: 'ParamArmL', label: 'Left Arm', labelZh: '左臂摆动', group: 'body', min: -1, max: 1, defaultValue: 0, step: 0.02 },
   { id: 'ParamArmR', label: 'Right Arm', labelZh: '右臂摆动', group: 'body', min: -1, max: 1, defaultValue: 0, step: 0.02 },
   { id: 'ParamBreath', label: 'Breath', labelZh: '呼吸', group: 'body', min: 0, max: 1, defaultValue: 0.5, step: 0.01 },
-  { id: 'ParamCatEarGlow', label: 'Cat Ear LED', labelZh: '猫耳灯效', group: 'body', min: 0, max: 1.5, defaultValue: 0.9, step: 0.01 },
+  { id: 'ParamCatEarGlow', label: 'Ear / Accent Glow', labelZh: '耳饰灯效', group: 'body', min: 0, max: 1.5, defaultValue: 0.9, step: 0.01 },
 
   // Physics Outputs
   { id: 'ParamHairFront', label: 'Bangs', labelZh: '前刘海', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
@@ -387,13 +401,13 @@ export const PARAM_DEFINITIONS: ParamDefinition[] = [
   { id: 'ParamHairBack1', label: 'Back Hair Mid', labelZh: '后发中段', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamHairBack2', label: 'Back Hair Tip', labelZh: '后发发尾', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamAhoge', label: 'Ahoge', labelZh: '呆毛', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
-  { id: 'ParamCatEarBounce', label: 'Cat Ear', labelZh: '猫耳弹性', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
+  { id: 'ParamCatEarBounce', label: 'Ear / Fin Bounce', labelZh: '耳饰弹性', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamEyeJellyX', label: 'Eye Jelly X', labelZh: '眼部高光 X', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamEyeJellyY', label: 'Eye Jelly Y', labelZh: '眼部高光 Y', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamLashWiggle', label: 'Lash Wiggle', labelZh: '睫毛微颤', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamSkirtSway', label: 'Skirt', labelZh: '裙摆', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
-  { id: 'ParamRibbonSway', label: 'Ribbon', labelZh: '飘带与腰包', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
-  { id: 'ParamTailSway', label: 'Whale Tail', labelZh: '鲸鱼尾摆', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
+  { id: 'ParamRibbonSway', label: 'Ribbon', labelZh: '飘带与挂饰', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
+  { id: 'ParamTailSway', label: 'Tail Sway', labelZh: '尾摆', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamBustX', label: 'Bust Sway', labelZh: '胸部左右摇', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
   { id: 'ParamBustY', label: 'Bust Bounce', labelZh: '胸部上下摇', group: 'physics', min: -1.2, max: 1.2, defaultValue: 0, step: 0.01, readOnlyPhysics: true },
 ];
@@ -641,7 +655,7 @@ export const EXPRESSION_PRESETS: ExpressionPreset[] = [
     name: 'Starry / Wow',
     nameZh: '星芒惊喜',
     accent: '#5FD3F3',
-    description: '语核四芒星亮眼 + 圆唇 O 型 + 猫耳高亮',
+    description: '星芒亮眼 + 圆唇 O 型 + 耳饰高亮',
     params: {
       ParamEyeLOpen: 1.22,
       ParamEyeROpen: 1.22,

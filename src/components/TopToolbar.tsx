@@ -5,6 +5,7 @@ import {
   Ellipsis,
   Compass,
   ArrowLeft,
+  Eye,
   Gem,
   Link2,
   Layers,
@@ -21,7 +22,7 @@ import {
 import type { CharacterId, RenderOptions, TrackingMode } from '../types/live2d';
 import { useI18n } from '../i18n/translations';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { BrandLink, RoutekSponsor } from './BrandLinkWithGuide';
+import { BrandLink } from './BrandLinkWithGuide';
 import { CharacterSwitcher } from './CharacterSwitcher';
 import { Md3BackdropSelect } from './Md3BackdropSelect';
 import type { Md3Backdrop } from '../stage/md3Backdrops';
@@ -38,7 +39,6 @@ interface TopToolbarProps {
   onSelectCharacter: (id: CharacterId) => void;
   characterLoading?: boolean;
   quickActions: React.ReactNode;
-  weChatButton: React.ReactNode;
   onOpenTools: () => void;
   backgroundStyle: RenderOptions['backgroundStyle'];
   stageThemeLabel?: string;
@@ -95,13 +95,24 @@ const MODE_ITEMS: Array<{ id: TrackingMode; icon: React.ReactNode }> = [
 interface DesktopModeCapsuleProps {
   trackingMode: TrackingMode;
   onChangeMode: (mode: TrackingMode) => void;
+  cursorEyesOnly?: boolean;
+  onToggleCursorEyesOnly?: () => void;
   faceDetected: boolean;
   gyroActive?: boolean;
 }
 
 export const DesktopModeCapsule: React.FC<DesktopModeCapsuleProps> = React.memo(
-  ({ trackingMode, onChangeMode, faceDetected, gyroActive = false }) => {
-    const { getModeLabel, t } = useI18n();
+  ({
+    trackingMode,
+    onChangeMode,
+    cursorEyesOnly = false,
+    onToggleCursorEyesOnly,
+    faceDetected,
+    gyroActive = false,
+  }) => {
+    const { getModeLabel, t, locale } = useI18n();
+    const extras = useStudioExtras(locale);
+    const eyesOnlyActive = trackingMode === 'cursor' && cursorEyesOnly;
     return (
       <nav
         aria-label={t.trackingMode}
@@ -141,6 +152,33 @@ export const DesktopModeCapsule: React.FC<DesktopModeCapsuleProps> = React.memo(
             </button>
           );
         })}
+        {onToggleCursorEyesOnly && (
+          <>
+            <span
+              aria-hidden="true"
+              className="w-px h-4 mx-0.5 shrink-0"
+              style={{ background: 'var(--md-sys-color-outline-variant)' }}
+            />
+            <button
+              type="button"
+              onClick={onToggleCursorEyesOnly}
+              aria-pressed={eyesOnlyActive}
+              aria-label={extras.cursorEyesOnly}
+              data-tooltip={extras.cursorEyesOnlyTitle}
+              className="md3-interactive relative flex items-center gap-1 h-8 px-2.5 rounded-full text-[11px] font-medium cursor-pointer whitespace-nowrap"
+              style={{
+                background: eyesOnlyActive ? 'var(--md-sys-color-tertiary-container)' : 'transparent',
+                color: eyesOnlyActive
+                  ? 'var(--md-sys-color-on-tertiary-container)'
+                  : 'var(--md-sys-color-on-surface-variant)',
+                boxShadow: eyesOnlyActive ? 'var(--hig-shadow-sm)' : 'none',
+              }}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>{extras.cursorEyesOnly}</span>
+            </button>
+          </>
+        )}
       </nav>
     );
   },
@@ -154,7 +192,6 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
     onSelectCharacter,
     characterLoading = false,
     quickActions,
-    weChatButton,
     onOpenTools,
     backgroundStyle,
     stageThemeLabel,
@@ -234,10 +271,8 @@ export const TopToolbar: React.FC<TopToolbarProps> = React.memo(
             loading={characterLoading}
           />
         </div>
-        <RoutekSponsor placement="header" />
 
         {!holoCardOpen && quickActions}
-        {weChatButton}
 
         {/* Right: Stage Actions + Utilities */}
         <div className="toolbar-actions flex items-center justify-end gap-1.5 flex-1 min-w-0">

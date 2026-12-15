@@ -58,7 +58,7 @@ Every part is a full-canvas RGBA PNG at the source resolution (height capped at 
 | File | Studio part ID | Notes |
 |---|---|---|
 | `00_background` | — | opaque; drop before rigging |
-| `01_back_hair` | `back_hair` | includes tails, wings, rear cape; split `whale_tail` etc. by hand |
+| `01_back_hair` | `back_hair` | includes tails, wings, rear cape; split `tail` / `tail_*` etc. by hand |
 | `02_body_inner` | `body_inner` | neck, torso, skirt, legs and shoes in one layer |
 | `03_arms` | `arm_R` + `arm_L` | both arms and held props; cut into `arm_R` / `arm_L` by hand |
 | `04_face_base` | `face_base` | ears are still attached |

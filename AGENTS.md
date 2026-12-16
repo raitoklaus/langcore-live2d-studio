@@ -48,6 +48,12 @@ This is a zero-SDK WebGL2 Live2D Studio customized around **Axia Aoi** (`axia-ao
 6. **Tracking & Desktop Pet**:
    - Local MediaPipe ARKit 52 webcam tracking, iPhone VTube Studio UDP bridge, and Electron desktop pet mode.
    - Note: Fukkireta Dance mode was intentionally removed per user request (`905224f`) — do not re-add unless requested.
+7. **Screen-Reactive AI Live (branch `feat/screen-vision`)**:
+   - Optional screen awareness layer for AI Live: `getDisplayMedia` → 48×27 luma metrics at 4 Hz (`src/engine/screenActivity.ts`) → pure event gate (`src/engine/screenDirector.ts`) → at most one local vision look per 20–90 s → `qwen3.5:0.8b` via loopback-only `/api/ollama/*` proxy (`server/ollamaProxyPlugin.ts`) → `ScreenRead` line spoken with `[emotion]` tags.
+   - `NeuroLiveEngine` accepts optional `screen` signals (attention springs, arousal blink tempo, scene-change impulse, `moodHint`, raw `suggestedExpressionTag`); reference rigs and signals without screen data remain unchanged.
+   - Controls live in the AI Live panel (desktop `TrackingDock` + mobile `MobileStudioChrome`); enablement/settings persist in `localStorage`; visibility, mode changes, tab hide, and share end auto-pause sampling and reset signals.
+   - Desktop pet runs the same `NeuroLiveEngine` when sync mode is `ai-live` (`PetSyncState.neuroConfig`).
+   - Full notes, privacy model, tuning, and rollback steps: `docs/SCREEN_VISION_GUIDE.md`.
 
 ---
 
@@ -110,6 +116,7 @@ When starting work on a new device or handing off to another AI agent:
 
 ## 6. Handoff Log
 
+- **2026-12-16 (`feat/screen-vision`)**: Added opt-in screen-reactive AI Live: 4 Hz metrics + dHash gating, loopback Ollama proxy, `qwen3.5:0.8b` local vision looks with 20–90 s adaptive cadence (3/min, 1200/day caps), spoken `[emotion]` lines, raw tag expression routing, desktop-pet engine, `docs/SCREEN_VISION_GUIDE.md`. AI Live now owns blinking (`allowAutoBlink=false`) to prevent double blinks; mobile tracking sheet hides webcam controls while in AI Live. Also fixed `EXPRESSION_PRESETS` to route through `listExpressionPresets()` so `npm run check:packs` passes again.
 - **2026-12-15**: Merged upstream `origin/main` (`87b103a..22ed119`: declarative `physicsScale`/`attach`/`overBangs`/`glowOverlay`, `expressionAxes`, seekable music player + beat groove, eyes-only cursor gaze, local mouth Texture Viewer, iPhone VTS/webcam/gyro fixes, XiaoXiao pack, lazy `PetApp` & OBS perf optimizations) while preserving all Axia Aoi features, `README.md`, and `AGENTS.md`.
 - **2026-12-15 (`a55b7d6`)**: Replaced `README.md` with Axia Aoi OC documentation (crediting `Misakago/langcore-live2d-studio`), included `Axia Aoi.png` and `assets-src/` in the personal fork, and synced `fork/main` with `fork/feat/character-axia-aoi`.
 - **2026-12-14 (`36d3c24`)**: Fixed diagonal `Down-Left`/`Down-Right` skull denting by replacing sheared hair dome with a true 3D spherical-dome depth envelope (`hc=-0.53`, `R=1.60`) + rigid 2D diagonal roll + calibrated short-bob Physics3 sway (`0.42x` side / `0.48x` back).

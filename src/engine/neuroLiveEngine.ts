@@ -15,6 +15,25 @@ export interface NeuroLiveInput {
   isSpeaking: boolean;
   speechEnergy: number;
   emotionEvents?: readonly string[];
+  /** Optional screen-reactivity signals from AI Live screen vision (see `screenVision.ts`). */
+  screen?: NeuroScreenSignals | null;
+}
+
+/**
+ * Cheap screen-derived signals fed every few frames. All fields are optional so
+ * callers without screen capture keep the exact previous behavior.
+ */
+export interface NeuroScreenSignals {
+  /** Normalized screen attention target, -1..1 (left..right). */
+  attentionX?: number;
+  /** Normalized screen attention target, -1..1 (bottom..top). */
+  attentionY?: number;
+  /** Overall screen activity / arousal, 0..1. */
+  arousal?: number;
+  /** Optional mood bias produced by screen understanding (auto mood only). */
+  moodHint?: ActiveNeuroMood | null;
+  /** Sharp scene change: fires a crisp Physics3 impulse + blink. */
+  spike?: boolean;
 }
 
 export interface NeuroLiveFrame {
@@ -23,6 +42,11 @@ export interface NeuroLiveFrame {
   blinkTrigger: boolean;
   activeMood: Exclude<NeuroMood, 'auto'>;
   suggestedExpressionId?: string | null;
+  /**
+   * Raw normalized `[emotion]` tag (e.g. `flustered`). Character packs resolve
+   * this first so pack-specific FX expressions win over global preset aliases.
+   */
+  suggestedExpressionTag?: string | null;
 }
 
 export const DEFAULT_NEURO_LIVE_CONFIG: Readonly<NeuroLiveConfig> = Object.freeze({
@@ -430,6 +454,16 @@ export class NeuroLiveEngine {
   private prevHeadZ = 0;
   private prevHeadInitialized = false;
 
+  // Screen reactivity (AI Live screen vision): attention bias, arousal tempo, spike impulse
+  private screenGazeX: Spring1D = { x: 0, v: 0 };
+  private screenGazeY: Spring1D = { x: 0, v: 0 };
+  private screenArousal = 0;
+  private screenMoodHint: ActiveNeuroMood | null = null;
+  private screenSpikeCooldown = 0;
+
+  // Autonomous blink cadence (independent of gaze/head shifts)
+  private blinkTimer = 2.6;
+
   constructor(config?: Partial<NeuroLiveConfig>, seed = 0x517cc1b7) {
     this.config = {
       mood: isNeuroMood(config?.mood) ? config.mood : DEFAULT_NEURO_LIVE_CONFIG.mood,
@@ -516,6 +550,13 @@ export class NeuroLiveEngine {
     this.prevHeadY = 0;
     this.prevHeadZ = 0;
     this.prevHeadInitialized = false;
+
+    this.screenGazeX = { x: 0, v: 0 };
+    this.screenGazeY = { x: 0, v: 0 };
+    this.screenArousal = 0;
+    this.screenMoodHint = null;
+    this.screenSpikeCooldown = 0;
+    this.blinkTimer = 2.6;
   }
 
   private snapMoodBlend(mood: ActiveNeuroMood): void {
@@ -594,6 +635,26 @@ export class NeuroLiveEngine {
 
     let blinkTrigger = false;
     let suggestedExpressionId: string | null = null;
+    let suggestedExpressionTag: string | null = null;
+
+    const screen = input.screen ?? null;
+    this.screenMoodHint = screen?.moodHint ?? null;
+    const screenArousalTarget =
+      screen && typeof screen.arousal === 'number' && Number.isFinite(screen.arousal)
+        ? clamp(screen.arousal, 0, 1)
+        : 0;
+    this.screenArousal += (screenArousalTarget - this.screenArousal) * expAlpha(dt, 2.4);
+    this.screenSpikeCooldown = Math.max(0, this.screenSpikeCooldown - dt);
+
+    // Autonomous blink cadence, slightly faster when the screen is busy.
+    this.blinkTimer -= dt * (1 + 0.3 * this.screenArousal);
+    if (this.blinkTimer <= 0) {
+      this.blinkTimer = this.rng.range(2.2, 5.6);
+      if (this.blinkCooldown <= 0) {
+        blinkTrigger = true;
+        this.blinkCooldown = 0.22;
+      }
+    }
 
     // ------------------------------------------------------------------
     // 1. Incoming [emotion] tag reactivity
@@ -601,12 +662,15 @@ export class NeuroLiveEngine {
     if (input.emotionEvents && input.emotionEvents.length > 0) {
       for (const rawTag of input.emotionEvents) {
         if (typeof rawTag !== 'string') continue;
+        const normalizedTag = rawTag.trim().toLowerCase().replace(/^\[+|\]+$/g, '').trim();
+        if (!normalizedTag) continue;
         const nextSign = -this.lastCockSign;
         const reaction = resolveEmotionTag(rawTag, nextSign);
         if (!reaction) continue;
 
         this.activeMood = reaction.mood;
         suggestedExpressionId = reaction.expressionId;
+        suggestedExpressionTag = normalizedTag;
         this.moodOverrideTimer = this.config.mood === 'auto' ? 0 : 4.2;
         this.moodTimer = this.rng.range(6.5, 13.0);
 
@@ -653,7 +717,9 @@ export class NeuroLiveEngine {
     if (this.config.mood === 'auto') {
       this.moodTimer -= dt;
       if (this.moodTimer <= 0) {
-        this.activeMood = this.pickNextAutoMood();
+        const hint = this.screenMoodHint;
+        this.activeMood =
+          hint && this.rng.next() < 0.7 ? hint : this.pickNextAutoMood();
         this.moodTimer = this.rng.range(6.0, 14.0);
       }
     } else if (this.moodOverrideTimer > 0) {
@@ -694,7 +760,8 @@ export class NeuroLiveEngine {
     // ------------------------------------------------------------------
     // 3. Saccadic Eye Gaze & Blink Coupling
     // ------------------------------------------------------------------
-    this.gazeFixationTimer -= dt * style.tempo * (0.75 + 0.25 * liveliness);
+    this.gazeFixationTimer -=
+      dt * style.tempo * (0.75 + 0.25 * liveliness + 0.35 * this.screenArousal);
     if (this.gazeFixationTimer <= 0) {
       const shiftDeg = this.pickNextFixation(style, isSpeaking);
       if (shiftDeg > 10 && this.blinkCooldown <= 0) {
@@ -716,9 +783,19 @@ export class NeuroLiveEngine {
       }
     }
 
+    // Screen attention bias: glide towards the region of the screen that changed.
+    const screenTargetX = screen
+      ? clamp(typeof screen.attentionX === 'number' ? screen.attentionX : 0, -1, 1) * 0.5
+      : 0;
+    const screenTargetY = screen
+      ? clamp(typeof screen.attentionY === 'number' ? screen.attentionY : 0, -1, 1) * 0.36
+      : 0;
+    const screenGazeX = stepSpring(this.screenGazeX, screenTargetX, dt, 3.4, 0.95);
+    const screenGazeY = stepSpring(this.screenGazeY, screenTargetY, dt, 3.4, 0.95);
+
     // Ballistic critically-damped saccadic snap (~50–70ms settle: omega = 40, zeta = 1.0)
-    const desiredGazeX = clamp(this.gazeTargetX + this.microOffsetX, -0.95, 0.95);
-    const desiredGazeY = clamp(this.gazeTargetY + this.microOffsetY, -0.85, 0.85);
+    const desiredGazeX = clamp(this.gazeTargetX + this.microOffsetX + screenGazeX, -0.95, 0.95);
+    const desiredGazeY = clamp(this.gazeTargetY + this.microOffsetY + screenGazeY, -0.85, 0.85);
     const eyeBallX = clamp(stepSpring(this.gazeX, desiredGazeX, dt, 40.0, 1.0), -1, 1);
     const eyeBallY = clamp(stepSpring(this.gazeY, desiredGazeY, dt, 40.0, 1.0), -1, 1);
 
@@ -756,6 +833,28 @@ export class NeuroLiveEngine {
       }
     }
     const headCockZ = stepSpring(this.headCock, this.headCockTarget, dt, 10.5, 0.72);
+
+    // Screen scene-change spike: crisp startle impulse + blink (edge-triggered upstream)
+    if (screen?.spike && this.screenSpikeCooldown <= 0) {
+      const sign = (typeof screen.attentionX === 'number' ? screen.attentionX : 0) >= 0 ? 1 : -1;
+      this.reactionImpulseX = clamp(
+        this.reactionImpulseX + sign * 0.5 * clamp(liveliness, 0.5, 1.35),
+        -MAX_IMPULSE,
+        MAX_IMPULSE
+      );
+      this.reactionImpulseY = clamp(
+        this.reactionImpulseY + 0.38 * clamp(liveliness, 0.5, 1.35),
+        -MAX_IMPULSE,
+        MAX_IMPULSE
+      );
+      this.screenSpikeCooldown = 1.4;
+      this.headCockTarget = clamp(sign * 9.5, -18, 18);
+      this.headCockHoldTimer = this.rng.range(0.9, 1.6);
+      if (this.blinkCooldown <= 0) {
+        blinkTrigger = true;
+        this.blinkCooldown = 0.22;
+      }
+    }
 
     // Reaction pitch pop decay
     if (this.reactionPitchTimer > 0) {
@@ -962,6 +1061,7 @@ export class NeuroLiveEngine {
       blinkTrigger,
       activeMood: this.activeMood,
       suggestedExpressionId,
+      suggestedExpressionTag,
     };
   }
 }

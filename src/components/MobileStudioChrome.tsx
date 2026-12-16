@@ -61,6 +61,7 @@ import {
 import { formatExpressionLabel, listExpressionPresets } from '../characters/expressions';
 import { MOTION_CLIPS, resolveMotionClipLabel, type MotionClipSpec } from '../engine/motionClips';
 import type { ActiveNeuroMood, NeuroLiveConfig, NeuroMood } from '../engine/neuroLiveEngine';
+import type { ScreenVisionController } from '../hooks/useScreenVision';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
 import { CharacterSwitcher } from './CharacterSwitcher';
 import { useStudioExtras } from './studioI18nExtras';
@@ -111,6 +112,7 @@ interface MobileStudioChromeProps {
   neuroConfig?: NeuroLiveConfig;
   activeNeuroMood?: ActiveNeuroMood;
   onChangeNeuroConfig?: (patch: Partial<NeuroLiveConfig>) => void;
+  screenVision?: ScreenVisionController;
   quickActions: React.ReactNode;
   onOpenTools: () => void;
   holoCardOpen?: boolean;
@@ -224,6 +226,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
   neuroConfig,
   activeNeuroMood,
   onChangeNeuroConfig,
+  screenVision,
   quickActions,
   onOpenTools,
   holoCardOpen = false,
@@ -288,7 +291,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
   const activeParams = filterParamDefinitionsForCapabilities(paramGroup, capabilities);
 
   const cameraActive = webcamActive ?? telemetry.active;
-  const showPiP = cameraActive;
+  const showPiP = cameraActive && trackingMode !== 'ai-live';
   const pipExpanded = activeSheet === 'tracking';
 
   const handleHeaderTouchStart = (e: React.TouchEvent) => {
@@ -1018,6 +1021,82 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                       unit="×"
                       onChange={(v) => onChangeNeuroConfig({ liveliness: v })}
                     />
+                    {screenVision && (
+                      <div
+                        data-testid="mobile-screen-vision"
+                        className="flex flex-col gap-1.5 pt-1.5"
+                        style={{ borderTop: '1px solid var(--md-sys-color-outline-variant)' }}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-[11.5px] font-medium truncate">
+                            {extras.screenVisionTitle}
+                          </span>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={screenVision.enabled}
+                            disabled={!screenVision.supportsScreenShare}
+                            onClick={() =>
+                              screenVision.enabled ? screenVision.disable() : screenVision.enable()
+                            }
+                            className="md3-interactive h-7 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+                            style={{
+                              background: screenVision.enabled
+                                ? 'var(--md-sys-color-primary)'
+                                : 'var(--md-sys-color-surface-container)',
+                              color: screenVision.enabled
+                                ? 'var(--md-sys-color-on-primary)'
+                                : 'var(--md-sys-color-on-surface-variant)',
+                              border: '1px solid var(--md-sys-color-outline-variant)',
+                            }}
+                          >
+                            {screenVision.enabled
+                              ? extras.screenVisionOn
+                              : extras.screenVisionOff}
+                          </button>
+                        </div>
+                        {screenVision.enabled && (
+                          <>
+                            <div
+                              className="text-[10.5px] leading-snug"
+                              style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                            >
+                              {extras.screenVisionStatuses[screenVision.status]}
+                            </div>
+                            {screenVision.lastRead && (
+                              <div className="text-[10.5px] italic leading-snug line-clamp-2 opacity-80">
+                                {screenVision.lastRead.line
+                                  .replace(/\[[a-zA-Z-]{2,24}\]/g, '')
+                                  .trim()}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                screenVision.status === 'paused' ||
+                                screenVision.status === 'ended'
+                                  ? screenVision.resume()
+                                  : screenVision.lookNow()
+                              }
+                              className="md3-interactive h-8 rounded-[10px] text-[11px] font-medium cursor-pointer truncate"
+                              style={{
+                                background: 'var(--md-sys-color-surface-container)',
+                                color: 'var(--md-sys-color-on-surface)',
+                                border: '1px solid var(--md-sys-color-outline-variant)',
+                              }}
+                            >
+                              {extras.screenVisionLookNow}
+                            </button>
+                            <div
+                              className="text-[9.5px] leading-snug opacity-70"
+                              style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                            >
+                              {extras.screenVisionPrivacy}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1034,6 +1113,8 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                   </div>
                 )}
 
+                {/* Webcam tracking controls are irrelevant while AI Live drives the character. */}
+                <div className={trackingMode === 'ai-live' ? 'hidden' : 'contents'}>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -1189,6 +1270,7 @@ export const MobileStudioChrome: React.FC<MobileStudioChromeProps> = React.memo(
                     defaultValue={1.15}
                     onChange={(v) => onChangeTrackingConfig({ mouthSensitivity: v, eyeSensitivity: v })}
                   />
+                </div>
                 </div>
               </div>
             )}

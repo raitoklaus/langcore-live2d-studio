@@ -51,6 +51,7 @@ import {
 import { formatExpressionLabel, listExpressionPresets } from '../characters/expressions';
 import { MOTION_CLIPS, resolveMotionClipLabel, type MotionClipSpec } from '../engine/motionClips';
 import type { ActiveNeuroMood, NeuroLiveConfig, NeuroMood } from '../engine/neuroLiveEngine';
+import type { ScreenVisionController } from '../hooks/useScreenVision';
 import { useStudioExtras } from './studioI18nExtras';
 import { isDockSourceTelemetryActive } from '../engine/trackingSourceState';
 import { countWornOutfitAccessories } from '../characters/outfitAccessories';
@@ -106,6 +107,7 @@ interface TrackingDockProps {
   neuroConfig?: NeuroLiveConfig;
   activeNeuroMood?: ActiveNeuroMood;
   onChangeNeuroConfig?: (patch: Partial<NeuroLiveConfig>) => void;
+  screenVision?: ScreenVisionController;
 }
 
 const NEURO_MOODS: readonly NeuroMood[] = ['auto', 'chatty', 'curious', 'smug', 'hype', 'shy'];
@@ -161,6 +163,7 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
   neuroConfig,
   activeNeuroMood,
   onChangeNeuroConfig,
+  screenVision,
 }) => {
   const { locale, t } = useI18n();
   const extras = useStudioExtras(locale);
@@ -185,7 +188,8 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
     telemetryActive: telemetry.active,
   });
   const activeTelemetry = trackingOn ? telemetry : null;
-  const showCameraViewport = trackingOpen && trackingSource !== 'iphone';
+  const showCameraViewport =
+    trackingOpen && trackingSource !== 'iphone' && trackingMode !== 'ai-live';
 
   return (
     <aside
@@ -697,11 +701,107 @@ export const TrackingDock: React.FC<TrackingDockProps> = React.memo(({
               unit="×"
               onChange={(v) => onChangeNeuroConfig({ liveliness: v })}
             />
+
+            {screenVision && (
+              <div
+                data-testid="ai-live-screen-vision"
+                className="flex flex-col gap-1.5 pt-1.5"
+                style={{ borderTop: '1px solid var(--md-sys-color-outline-variant)' }}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Eye className="w-3.5 h-3.5 shrink-0" />
+                    <span className="text-[11px] font-medium truncate">{extras.screenVisionTitle}</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={screenVision.enabled}
+                    disabled={!screenVision.supportsScreenShare}
+                    onClick={() =>
+                      screenVision.enabled ? screenVision.disable() : screenVision.enable()
+                    }
+                    className="md3-interactive h-6 px-2 rounded-full text-[10.5px] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
+                    style={{
+                      background: screenVision.enabled
+                        ? 'var(--md-sys-color-primary)'
+                        : 'var(--md-sys-color-surface-container)',
+                      color: screenVision.enabled
+                        ? 'var(--md-sys-color-on-primary)'
+                        : 'var(--md-sys-color-on-surface-variant)',
+                      border: '1px solid var(--md-sys-color-outline-variant)',
+                    }}
+                  >
+                    {screenVision.enabled ? extras.screenVisionOn : extras.screenVisionOff}
+                  </button>
+                </div>
+
+                {screenVision.enabled && (
+                  <>
+                    <div
+                      className="text-[10px] leading-snug"
+                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                    >
+                      {extras.screenVisionStatuses[screenVision.status]}
+                    </div>
+                    {screenVision.lastRead && (
+                      <div className="text-[10px] italic leading-snug line-clamp-2 opacity-80">
+                        {screenVision.lastRead.line.replace(/\[[a-zA-Z-]{2,24}\]/g, '').trim()}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          screenVision.status === 'paused' || screenVision.status === 'ended'
+                            ? screenVision.resume()
+                            : screenVision.lookNow()
+                        }
+                        className="md3-interactive h-7 rounded-[9px] text-[10.5px] font-medium cursor-pointer truncate"
+                        style={{
+                          background: 'var(--md-sys-color-surface-container)',
+                          color: 'var(--md-sys-color-on-surface)',
+                          border: '1px solid var(--md-sys-color-outline-variant)',
+                        }}
+                      >
+                        {extras.screenVisionLookNow}
+                      </button>
+                      <div
+                        className="h-7 rounded-[9px] text-[10px] flex items-center justify-center truncate px-1"
+                        style={{
+                          background: 'var(--md-sys-color-surface-container-high)',
+                          color: 'var(--md-sys-color-on-surface-variant)',
+                        }}
+                        title={screenVision.settings.model}
+                      >
+                        {screenVision.settings.model}
+                      </div>
+                    </div>
+                    <StudioSlider
+                      label={extras.screenVisionInterval}
+                      value={Math.round(screenVision.settings.minIntervalMs / 1000)}
+                      min={20}
+                      max={90}
+                      step={5}
+                      defaultValue={20}
+                      unit="s"
+                      onChange={(v) => screenVision.updateSettings({ minIntervalMs: v * 1000 })}
+                    />
+                    <div
+                      className="text-[9.5px] leading-snug opacity-70"
+                      style={{ color: 'var(--md-sys-color-on-surface-variant)' }}
+                    >
+                      {extras.screenVisionPrivacy}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {/* Tracking Source Switcher: Local Webcam vs iPhone VTube Studio ARKit 52 */}
-        {trackingOpen && (
+        {trackingOpen && trackingMode !== 'ai-live' && (
           <div
             className="grid grid-cols-2 p-0.5 rounded-full gap-0.5 shrink-0"
             style={{

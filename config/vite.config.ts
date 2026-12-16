@@ -8,6 +8,7 @@ import { petBridgePlugin } from '../server/petBridgePlugin';
 import { presenceDevPlugin } from '../server/presenceDevPlugin';
 import { agentDriverPlugin } from '../server/agentDriverPlugin';
 import { obsBridgePlugin } from '../server/obsBridgePlugin';
+import { ollamaProxyPlugin } from '../server/ollamaProxyPlugin';
 
 // The single-character ZIP omits the duplicate copy of the locked npm runtime.
 if (!existsSync('public/mediapipe/wasm')) {
@@ -31,6 +32,7 @@ export default defineConfig({
     obsBridgePlugin(),
     presenceDevPlugin(),
     agentDriverPlugin(),
+    ollamaProxyPlugin(),
   ],
   server: {
     port: 5179,

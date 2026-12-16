@@ -1,6 +1,7 @@
 import type { Live2DPartMeta } from '../types/live2d';
 import type { Locale } from '../i18n/translations';
 import type { NeuroMood } from '../engine/neuroLiveEngine';
+import type { ScreenVisionStatus } from '../engine/screenVision';
 
 export interface StudioExtrasDict {
   advancedTuning: string;
@@ -54,6 +55,13 @@ export interface StudioExtrasDict {
   aiLiveTitle: string;
   aiLiveLiveliness: string;
   aiLiveMoods: Record<NeuroMood, string>;
+  screenVisionTitle: string;
+  screenVisionOn: string;
+  screenVisionOff: string;
+  screenVisionLookNow: string;
+  screenVisionInterval: string;
+  screenVisionPrivacy: string;
+  screenVisionStatuses: Record<ScreenVisionStatus, string>;
   framingFullBody: string;
   framingBustUp: string;
   framingToggleTooltip: string;
@@ -145,6 +153,24 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       hype: '高能',
       shy: '害羞',
     },
+    screenVisionTitle: '屏幕感知',
+    screenVisionOn: '开启',
+    screenVisionOff: '关闭',
+    screenVisionLookNow: '立即看一眼',
+    screenVisionInterval: '观察间隔',
+    screenVisionPrivacy: '仅本地采样；截图只发送到本机 Ollama，不上传云端。',
+    screenVisionStatuses: {
+      off: '已关闭',
+      paused: '已暂停（刷新页面后需重新授权共享）',
+      starting: '正在请求屏幕共享…',
+      sharing: '屏幕感知中',
+      looking: '正在观察屏幕…',
+      'model-missing': '未安装模型：ollama pull qwen3.5:0.8b',
+      'server-offline': 'Ollama 未运行，仅用动作感知',
+      unsupported: '当前浏览器不支持屏幕共享',
+      ended: '屏幕共享已结束',
+      error: '观察失败，已降级为动作感知',
+    },
     framingFullBody: '全身',
     framingBustUp: '半身特写',
     framingToggleTooltip: '切换全身 / 半身特写',
@@ -233,6 +259,24 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       smug: '得意',
       hype: '高能',
       shy: '害羞',
+    },
+    screenVisionTitle: '螢幕感知',
+    screenVisionOn: '開啟',
+    screenVisionOff: '關閉',
+    screenVisionLookNow: '立即看一眼',
+    screenVisionInterval: '觀察間隔',
+    screenVisionPrivacy: '僅本機取樣；截圖只傳送到本機 Ollama，不上傳雲端。',
+    screenVisionStatuses: {
+      off: '已關閉',
+      paused: '已暫停（重新整理後需再次授權分享）',
+      starting: '正在請求螢幕分享…',
+      sharing: '螢幕感知中',
+      looking: '正在觀察螢幕…',
+      'model-missing': '未安裝模型：ollama pull qwen3.5:0.8b',
+      'server-offline': 'Ollama 未執行，僅使用動作感知',
+      unsupported: '目前瀏覽器不支援螢幕分享',
+      ended: '螢幕分享已結束',
+      error: '觀察失敗，已降級為動作感知',
     },
     framingFullBody: '全身',
     framingBustUp: '半身特寫',
@@ -323,6 +367,24 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       hype: 'Hype',
       shy: 'Shy',
     },
+    screenVisionTitle: 'Screen awareness',
+    screenVisionOn: 'On',
+    screenVisionOff: 'Off',
+    screenVisionLookNow: 'Look now',
+    screenVisionInterval: 'Look interval',
+    screenVisionPrivacy: 'Local sampling only — frames go to your own Ollama, never the cloud.',
+    screenVisionStatuses: {
+      off: 'Off',
+      paused: 'Paused (re-authorize the share after a reload)',
+      starting: 'Requesting screen share…',
+      sharing: 'Watching the screen',
+      looking: 'Looking at the screen…',
+      'model-missing': 'Model missing: ollama pull qwen3.5:0.8b',
+      'server-offline': 'Ollama offline — motion-only reactions',
+      unsupported: 'This browser does not support screen sharing',
+      ended: 'Screen share ended',
+      error: 'Look failed — fell back to motion-only',
+    },
     framingFullBody: 'Full Body',
     framingBustUp: 'Bust-Up',
     framingToggleTooltip: 'Toggle Full Body / Bust-Up',
@@ -412,6 +474,24 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       hype: 'ハイプ',
       shy: '照れ',
     },
+    screenVisionTitle: '画面認識',
+    screenVisionOn: 'オン',
+    screenVisionOff: 'オフ',
+    screenVisionLookNow: '今すぐ見る',
+    screenVisionInterval: '観察間隔',
+    screenVisionPrivacy: 'サンプリングはローカルのみ。画像はローカルの Ollama にだけ送信されます。',
+    screenVisionStatuses: {
+      off: 'オフ',
+      paused: '一時停止中（再読み込み後は共有の再許可が必要）',
+      starting: '画面共有を要求中…',
+      sharing: '画面を見ています',
+      looking: '画面を確認中…',
+      'model-missing': 'モデル未導入: ollama pull qwen3.5:0.8b',
+      'server-offline': 'Ollama 停止中 — 動作のみで反応',
+      unsupported: 'このブラウザは画面共有に対応していません',
+      ended: '画面共有が終了しました',
+      error: '確認に失敗 — 動作のみにフォールバック',
+    },
     framingFullBody: '全身',
     framingBustUp: 'バストアップ',
     framingToggleTooltip: '全身 / バストアップ切替',
@@ -500,6 +580,24 @@ const EXTRAS: Record<Locale, StudioExtrasDict> = {
       smug: '으쓱',
       hype: '하이프',
       shy: '수줍음',
+    },
+    screenVisionTitle: '화면 인식',
+    screenVisionOn: '켜기',
+    screenVisionOff: '끄기',
+    screenVisionLookNow: '지금 보기',
+    screenVisionInterval: '관찰 간격',
+    screenVisionPrivacy: '로컬 샘플링만 사용합니다. 이미지는 로컬 Ollama에만 전송됩니다.',
+    screenVisionStatuses: {
+      off: '꺼짐',
+      paused: '일시정지 (새로고침 후 공유 재승인 필요)',
+      starting: '화면 공유 요청 중…',
+      sharing: '화면을 보고 있어요',
+      looking: '화면 확인 중…',
+      'model-missing': '모델 없음: ollama pull qwen3.5:0.8b',
+      'server-offline': 'Ollama 오프라인 — 동작 감지만 사용',
+      unsupported: '이 브라우저는 화면 공유를 지원하지 않습니다',
+      ended: '화면 공유가 종료되었습니다',
+      error: '확인 실패 — 동작 감지로 대체',
     },
     framingFullBody: '전신',
     framingBustUp: '상반신',

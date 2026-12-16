@@ -199,6 +199,11 @@ test('NeuroLiveEngine immediately reacts to [emotion] tags with mood shift, sugg
     assertFrameWithinBounds(frame);
     assert.equal(frame.activeMood, c.expectedMood, `Tag ${c.tag} should shift activeMood`);
     assert.equal(frame.suggestedExpressionId, c.expectedExpr, `Tag ${c.tag} should emit suggestedExpressionId`);
+    assert.equal(
+      frame.suggestedExpressionTag,
+      c.tag.replaceAll('[', '').replaceAll(']', ''),
+      `Tag ${c.tag} should emit its raw normalized tag so packs can override presets`
+    );
     assert.ok(
       Math.hypot(frame.externalForce.impulseX, frame.externalForce.impulseY) > 0.1,
       `Tag ${c.tag} should emit a crisp reaction impulse`
@@ -207,7 +212,63 @@ test('NeuroLiveEngine immediately reacts to [emotion] tags with mood shift, sugg
     // Subsequent frame without new emotionEvents emits null suggestedExpressionId
     const next = engine.update({ dt: 1 / 60, isSpeaking: true, speechEnergy: 0.4 });
     assert.equal(next.suggestedExpressionId, null);
+    assert.equal(next.suggestedExpressionTag, null);
   }
+});
+
+test('NeuroScreenSignals bias gaze/impulse, accelerate saccades, and stay deterministic', () => {
+  const run = ({ attentionX = 0, spikeFrame = -1, arousal = 0.5 } = {}) => {
+    const engine = new NeuroLiveEngine({ mood: 'chatty', liveliness: 1.0 }, 0x5151c0de);
+    let sumX = 0;
+    let sumY = 0;
+    let peakImpulse = 0;
+    let blinks = 0;
+    const frames = [];
+
+    for (let i = 0; i < 300; i++) {
+      const frame = engine.update({
+        dt: 1 / 60,
+        isSpeaking: false,
+        speechEnergy: 0,
+        screen: {
+          attentionX,
+          attentionY: 0,
+          arousal,
+          moodHint: null,
+          spike: i === spikeFrame,
+        },
+      });
+      assertFrameWithinBounds(frame);
+      frames.push(frame);
+      sumX += frame.params.ParamEyeBallX ?? 0;
+      sumY += frame.params.ParamEyeBallY ?? 0;
+      peakImpulse = Math.max(peakImpulse, Math.abs(frame.externalForce.impulseX));
+      if (frame.blinkTrigger) blinks++;
+    }
+
+    return { meanX: sumX / 300, meanY: sumY / 300, peakImpulse, blinks, frames };
+  };
+
+  const right = run({ attentionX: 1 });
+  const left = run({ attentionX: -1 });
+  assert.ok(
+    right.meanX > left.meanX + 0.05,
+    `Screen attention must bias gaze (right ${right.meanX.toFixed(3)} vs left ${left.meanX.toFixed(3)})`
+  );
+
+  const spiked = run({ attentionX: 1, spikeFrame: 150 });
+  assert.ok(
+    spiked.peakImpulse > 0.2,
+    `A screen scene-change spike must emit a crisp impulse, got ${spiked.peakImpulse}`
+  );
+
+  // Identical signals + seed must reproduce bit-identical frames.
+  const a = run({ attentionX: 0.4, arousal: 0.9 });
+  const b = run({ attentionX: 0.4, arousal: 0.9 });
+  assert.deepEqual(a.frames, b.frames);
+
+  // Screen arousal must never stop the autonomous blink cadence entirely.
+  assert.ok(a.blinks >= 1, `Expected autonomous blinks in a 5s window, got ${a.blinks}`);
 });
 
 test('sampleAmbientOverlay stays silent <= 0.6s, fades in smoothly > 0.6s, and fades out to 0 on cursor move', () => {

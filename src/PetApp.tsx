@@ -7,6 +7,7 @@ import {
   type ParamId,
   type ParamValues,
   type PhysicsConfig,
+  type PhysicsExternalForce,
   type RenderOptions,
   type TrackingMode,
   type TrackingTelemetry,
@@ -32,6 +33,7 @@ import {
   type PetSyncState,
 } from './types/petBridge';
 import { Live2DPhysicsEngine } from './engine/physics';
+import { NeuroLiveEngine } from './engine/neuroLiveEngine';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import {
   applyCursorGazeParams,
@@ -63,6 +65,20 @@ const DEFAULT_PHYSICS: PhysicsConfig = {
 const DEFAULT_TRACKING_CONFIG: FaceTrackingConfig = createDefaultTrackingConfig({
   showLandmarks: false,
 });
+
+/** Params the AI Live engine owns outright (pose), vs additive micro-motion. */
+const NEURO_POSE_PARAMS: ReadonlySet<ParamId> = new Set<ParamId>([
+  'ParamAngleX',
+  'ParamAngleY',
+  'ParamAngleZ',
+  'ParamBodyAngleX',
+  'ParamBodyAngleY',
+  'ParamBodyAngleZ',
+  'ParamEyeBallX',
+  'ParamEyeBallY',
+  'ParamArmL',
+  'ParamArmR',
+]);
 
 const PET_RENDER_OPTIONS: RenderOptions = {
   showMeshWireframe: false,
@@ -155,6 +171,8 @@ export function PetApp() {
   const audioRef = useRef<AudioLipSyncAnalyzer>(new AudioLipSyncAnalyzer());
   const socketRef = useRef<PetBridgeSocket | null>(null);
   const agentDriverRef = useRef<AgentDriverEngine | null>(null);
+  const neuroRef = useRef<NeuroLiveEngine>(new NeuroLiveEngine());
+  const neuroBlinkTimerRef = useRef(0);
   const characterIdRef = useRef(characterId);
   characterIdRef.current = characterId;
 
@@ -510,6 +528,9 @@ export function PetApp() {
       }
       if (typeof state.head9AxisEnabled === 'boolean') {
         petRenderOptionsRef.current.head9AxisEnabled = state.head9AxisEnabled;
+      }
+      if (state.neuroConfig) {
+        neuroRef.current.setConfig(state.neuroConfig);
       }
       // Only honor explicit handoff booleans (initial boot/reconnect); runtime toggles use tracking:command
       if (typeof state.webcamEnabled === 'boolean') {
@@ -909,6 +930,7 @@ export function PetApp() {
       const working: ParamValues = { ...manualParamsRef.current };
       const mode = trackingModeRef.current;
       let allowAutoBlink = true;
+      let neuroForce: PhysicsExternalForce | undefined;
 
       // 1. Pet-side MediaPipe webcam face tracking with downward-gaze anti-squint & centering
       let faceApplied = false;
@@ -931,7 +953,36 @@ export function PetApp() {
 
       // 2. Global cursor follow or demo curve when webcam isn't actively driving head
       if (!faceApplied) {
-        if (mode === 'demo') {
+        if (mode === 'ai-live') {
+          // AI Live owns blinking; run the same autonomous engine the Studio uses so the
+          // desktop pet keeps breathing, glancing and reacting without the Studio window.
+          allowAutoBlink = false;
+          const neuroFrame = neuroRef.current.update({
+            dt,
+            isSpeaking: false,
+            speechEnergy: 0,
+            emotionEvents: [],
+          });
+          for (const [k, v] of Object.entries(neuroFrame.params)) {
+            if (typeof v !== 'number') continue;
+            const id = k as ParamId;
+            const base = working[id] ?? 0;
+            working[id] = NEURO_POSE_PARAMS.has(id) ? v : base + v;
+          }
+          if (neuroFrame.blinkTrigger && neuroBlinkTimerRef.current <= 0) {
+            neuroBlinkTimerRef.current = 0.18;
+          }
+          if (neuroBlinkTimerRef.current > 0) {
+            neuroBlinkTimerRef.current = Math.max(0, neuroBlinkTimerRef.current - dt);
+            const p = 1 - neuroBlinkTimerRef.current / 0.18;
+            const closeL = p < 0.4 ? p / 0.4 : Math.max(0, 1 - (p - 0.4) / 0.6);
+            const pR = Math.max(0, Math.min(1, p - 0.05));
+            const closeR = pR < 0.4 ? pR / 0.4 : Math.max(0, 1 - (pR - 0.4) / 0.6);
+            working.ParamEyeLOpen *= 1 - closeL * 0.96;
+            working.ParamEyeROpen *= 1 - closeR * 0.96;
+          }
+          neuroForce = neuroFrame.externalForce;
+        } else if (mode === 'demo') {
           const tSec = now / 1000;
           working.ParamAngleX = Math.sin(tSec * 0.92) * 16 + Math.sin(tSec * 0.37) * 4;
           working.ParamAngleY = Math.sin(tSec * 1.2) * 8;
@@ -1022,7 +1073,8 @@ export function PetApp() {
         dt,
         working,
         physicsConfigRef.current,
-        allowAutoBlink
+        allowAutoBlink,
+        neuroForce
       );
       if (visibleRef.current) {
         rendererRef.current?.render(finalParams, petRenderOptionsRef.current);

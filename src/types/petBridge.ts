@@ -5,6 +5,7 @@ import type {
   TrackingMode,
   TrackingTelemetry,
 } from './live2d';
+import type { NeuroLiveConfig } from '../engine/neuroLiveEngine';
 
 export interface PetCharacterOption {
   id: string;
@@ -31,6 +32,8 @@ export interface PetSyncState {
   exprPartOverrides?: Record<string, boolean>;
   manualParams: ParamValues;
   head9AxisEnabled?: boolean;
+  /** AI Live autonomous config (mood + liveliness) so the pet can run the same engine. */
+  neuroConfig?: NeuroLiveConfig;
   /** Initial handoff flags sent on /api/pet/open; omitted on ongoing state:sync updates */
   webcamEnabled?: boolean;
   audioLipSyncEnabled?: boolean;

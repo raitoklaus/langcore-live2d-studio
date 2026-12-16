@@ -19,7 +19,6 @@ import {
 import {
   createDefaultParams,
   createDefaultTrackingConfig,
-  EXPRESSION_PRESETS,
   PARAM_DEFINITIONS,
   mergeTrackingConfig,
   type CharacterId,
@@ -92,6 +91,7 @@ import {
   sampleAmbientOverlay,
   type ActiveNeuroMood,
   type NeuroLiveConfig,
+  type NeuroScreenSignals,
 } from './engine/neuroLiveEngine';
 import { Live2DWebGLRenderer } from './engine/webglRenderer';
 import {
@@ -128,6 +128,7 @@ const LazyHoloCardStage = lazy(() =>
 );
 const LazySarCardStage = lazy(() => import('./sarCard/SarCardStage'));
 import { useStudioMusic, validateMedia } from './hooks/useStudioMusic';
+import { useScreenVision } from './hooks/useScreenVision';
 import {
   applyBeatGrooveToParams,
   resolveFaceTrackingActive,
@@ -423,7 +424,10 @@ function resolveEmotionExpressionId(
   const key = emotion.trim().toLowerCase();
   if (!key) return null;
   const hasId = (id: string) =>
-    Boolean(packExpressions?.some((e) => e.id === id) || EXPRESSION_PRESETS.some((e) => e.id === id));
+    Boolean(
+      packExpressions?.some((e) => e.id === id) ||
+        listExpressionPresets().some((e) => e.id === id)
+    );
   if (hasId(key)) return key;
   const alias = EMOTION_TAG_ALIASES[key];
   if (alias && hasId(alias)) return alias;
@@ -670,6 +674,7 @@ export function App() {
   const [activeNeuroMood, setActiveNeuroMood] = useState<ActiveNeuroMood>('chatty');
   const activeNeuroMoodRef = useRef<ActiveNeuroMood>('chatty');
   const neuroBlinkTimerRef = useRef(0);
+  const screenSignalsRef = useRef<NeuroScreenSignals | null>(null);
   const cursorIdleSecRef = useRef(0);
   const uiVowelCoarticRef = useLazyRef(() => new VowelCoarticulator());
   const uiVowelActiveRef = useRef(false);
@@ -1241,6 +1246,23 @@ export function App() {
     handleAudioLoadedMetadata,
   } = useStudioMusic(isObsMode, showToast);
 
+  const handleScreenLine = useCallback((line: string) => {
+    const spoken = line.trim();
+    if (!spoken) return;
+    void speechEngine.speak(spoken);
+  }, []);
+
+  const handleScreenSignals = useCallback((signals: NeuroScreenSignals) => {
+    screenSignalsRef.current = signals;
+  }, []);
+
+  // Screen-reactive AI Live: local metrics every tick + optional qwen3.5 look.
+  const screenVision = useScreenVision({
+    active: trackingMode === 'ai-live' && !isObsMode,
+    speak: handleScreenLine,
+    onSignals: handleScreenSignals,
+  });
+
   const pushSharedControl = useCallback(
     (patch: Partial<SharedStudioControl>) => {
       if (isObsMode) return;
@@ -1399,6 +1421,7 @@ export function App() {
       exprPartOverrides: exprPartOverridesRef.current,
       manualParams: { ...manualParamsRef.current },
       head9AxisEnabled: renderOptions.head9AxisEnabled ?? true,
+      neuroConfig,
       ...overrides,
     }),
     [
@@ -1408,6 +1431,7 @@ export function App() {
       manualParamsRef,
       physicsConfig,
       activePack.id,
+      neuroConfig,
       renderOptions.head9AxisEnabled,
       trackingConfig,
       trackingMode,
@@ -1511,6 +1535,7 @@ export function App() {
     buildPetSyncState,
     cursorEyesOnly,
     exprPartOverrides,
+    neuroConfig,
     partStates,
     petStatus.open,
     physicsConfig,
@@ -2374,10 +2399,12 @@ export function App() {
       const mode = trackingModeRef.current;
       const working = workingParamsRef.current;
       Object.assign(working, manualParamsRef.current);
-      let allowAutoBlink = true;
+      // AI Live owns its own blink cadence in NeuroLiveEngine; keep the physics auto-blink
+      // off so the two generators never multiply eye-open on the same frames.
+      let allowAutoBlink = mode !== 'ai-live';
       let externalForce: PhysicsExternalForce | undefined;
       const isPetOpen = petOpenRef.current;
-      const emotionEvents = !isPetOpen ? speechEngine.consumeTriggeredEmotions() : [];
+      const emotionEvents = speechEngine.consumeTriggeredEmotions();
       const isSpeakingNow = !isPetOpen && speechEngine.isSpeaking();
 
       if (mode === 'cursor') {
@@ -2432,6 +2459,7 @@ export function App() {
           isSpeaking: isSpeakingNow,
           speechEnergy: isSpeakingNow ? speechEngine.getSpeechEnergy() : 0,
           emotionEvents,
+          screen: screenSignalsRef.current,
         });
         for (const [k, v] of Object.entries(neuroFrame.params)) {
           if (typeof v !== 'number') continue;
@@ -2461,11 +2489,22 @@ export function App() {
           activeNeuroMoodRef.current = neuroFrame.activeMood;
           setActiveNeuroMood(neuroFrame.activeMood);
         }
-        if (neuroFrame.suggestedExpressionId) {
-          const resolvedId = resolveEmotionExpressionId(
-            neuroFrame.suggestedExpressionId,
-            activePackRef.current.expressions
-          );
+        if (neuroFrame.suggestedExpressionId || neuroFrame.suggestedExpressionTag) {
+          // Prefer the raw `[emotion]` tag so pack-specific FX expressions
+          // (e.g. Axia's flustered / shocked / hype / teasing) win over global aliases.
+          const resolvedId =
+            (neuroFrame.suggestedExpressionTag
+              ? resolveEmotionExpressionId(
+                  neuroFrame.suggestedExpressionTag,
+                  activePackRef.current.expressions
+                )
+              : null) ??
+            (neuroFrame.suggestedExpressionId
+              ? resolveEmotionExpressionId(
+                  neuroFrame.suggestedExpressionId,
+                  activePackRef.current.expressions
+                )
+              : null);
           if (resolvedId) applyExpressionRef.current(resolvedId, false);
         }
       }
@@ -2640,7 +2679,7 @@ export function App() {
         for (const ev of motionFrame.triggeredEvents) {
           if (ev.expressionId) {
             const hasCustom = activePackRef.current.expressions?.some((e) => e.id === ev.expressionId);
-            const hasBase = EXPRESSION_PRESETS.some((e) => e.id === ev.expressionId);
+            const hasBase = listExpressionPresets().some((e) => e.id === ev.expressionId);
             const resolvedId = hasCustom || hasBase ? ev.expressionId : ev.fallbackExpressionId;
             if (resolvedId) applyExpressionRef.current(resolvedId, false);
           }
@@ -5946,6 +5985,7 @@ export function App() {
                 neuroConfig={neuroConfig}
                 activeNeuroMood={activeNeuroMood}
                 onChangeNeuroConfig={handleChangeNeuroConfig}
+                screenVision={screenVision}
               />
 
               <InspectorPanel
@@ -6012,6 +6052,7 @@ export function App() {
           neuroConfig={neuroConfig}
           activeNeuroMood={activeNeuroMood}
           onChangeNeuroConfig={handleChangeNeuroConfig}
+          screenVision={screenVision}
           onOpenTools={handleOpenTools}
           holoCardOpen={holoCardOpen}
           onToggleHoloCard={handleToggleHoloCard}

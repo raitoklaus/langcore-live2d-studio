@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_SCREEN_VISION_SETTINGS,
+  SCREEN_READ_JSON_SCHEMA,
   ScreenVisionClient,
   buildScreenPrompt,
   parseScreenRead,
@@ -26,6 +27,8 @@ test('buildScreenPrompt carries the strict JSON contract, mood hint, and recent 
   assert.match(prompt, /"arousal"/);
   assert.match(prompt, /"mood"/);
   assert.match(prompt, /"line"/);
+  assert.match(prompt, /Never write a list/);
+  assert.match(prompt, /Example reply:/);
   assert.match(prompt, /Current mood hint: curious/);
   assert.match(prompt, /three \| four/);
   assert.doesNotMatch(prompt, /one \| two/, 'only the latest three lines are kept');
@@ -81,6 +84,23 @@ test('parseScreenRead tolerates prose around the object and falls back to mood t
   assert.equal(unknown.arousal, 0);
   assert.equal(unknown.mood, null);
   assert.equal(unknown.emotionTag, null);
+});
+
+test('parseScreenRead repairs small-model quirks: array lines and copied enum placeholders', () => {
+  const arrayLine = parseScreenRead({
+    activity: 'coding|browsing|reading|watching|gaming|chat|idle|other',
+    attention: 'left|center|right|up|down',
+    arousal: '0.8',
+    mood: 'Chatty',
+    line: ['[happy] Short line'],
+  });
+  assert.ok(arrayLine);
+  assert.equal(arrayLine.activity, 'other', 'pipe placeholder falls back to other');
+  assert.equal(arrayLine.attention, 'center', 'pipe placeholder falls back to center');
+  assert.equal(arrayLine.arousal, 0.8, 'numeric strings are accepted');
+  assert.equal(arrayLine.mood, 'chatty', 'mood is case-insensitive');
+  assert.equal(arrayLine.line, '[happy] Short line');
+  assert.equal(arrayLine.emotionTag, 'happy');
 });
 
 test('parseScreenRead rejects unparseable or line-less payloads', () => {
@@ -142,7 +162,7 @@ test('ScreenVisionClient.look sends a tiny non-thinking JSON request and parses 
   assert.equal(body.model, 'qwen3.5:0.8b');
   assert.equal(body.stream, false);
   assert.equal(body.think, false);
-  assert.equal(body.format, 'json');
+  assert.deepEqual(body.format, SCREEN_READ_JSON_SCHEMA);
   assert.deepEqual(body.images, ['BASE64JPEG']);
   assert.equal(body.options.num_ctx, 2048);
   assert.equal(body.options.num_predict, 72);

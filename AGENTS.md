@@ -49,7 +49,7 @@ This is a zero-SDK WebGL2 Live2D Studio customized around **Axia Aoi** (`axia-ao
    - Local MediaPipe ARKit 52 webcam tracking, iPhone VTube Studio UDP bridge, and Electron desktop pet mode.
    - Note: Fukkireta Dance mode was intentionally removed per user request (`905224f`) — do not re-add unless requested.
 7. **Screen-Reactive AI Live (branch `feat/screen-vision`)**:
-   - Optional screen awareness layer for AI Live: `getDisplayMedia` → 48×27 luma metrics at 4 Hz (`src/engine/screenActivity.ts`) → pure event gate (`src/engine/screenDirector.ts`) → at most one local vision look per 20–90 s → `qwen3.5:0.8b` via loopback-only `/api/ollama/*` proxy (`server/ollamaProxyPlugin.ts`) → `ScreenRead` line spoken with `[emotion]` tags.
+   - Optional screen awareness layer for AI Live: `getDisplayMedia` → 48×27 luma metrics at 4 Hz (`src/engine/screenActivity.ts`) → pure event gate (`src/engine/screenDirector.ts`) → at most one local vision look per 20–90 s → `qwen3.5:0.8b` via loopback-only `/api/ollama/*` proxy (`server/ollamaProxyPlugin.ts`), using a structured-output JSON schema (valid enums) and a 20 s timeout to survive cold model loads → `ScreenRead` line spoken with `[emotion]` tags.
    - `NeuroLiveEngine` accepts optional `screen` signals (attention springs, arousal blink tempo, scene-change impulse, `moodHint`, raw `suggestedExpressionTag`); reference rigs and signals without screen data remain unchanged.
    - Controls live in the AI Live panel (desktop `TrackingDock` + mobile `MobileStudioChrome`); enablement/settings persist in `localStorage`; visibility, mode changes, tab hide, and share end auto-pause sampling and reset signals.
    - Desktop pet runs the same `NeuroLiveEngine` when sync mode is `ai-live` (`PetSyncState.neuroConfig`).

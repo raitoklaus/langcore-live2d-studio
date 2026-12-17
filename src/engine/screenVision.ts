@@ -5,9 +5,10 @@
  * Vite plugin proxy (`/api/ollama/*`) so the browser stays same-origin and no
  * model runs inside the WebGL render loop.
  *
- * The request is deliberately tiny: one 512px JPEG, thinking disabled, a JSON
- * schema with five keys, and a single in-flight call. On any failure the caller
- * falls back to pure screen metrics — nothing throws into the render loop.
+ * The request is deliberately tiny: one 512px JPEG, thinking disabled, a
+ * structured-output JSON schema with five keys, and a single in-flight call. On
+ * any failure the caller falls back to pure screen metrics — nothing throws into
+ * the render loop.
  */
 
 import type { ActiveNeuroMood } from './neuroLiveEngine.ts';
@@ -96,6 +97,19 @@ export interface ScreenPromptContext {
 
 const MOODS: readonly ActiveNeuroMood[] = ['chatty', 'curious', 'smug', 'hype', 'shy'];
 
+/** Structured-output schema so even a 0.8B model must answer with valid fields. */
+export const SCREEN_READ_JSON_SCHEMA = Object.freeze({
+  type: 'object',
+  properties: {
+    activity: { type: 'string', enum: [...SCREEN_ACTIVITY_KINDS] },
+    attention: { type: 'string', enum: [...SCREEN_ATTENTION_DIRS] },
+    arousal: { type: 'number' },
+    mood: { type: 'string', enum: [...MOODS] },
+    line: { type: 'string' },
+  },
+  required: ['activity', 'attention', 'arousal', 'mood', 'line'],
+});
+
 const MOOD_TO_TAG: Record<ActiveNeuroMood, string> = {
   chatty: 'happy',
   curious: 'curious',
@@ -111,13 +125,15 @@ export function buildScreenPrompt(context: ScreenPromptContext = {}): string {
       ? `Recent comments (do not repeat): ${context.recentLines.slice(-3).join(' | ')}`
       : 'Recent comments: none';
   return [
-    'You are a lively anime VTuber companion watching the user screen through a tiny low-resolution capture.',
-    'Look at the image and react in ONE short spoken sentence (max 14 words). Be specific but never invent readable private data.',
-    'Reply with strict JSON only, no markdown, using exactly these keys:',
-    '{"activity":"coding|browsing|reading|watching|gaming|chat|idle|other",',
-    '"attention":"left|center|right|up|down","arousal":0.0,"mood":"chatty|curious|smug|hype|shy",',
-    '"line":"[emotion] short line"}',
-    'The line must start with one emotion tag: [happy] [curious] [hype] [teasing] [flustered] [shocked] [smug].',
+    "You are a lively anime VTuber companion watching the user's screen through a tiny low-resolution capture.",
+    'Look at the image and react with ONE short spoken sentence (max 14 words). Be specific but never invent readable private data.',
+    'Reply with strict JSON only: ONE object, no markdown, no extra text. Keys: "activity", "attention", "arousal", "mood", "line".',
+    '- "activity": pick exactly one of coding, browsing, reading, watching, gaming, chat, idle, other. Never write a list.',
+    '- "attention": pick exactly one of left, center, right, up, down.',
+    '- "arousal": a number from 0 (calm) to 1 (exciting).',
+    '- "mood": pick exactly one of chatty, curious, smug, hype, shy.',
+    '- "line": one short spoken sentence starting with an emotion tag such as [happy], [curious], [hype], [teasing], [flustered], [shocked], or [smug].',
+    'Example reply: {"activity":"coding","attention":"center","arousal":0.55,"mood":"curious","line":"[curious] Are we debugging something spicy?"}',
     `Current mood hint: ${context.mood ?? 'auto'}.`,
     recent,
   ].join('\n');
@@ -152,6 +168,22 @@ function normalizeTag(raw: unknown): string | null {
   return tag.length > 0 && tag.length <= 24 ? tag : null;
 }
 
+function normalizeChoice<T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T {
+  if (typeof raw !== 'string') return fallback;
+  const key = raw.trim().toLowerCase();
+  return (allowed as readonly string[]).includes(key) ? (key as T) : fallback;
+}
+
+/** Small models occasionally wrap the spoken line in an array; take the first usable string. */
+function pickLine(raw: unknown): string {
+  if (typeof raw === 'string') return raw.trim();
+  if (Array.isArray(raw)) {
+    const first = raw.find((value) => typeof value === 'string' && value.trim().length > 0);
+    return typeof first === 'string' ? first.trim() : '';
+  }
+  return '';
+}
+
 /** Parses a model response into a validated `ScreenRead`, or null when unusable. */
 export function parseScreenRead(
   raw: unknown,
@@ -171,18 +203,16 @@ export function parseScreenRead(
   }
   if (!payload) return null;
 
-  const lineRaw = typeof payload.line === 'string' ? payload.line.trim() : '';
+  const lineRaw = pickLine(payload.line);
   if (!lineRaw) return null;
 
-  const activity = SCREEN_ACTIVITY_KINDS.includes(payload.activity as ScreenActivityKind)
-    ? (payload.activity as ScreenActivityKind)
-    : 'other';
-  const attention = SCREEN_ATTENTION_DIRS.includes(payload.attention as ScreenAttentionDir)
-    ? (payload.attention as ScreenAttentionDir)
-    : 'center';
+  const activity = normalizeChoice(payload.activity, SCREEN_ACTIVITY_KINDS, 'other');
+  const attention = normalizeChoice(payload.attention, SCREEN_ATTENTION_DIRS, 'center');
   const rawArousal = typeof payload.arousal === 'number' ? payload.arousal : Number(payload.arousal);
   const arousal = Number.isFinite(rawArousal) ? Math.max(0, Math.min(1, rawArousal)) : 0.35;
-  const mood = MOODS.find((m) => m === payload.mood) ?? null;
+  const mood = MOODS.find(
+    (m) => m === (typeof payload.mood === 'string' ? payload.mood.trim().toLowerCase() : '')
+  ) ?? null;
 
   const tagMatch = lineRaw.match(/\[([a-zA-Z-]{2,24})\]/);
   const emotionTag = normalizeTag(tagMatch?.[1]) ?? (mood ? MOOD_TO_TAG[mood] : null);
@@ -250,7 +280,7 @@ export class ScreenVisionClient {
     this.numThread = Math.max(1, Math.min(16, options.numThread ?? 6));
     this.numCtx = Math.max(512, Math.min(8192, options.numCtx ?? 2048));
     this.numPredict = Math.max(16, Math.min(160, options.numPredict ?? 72));
-    this.timeoutMs = Math.max(1000, options.timeoutMs ?? 12000);
+    this.timeoutMs = Math.max(1000, options.timeoutMs ?? 20000);
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   }
 
@@ -315,7 +345,7 @@ export class ScreenVisionClient {
           images: [jpegBase64],
           stream: false,
           think: false,
-          format: 'json',
+          format: SCREEN_READ_JSON_SCHEMA,
           keep_alive: '10m',
           options: {
             num_ctx: this.numCtx,

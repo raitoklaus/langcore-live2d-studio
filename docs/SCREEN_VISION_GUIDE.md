@@ -57,6 +57,7 @@ The browser never lets a page resume a share silently after a reload, so on the 
 | Resolution | settings | 512 px | 768 px reads UI text better at ~2× vision tokens. |
 | Threads | `ScreenVisionClient` | 6 | Leaves headroom for WebGL + tracking on 14-core CPUs. |
 | Context / predict | client | 2048 / 72 tokens | One short JSON object per look. |
+| Request timeout | client | 20 s | The first look after a cold model load can take 10–15 s on CPU; the request aborts and retries later if it exceeds this. |
 
 Three consecutive failed looks disable the layer and set the status to **Error**; press **Look now** (or toggle the feature) to retry.
 

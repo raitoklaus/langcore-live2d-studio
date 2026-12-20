@@ -177,7 +177,7 @@ test('resolveSafeExportPath and resolveSafeAudioPath block traversal, bad extens
   const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-driver-outside-'));
   try {
     fs.mkdirSync(path.join(tmpRoot, 'exports', 'audio'), { recursive: true });
-    fs.symlinkSync(outsideDir, path.join(tmpRoot, 'exports', 'escape-link'));
+    fs.symlinkSync(outsideDir, path.join(tmpRoot, 'exports', 'escape-link'), process.platform === 'win32' ? 'junction' : 'dir');
 
     const validExport = resolveSafeExportPath(tmpRoot, 'exports/takes/clip1.webm');
     assert.equal(validExport, path.join(tmpRoot, 'exports', 'takes', 'clip1.webm'));

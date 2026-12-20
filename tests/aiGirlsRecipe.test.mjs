@@ -44,7 +44,8 @@ test('AI Girls can rebuild a complete rig from the distributed parts in an empty
       assert.equal(a.height, b.height, file);
       assert.ok(a.data.equals(b.data), file);
     } else {
-      assert.equal(rebuilt.toString(), source.toString(), file);
+      // Git may check out text with CRLF on Windows.
+      assert.equal(rebuilt.toString().replaceAll('\r\n', '\n'), source.toString().replaceAll('\r\n', '\n'), file);
     }
   }
 });

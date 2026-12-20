@@ -144,6 +144,7 @@ export function PetApp() {
   const [audioActive, setAudioActive] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [contextRestoreTick, setContextRestoreTick] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -389,7 +390,11 @@ export function PetApp() {
   // Initialize WebGL2 renderer once
   useEffect(() => {
     if (canvasRef.current && !rendererRef.current) {
-      rendererRef.current = new Live2DWebGLRenderer(canvasRef.current);
+      rendererRef.current = new Live2DWebGLRenderer(canvasRef.current, {
+        onContextRestored: () => {
+          setContextRestoreTick((n) => n + 1);
+        },
+      });
     }
     return () => {
       if (toastTimerRef.current !== null) {
@@ -450,7 +455,7 @@ export function PetApp() {
     return () => {
       cancelled = true;
     };
-  }, [activeRigUrl, characterId, syncEffectivePetParts]);
+  }, [activeRigUrl, characterId, contextRestoreTick, syncEffectivePetParts]);
 
   // Apply synced state from Studio WebUI
   const applySyncState = useCallback(

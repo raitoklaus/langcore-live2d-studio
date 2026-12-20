@@ -345,12 +345,16 @@ export const HoloCardStage: React.FC<HoloCardStageProps> = React.memo(
       if (!canvas) return;
       setRenderError(false);
       let renderer: HoloCardWebGLRenderer;
-      try {
-        renderer = new HoloCardWebGLRenderer(canvas, cardAspectRef.current);
-        rendererRef.current = renderer;
+      const uploadCardTextures = () => {
         renderer.setBackgroundSource(activeBgRef.current);
         renderer.setUiSource(activeUiRef.current);
         renderer.setStructureSource(importedBundleRef.current?.structure ?? null);
+        renderDirtyRef.current = true;
+      };
+      try {
+        renderer = new HoloCardWebGLRenderer(canvas, cardAspectRef.current, uploadCardTextures);
+        rendererRef.current = renderer;
+        uploadCardTextures();
       } catch {
         setRenderError(true);
         return;

@@ -426,8 +426,26 @@ export class HoloCardWebGLRenderer {
     this.contextLost = true;
   };
 
-  constructor(canvas: HTMLCanvasElement, cardAspect = 1.4) {
+  private handleContextRestored = (): void => {
+    if (this.disposed || !this.contextLost || this.gl.isContextLost()) return;
+    try {
+      this.initGpu();
+    } catch (err) {
+      console.error(err);
+      return;
+    }
+    this.artW = 1;
+    this.artH = 1;
+    this.lastStaticChar = null;
+    this.contextLost = false;
+    this.onContextRestored?.();
+  };
+
+  private readonly onContextRestored: (() => void) | undefined;
+
+  constructor(canvas: HTMLCanvasElement, cardAspect = 1.4, onContextRestored?: () => void) {
     this.canvas = canvas;
+    this.onContextRestored = onContextRestored;
     this.cardAspect = Math.max(0.75, Math.min(2.0, cardAspect));
     const gl = canvas.getContext('webgl2', {
       alpha: true,
@@ -440,10 +458,10 @@ export class HoloCardWebGLRenderer {
       throw new Error('WebGL2 is unavailable for Holo Card renderer.');
     }
     this.gl = gl;
-    canvas.addEventListener('webglcontextlost', this.handleContextLost);
-
     this.resizeBackingBuffers(this.cardAspect);
     this.initGpu();
+    canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
   }
 
   private resizeBackingBuffers(aspect: number): void {
@@ -567,7 +585,7 @@ export class HoloCardWebGLRenderer {
     if (Math.abs(clamped - this.cardAspect) < 0.01) return;
     this.cardAspect = clamped;
     this.resizeBackingBuffers(clamped);
-    this.rebuildBloomTargets();
+    if (!this.contextLost) this.rebuildBloomTargets();
   }
 
   private rebuildBloomTargets(): void {
@@ -783,6 +801,7 @@ export class HoloCardWebGLRenderer {
   public dispose(): void {
     this.disposed = true;
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     if (!this.contextLost) {
       const gl = this.gl;
       for (const f of [

@@ -10,8 +10,8 @@ import type { PackLocale } from '../characters/types';
 import { writeZip } from '../export/zipWriter';
 import { PACKAGE_LIMITS, PACKAGE_TEMPLATE_REPO_URL } from '../packages/packageProtocol';
 import { SAR_WORKSHOP_COPY } from './sarWorkshopI18n';
-import { itemToFile, type SarItem, type SarItemKind } from './sarPresets';
-import { publicationFiles, publishedCardUrl } from './sarPublication';
+import type { SarItem, SarItemKind } from './sarPresets';
+import { publicationFiles, publicationZipEntries, publishedCardUrl, selectPublicationBatch } from './sarPublication';
 import { downloadBlob, downloadItem } from './sarWorkshopStore';
 
 export type LibraryTab = 'library' | 'inuse' | 'upload';
@@ -121,9 +121,9 @@ export function SarLibraryPanel(props: Props) {
   // Publishing: the user's own items as files under sar-cards/.
   const files = useMemo(() => publicationFiles(props.mine), [props.mine]);
   const limit = PACKAGE_LIMITS.maxSarCardsPerRepo;
-  const batches = Math.ceil(files.length / limit);
-  const start = Math.max(0, Math.min(batch, batches - 1)) * limit;
-  const manifest = files.slice(start, start + limit);
+  const activeBatch = useMemo(() => selectPublicationBatch(files, batch, limit), [files, batch, limit]);
+  const batches = activeBatch.batchCount;
+  const manifest = activeBatch.files;
   const snippet = '"sarCards": ' + JSON.stringify(manifest.map((f) => f.path), null, 2);
   const target = manifest.find((f) => f.path === publishPath) ?? manifest.find((f) => f.it.kind === 'card') ?? manifest[0];
   const link = useMemo(
@@ -143,11 +143,10 @@ export function SarLibraryPanel(props: Props) {
         onClick={selectCopyField} onFocus={selectCopyField} />
     </label>
   ) : <pre className={what === 'link' ? 'sar-code sar-wrap' : 'sar-code'}>{text}</pre>;
-  const exportAll = () => {
+  const exportBatchZip = () => {
+    if (!manifest.length) return;
     try {
-      const encoder = new TextEncoder();
-      const entries = files.map(({ it, path }) => ({ path, data: encoder.encode(itemToFile(it)) }));
-      downloadBlob(writeZip(entries), 'sar-cards.zip');
+      downloadBlob(writeZip(publicationZipEntries(manifest)), activeBatch.zipFileName);
       setZipError(false);
     } catch {
       setZipError(true);
@@ -402,8 +401,8 @@ export function SarLibraryPanel(props: Props) {
                       {batches > 1 && (
                         <label className="sar-form">
                           {ws.publishBatch}
-                          <select value={start / limit} onChange={(e) => {
-                            setBatch(Number(e.target.value)); setManual(null); setCopied(null);
+                          <select value={activeBatch.batchIndex} onChange={(e) => {
+                            setBatch(Number(e.target.value)); setManual(null); setCopied(null); setZipError(false);
                           }}>
                             {Array.from({ length: batches }, (_, i) => (
                               <option key={i} value={i}>{i * limit + 1} – {Math.min(files.length, (i + 1) * limit)}</option>
@@ -414,9 +413,9 @@ export function SarLibraryPanel(props: Props) {
                       <div className="sar-row">
                         <span>{ws.snippet}</span>
                         <span className="sar-row" style={{ gap: 6 }}>
-                          <button type="button" className="sar-mini" onClick={exportAll} title="ZIP">
+                          <button type="button" className="sar-mini" onClick={exportBatchZip} title={activeBatch.zipFileName}>
                             <Download />
-                            {ws.exportAll} · {files.length}
+                            {batches > 1 ? ws.exportBatch : ws.exportAll} · {manifest.length}
                           </button>
                           <button type="button" className="sar-mini" onClick={() => void copy('snippet', snippet)}>
                             {copied === 'snippet' ? <Check /> : <Copy />}

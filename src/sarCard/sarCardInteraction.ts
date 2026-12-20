@@ -1,4 +1,93 @@
-// Pure interaction, keyboard, initial-load, and video-export lifecycle helpers for SarCardStage.
+// Pure interaction, keyboard, initial-load, cover-generation, and video-export lifecycle helpers for SarCardStage.
+import { COLOR_KEYS, LIMITS, type SarEffect, type SarItem } from './sarPresets.ts';
+
+function clampGain(value: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(LIMITS.gain, Math.max(0, value));
+}
+
+/**
+ * Builds the renderer config for capturing an effect swatch using that effect's own
+ * saved gains (`holo`, `glass`, `sand`, `depth`) instead of flat defaults.
+ */
+export function buildEffectCoverConfig<
+  T extends { holo: number; glass: number; sand: number; depth: number },
+>(base: T, effect: Pick<SarEffect, 'holo' | 'glass' | 'sand' | 'depth'>): T {
+  return {
+    ...base,
+    holo: clampGain(effect.holo, base.holo),
+    glass: clampGain(effect.glass, base.glass),
+    sand: clampGain(effect.sand, base.sand),
+    depth: clampGain(effect.depth, base.depth),
+  };
+}
+
+/**
+ * Deterministic visual fingerprint for a coverless effect swatch so re-synced or edited
+ * effects with the same `id` invalidate cached auto-covers when gains, finishes, or colors change.
+ */
+export function effectCoverSignature(effect: SarEffect, defaultGain = 100): string {
+  const palette = COLOR_KEYS.map((key) => effect.colors[key]).join(',');
+  const sequins = effect.colors.sequins.join(',');
+  return [
+    effect.pattern,
+    effect.material,
+    effect.lighting,
+    effect.motif,
+    clampGain(effect.holo, defaultGain),
+    clampGain(effect.glass, defaultGain),
+    clampGain(effect.sand, defaultGain),
+    clampGain(effect.depth, defaultGain),
+    palette,
+    sequins,
+  ].join('|');
+}
+
+export interface CachedEffectCover {
+  sig: string;
+  url: string;
+}
+
+export interface PendingEffectCover {
+  id: string;
+  effect: SarEffect;
+  sig: string;
+}
+
+/**
+ * Selects coverless effect items that need a (re-)rendered fallback swatch, preserving
+ * first-seen precedence (e.g. `mine` over `remote` on colliding IDs) and invalidating
+ * cached swatches whenever an item's effect signature changes.
+ */
+export function collectMissingEffectCovers(
+  items: readonly SarItem[],
+  cached: Readonly<Record<string, CachedEffectCover | undefined>>
+): PendingEffectCover[] {
+  const seen = new Set<string>();
+  const missing: PendingEffectCover[] = [];
+  for (const it of items) {
+    if (seen.has(it.id)) continue;
+    seen.add(it.id);
+    if (it.kind !== 'effect' || !it.effect || it.cover) continue;
+    const sig = effectCoverSignature(it.effect);
+    if (cached[it.id]?.sig === sig) continue;
+    missing.push({ id: it.id, effect: it.effect, sig });
+  }
+  return missing;
+}
+
+/**
+ * Defer fallback cover generation whenever the shared WebGL canvas is owned by an active
+ * video export or frozen behind a video preview dialog.
+ */
+export function canGenerateSarCovers(input: {
+  ready: boolean;
+  busy: boolean;
+  hasVideo: boolean;
+  exporting?: boolean;
+}): boolean {
+  return Boolean(input.ready && !input.busy && !input.hasVideo && !input.exporting);
+}
 
 export interface SarPointerState {
   hovering: boolean;

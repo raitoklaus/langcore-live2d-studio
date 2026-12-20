@@ -44,7 +44,7 @@ Add the exported `sarCards` paths to `langcore.json` at the repository root.
 }
 ```
 
-`sarCards` can sit next to `characters`, `accessories` and `plugins` in the same file. Each repo supports up to 24 entries. For larger collections, choose a batch for each repository and copy its snippet. Merge paths into an existing `sarCards` array if present.
+`sarCards` can sit next to `characters`, `accessories` and `plugins` in the same file. Each repo supports up to 24 entries. For larger collections, choose a batch for each repository, export its ZIP, and copy its snippet. Merge paths into an existing `sarCards` array if present.
 
 ## 4. Share
 

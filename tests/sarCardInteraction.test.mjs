@@ -10,12 +10,17 @@ import {
   applySarPointerLeave,
   applySarPointerMove,
   applySarPointerUp,
+  buildEffectCoverConfig,
+  canGenerateSarCovers,
+  collectMissingEffectCovers,
   createSarPointerState,
+  effectCoverSignature,
   resetSarPointerState,
   resolveSarKeyAction,
   runSarVideoExport,
   shouldApplyInitialSarItem,
 } from '../src/sarCard/sarCardInteraction.ts';
+import { BUILTIN_EFFECTS } from '../src/sarCard/sarPresets.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -487,5 +492,114 @@ test('SarCardStage and App wire pointer cancel, blur reset, nested dialog & stal
   assert.match(stageSrc, /resolveSarKeyAction\(/);
   assert.match(stageSrc, /hasNestedDialog:\s*Boolean\(dialog\.current\?\.querySelector\('dialog\[open\]'\)\)/);
   assert.match(stageSrc, /isStageKeyTarget:\s*e\.target === dialog\.current \|\| e\.target === document\.body/);
+  assert.match(stageSrc, /buildEffectCoverConfig\(DEFAULTS,\s*it\.effect\)/);
+  assert.match(stageSrc, /canGenerateSarCovers\(/);
+  assert.match(stageSrc, /collectMissingEffectCovers\(\[\.\.\.items,\s*\.\.\.rawRemote\],\s*genCovers\)/);
+  assert.match(stageSrc, /effectCoverSignature\(/);
+  const coverBatch = stageSrc.match(/collectMissingEffectCovers\([\s\S]*?setGenCovers\(/);
+  assert.ok(coverBatch, 'expected the fallback cover generation batch');
+  assert.match(
+    coverBatch[0],
+    /}\s*finally\s*\{\s*restoreActiveFrame\(\);\s*\}\s*if\s*\(Object\.keys\(made\)\.length\s*>\s*0\)/,
+    'the batch must restore the active frame in finally even when no covers were captured'
+  );
   assert.match(appSrc, /if\s*\(isObsMode\s*\|\|\s*sarCardOpen\)\s*return;/);
+});
+
+test('buildEffectCoverConfig preserves non-gain defaults and applies clamped per-effect gains', () => {
+  const base = { back: 0, angle: 14, motion: 80, speed: 100, holo: 100, glass: 100, sand: 100, depth: 100 };
+  const custom = buildEffectCoverConfig(base, { holo: 0, glass: 165, sand: 200, depth: 35 });
+
+  assert.deepEqual(custom, {
+    back: 0,
+    angle: 14,
+    motion: 80,
+    speed: 100,
+    holo: 0,
+    glass: 165,
+    sand: 200,
+    depth: 35,
+  });
+  // Base object is never mutated.
+  assert.equal(base.holo, 100);
+
+  // Out-of-range and non-finite gains clamp or fall back safely.
+  const sanitized = buildEffectCoverConfig(base, {
+    holo: -25,
+    glass: 999,
+    sand: Number.NaN,
+    depth: Number.POSITIVE_INFINITY,
+  });
+  assert.deepEqual(
+    { holo: sanitized.holo, glass: sanitized.glass, sand: sanitized.sand, depth: sanitized.depth },
+    { holo: 0, glass: 200, sand: 100, depth: 100 }
+  );
+});
+
+test('canGenerateSarCovers defers cover rendering whenever renderer is unready, exporting, or showing video preview', () => {
+  assert.equal(canGenerateSarCovers({ ready: true, busy: false, hasVideo: false, exporting: false }), true);
+  assert.equal(canGenerateSarCovers({ ready: false, busy: false, hasVideo: false, exporting: false }), false);
+  assert.equal(canGenerateSarCovers({ ready: true, busy: true, hasVideo: false, exporting: false }), false);
+  assert.equal(canGenerateSarCovers({ ready: true, busy: false, hasVideo: true, exporting: false }), false);
+  assert.equal(canGenerateSarCovers({ ready: true, busy: false, hasVideo: false, exporting: true }), false);
+});
+
+test('effectCoverSignature invalidates cached covers when gains, finish, or colors change', () => {
+  const base = BUILTIN_EFFECTS[0];
+  const baseSig = effectCoverSignature(base);
+  assert.equal(effectCoverSignature({ ...base, colors: { ...base.colors, sequins: [...base.colors.sequins] } }), baseSig);
+
+  // Changing any gain, shader selector, color, or sequin invalidates the signature
+  assert.notEqual(effectCoverSignature({ ...base, holo: 40 }), baseSig);
+  assert.notEqual(effectCoverSignature({ ...base, sand: 180 }), baseSig);
+  assert.notEqual(effectCoverSignature({ ...base, depth: 0 }), baseSig);
+  assert.notEqual(effectCoverSignature({ ...base, pattern: 4 }), baseSig);
+  assert.notEqual(
+    effectCoverSignature({ ...base, colors: { ...base.colors, metalTint: '#ffaa00' } }),
+    baseSig
+  );
+  assert.notEqual(
+    effectCoverSignature({
+      ...base,
+      colors: { ...base.colors, sequins: ['#000000', base.colors.sequins[1], base.colors.sequins[2], base.colors.sequins[3]] },
+    }),
+    baseSig
+  );
+
+  // Out-of-range and non-finite gains normalize consistently with buildEffectCoverConfig
+  assert.equal(
+    effectCoverSignature({ ...base, holo: Number.NaN, sand: 999, depth: -10 }),
+    effectCoverSignature({ ...base, holo: 100, sand: 200, depth: 0 })
+  );
+});
+
+test('collectMissingEffectCovers deduplicates with first-seen priority and re-queues items whose effect signature changed', () => {
+  const effA = { ...BUILTIN_EFFECTS[0], holo: 25 };
+  const effAUpdated = { ...BUILTIN_EFFECTS[0], holo: 185 };
+  const effB = { ...BUILTIN_EFFECTS[1], sand: 160 };
+  const cached = {
+    'unchanged-id': { sig: effectCoverSignature(effB), url: 'data:image/webp;base64,ok' },
+    'updated-id': { sig: effectCoverSignature(effA), url: 'data:image/webp;base64,old' },
+  };
+  const items = [
+    // Local item with same id takes precedence over later remote duplicate
+    { id: 'dup-id', kind: 'effect', name: 'Local', createdAt: 1, effect: effA },
+    { id: 'dup-id', kind: 'effect', name: 'Remote Dup', createdAt: 2, effect: effB },
+    // Already covered or non-effect items are skipped
+    { id: 'covered-id', kind: 'effect', name: 'Covered', createdAt: 3, cover: 'data:image/png;base64,aa', effect: effA },
+    { id: 'card-id', kind: 'card', name: 'Card', createdAt: 4, effect: effA },
+    // Cached with matching signature is skipped
+    { id: 'unchanged-id', kind: 'effect', name: 'Same', createdAt: 5, effect: effB },
+    // Cached with stale signature is re-queued for regeneration
+    { id: 'updated-id', kind: 'effect', name: 'Updated', createdAt: 6, effect: effAUpdated },
+  ];
+
+  const missing = collectMissingEffectCovers(items, cached);
+  assert.deepEqual(
+    missing.map((m) => ({ id: m.id, holo: m.effect.holo, sig: m.sig })),
+    [
+      { id: 'dup-id', holo: 25, sig: effectCoverSignature(effA) },
+      { id: 'updated-id', holo: 185, sig: effectCoverSignature(effAUpdated) },
+    ]
+  );
 });

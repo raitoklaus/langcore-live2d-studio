@@ -44,7 +44,7 @@ your-repo/
 }
 ```
 
-`sarCards` 可以和 `characters`、`accessories`、`plugins` 写在同一个文件里。每个仓库最多读取 24 项。超过 24 项时，按面板里的分组为不同仓库复制对应片段。如果已有 `sarCards`，请把路径合并到同一个数组中。
+`sarCards` 可以和 `characters`、`accessories`、`plugins` 写在同一个文件里。每个仓库最多读取 24 项。超过 24 项时，按面板里的分组为不同仓库分别导出本组文件并复制对应片段。如果已有 `sarCards`，请把路径合并到同一个数组中。
 
 ## 4. 分享
 

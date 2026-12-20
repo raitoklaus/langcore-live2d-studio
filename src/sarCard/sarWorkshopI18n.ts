@@ -92,6 +92,7 @@ export interface SarWorkshopCopy {
   copy: string;
   copied: string;
   exportAll: string;
+  exportBatch: string;
   shareLink: string;
   unsaved: string;
   deleted: string;
@@ -195,6 +196,7 @@ export const SAR_WORKSHOP_COPY: Record<PackLocale, SarWorkshopCopy> = {
     copy: '复制',
     copied: '已复制',
     exportAll: '导出全部文件',
+    exportBatch: '导出本组文件',
     shareLink: "已发布作品的分享链接",
     unsaved: "未保存的预览",
     deleted: "已从闪卡库删除。",
@@ -296,6 +298,7 @@ export const SAR_WORKSHOP_COPY: Record<PackLocale, SarWorkshopCopy> = {
     copy: '複製',
     copied: '已複製',
     exportAll: '匯出全部檔案',
+    exportBatch: '匯出本組檔案',
     shareLink: "已發佈作品的分享連結",
     unsaved: "未儲存的預覽",
     deleted: "已從閃卡庫刪除。",
@@ -397,6 +400,7 @@ export const SAR_WORKSHOP_COPY: Record<PackLocale, SarWorkshopCopy> = {
     copy: 'Copy',
     copied: 'Copied',
     exportAll: 'Export all files',
+    exportBatch: 'Export group files',
     shareLink: "Link to a published item",
     unsaved: "Unsaved preview",
     deleted: "Removed from your library.",
@@ -498,6 +502,7 @@ export const SAR_WORKSHOP_COPY: Record<PackLocale, SarWorkshopCopy> = {
     copy: 'コピー',
     copied: 'コピーしました',
     exportAll: 'すべて書き出す',
+    exportBatch: 'このグループを書き出す',
     shareLink: "公開済みの作品を共有",
     unsaved: "未保存のプレビュー",
     deleted: "ライブラリから削除しました。",
@@ -599,6 +604,7 @@ export const SAR_WORKSHOP_COPY: Record<PackLocale, SarWorkshopCopy> = {
     copy: '복사',
     copied: '복사됨',
     exportAll: '전체 내보내기',
+    exportBatch: '이 그룹 내보내기',
     shareLink: "게시한 작품 공유 링크",
     unsaved: "저장되지 않은 미리보기",
     deleted: "라이브러리에서 삭제했습니다.",

@@ -1166,6 +1166,7 @@
       "name": "Steaming White Rice Bowl (Token Feast)",
       "nameZh": "热气白米饭 + 筷子（干饭）",
       "group": "accessory",
+      "role": "prop_hand",
       "zIndex": 51,
       "pivot": [
         146.0,
@@ -1188,6 +1189,7 @@
       "name": "Stainless Steel Rice Basin & Spoon",
       "nameZh": "不锈钢要饭铁盆 + 勺",
       "group": "accessory",
+      "role": "prop_hand",
       "zIndex": 52,
       "pivot": [
         720.0,

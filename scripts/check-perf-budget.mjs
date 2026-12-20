@@ -56,6 +56,10 @@ export function computePartVramMipBytes(width, height) {
   return Math.round((width * height * 4 * 4) / 3);
 }
 
+function hasParentTraversalSegment(relPath) {
+  return relPath.split(/[\\/]/).includes('..');
+}
+
 function isLexicallyWithinDir(parentAbs, childAbs) {
   const rel = path.relative(parentAbs, childAbs);
   return rel.length > 0 && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
@@ -161,13 +165,17 @@ export function evaluatePerfBudget(rootDir, config = DEFAULT_PERF_BUDGET_CONFIG)
     }
 
     const assetBaseRel = String(pack.assetBase || `./characters/${id}`)
-      .replace(/^\.\//, '')
+      .replace(/^(?:\.\/|\/)/, '')
       .replace(/\/+$/, '');
     const rigFile = typeof pack.rig === 'string' && pack.rig.length > 0 ? pack.rig : 'rig.json';
     const rigPath = path.resolve(publicDir, assetBaseRel, rigFile);
     const rigRelPath = path.relative(rootDir, rigPath).replaceAll('\\', '/');
 
-    if (!isContainedInPublicDir(publicDir, publicDirReal, rigPath)) {
+    if (
+      hasParentTraversalSegment(assetBaseRel) ||
+      hasParentTraversalSegment(rigFile) ||
+      !isContainedInPublicDir(publicDir, publicDirReal, rigPath)
+    ) {
       errors.push({
         code: 'RIG_PATH_OUTSIDE_PUBLIC',
         packId: id,
@@ -237,8 +245,12 @@ export function evaluatePerfBudget(rootDir, config = DEFAULT_PERF_BUDGET_CONFIG)
       if (seenSrc.has(cleanSrc)) continue;
       seenSrc.add(cleanSrc);
 
-      const assetPath = path.resolve(publicDir, cleanSrc.replace(/^\.\//, ''));
-      if (!isContainedInPublicDir(publicDir, publicDirReal, assetPath)) {
+      const assetRel = cleanSrc.replace(/^(?:\.\/|\/)/, '');
+      const assetPath = path.resolve(publicDir, assetRel);
+      if (
+        hasParentTraversalSegment(assetRel) ||
+        !isContainedInPublicDir(publicDir, publicDirReal, assetPath)
+      ) {
         errors.push({
           code: 'PART_PATH_OUTSIDE_PUBLIC',
           packId: id,

@@ -587,7 +587,7 @@ html.pet-transparent-mode #root {
   background: color-mix(in srgb, var(--md-sys-color-surface) 94%, transparent);
 }
 .toolbar-detail, .toolbar-share, .toolbar-cards { display: none; }
-@container (width < 555px) {
+@container (width < 600px) {
   .toolbar-actions > button, .toolbar-actions > div > button { padding-inline: 8px; }
   .toolbar-actions .studio-more span { display: none; }
 }
@@ -597,11 +597,13 @@ html.pet-transparent-mode #root {
 @container (width < 435px) {
   .toolbar-actions > button, .toolbar-actions > div > button { padding-inline: 4px; }
 }
-@container (width >= 705px) {
+@container (width >= 740px) {
   .toolbar-cards { display: inline; }
+}
+@container (width >= 800px) {
   .toolbar-actions:lang(zh) [aria-haspopup="menu"] .toolbar-detail { display: block; }
 }
-@container (width >= 770px) {
+@container (width >= 870px) {
   .toolbar-actions [aria-haspopup="menu"] .toolbar-detail { display: block; }
 }
 @container (width >= 950px) {

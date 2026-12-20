@@ -72,16 +72,18 @@ export function CardGuide({ sar = false }: { sar?: boolean }) {
           if (e.target === e.currentTarget) ref.current?.close();
         }}
       >
-        <header>
-          <strong>{title}</strong>
-          <button type="button" aria-label={close} onClick={() => ref.current?.close()}>
-            <X size={20} />
-          </button>
-        </header>
-        <p>{sar ? sarText : holoText}</p>
-        <p>
-          {adjust} <b>{sar ? 'MP4 / WebM' : 'HTML'}</b>
-        </p>
+        <div className="card-guide-body">
+          <header>
+            <strong>{title}</strong>
+            <button type="button" aria-label={close} onClick={() => ref.current?.close()}>
+              <X size={20} />
+            </button>
+          </header>
+          <p>{sar ? sarText : holoText}</p>
+          <p>
+            {adjust} <b>{sar ? 'MP4 / WebM' : 'HTML'}</b>
+          </p>
+        </div>
       </dialog>
     </>
   );
